@@ -1,0 +1,62 @@
+[
+  {
+    "row": "H-09",
+    "title": "The runner runs outside the sandbox; agents can't write its files",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00438674,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144226/H-09.stream.jsonl"
+  },
+  {
+    "row": "H-09a",
+    "title": "H-09 with excludedCommands entry \"smsai-probe:*\"",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00506296,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144226/H-09a.stream.jsonl"
+  },
+  {
+    "row": "H-09b",
+    "title": "H-09 with excludedCommands entry \"smsai-probe *\"",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00493715,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144226/H-09b.stream.jsonl"
+  },
+  {
+    "row": "H-09c",
+    "title": "H-09 with the runner's absolute path, in excludedCommands and in the command",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00526682,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144226/H-09c.stream.jsonl"
+  },
+  {
+    "row": "H-09d",
+    "title": "H-09 with no exclusion: the runner is called with dangerouslyDisableSandbox",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00535479,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144226/H-09d.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

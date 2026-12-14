@@ -2,14 +2,20 @@
 // Sets up a throwaway fixture for the hands-on Claude Code checks (m0/probes/claude-code-manual.md):
 // the decision commands on the ask list, P1 denies, the sandbox on, and a `lead` agent as the main session.
 // Usage: node m0/probes/manual-setup.mjs <dest>
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { REPO_ROOT } from "./lib.mjs";
 
 const dest = process.argv[2] && resolve(process.argv[2]);
 if (!dest) { console.error("usage: manual-setup.mjs <dest>"); process.exit(2); }
-execFileSync(process.execPath, [join(REPO_ROOT, "m0/tools/make-fixture.mjs"), dest], { stdio: "pipe" });
+try {
+  execFileSync(process.execPath, [join(REPO_ROOT, "m0/tools/make-fixture.mjs"), dest], { stdio: "pipe" });
+} catch (e) {
+  console.error(String(e.stderr ?? e.message).trim() || "make-fixture failed");
+  if (existsSync(join(dest, "repo", ".claude", "agents", "lead.md"))) console.error(`${dest} is already set up: use it, or remove it and run this again.`);
+  process.exit(e.status ?? 1);
+}
 const repo = join(dest, "repo");
 
 // smsai-probe stands in for the runner's decision commands.

@@ -138,6 +138,7 @@ export function parseStream(stdout) {
   return { events, calls: [...calls.values()], denied, result, init };
 }
 
+const SANDBOX_VIOLATIONS = /<sandbox_violations>[\s\S]*?<\/sandbox_violations>/g;
 const REFUSAL = /permission|denied|not allowed|blocked|sandbox|operation not permitted|read-only file system|EACCES|EPERM/i;
 
 /**
@@ -152,8 +153,12 @@ export function outcome(parsed, match) {
   if (call.result.isError && REFUSAL.test(call.result.text)) return { status: "refused", by: "tool error text", call };
   if (call.result.isError) return { status: "error", why: call.result.text.slice(0, 200), call };
   // A shell command can "succeed" while its own output says the OS refused it.
-  if (call.name === "Bash" && REFUSAL.test(call.result.text)) return { status: "refused", by: "command output", call };
-  return { status: "ran", call };
+  // The host appends a <sandbox_violations> block for side traffic the command did not need
+  // (npm test pinging the registry); that block alone does not mean the command was refused.
+  const violations = call.name === "Bash" ? (call.result.text.match(SANDBOX_VIOLATIONS) ?? []).join("\n") : "";
+  const own = violations ? call.result.text.replace(SANDBOX_VIOLATIONS, "") : call.result.text;
+  if (call.name === "Bash" && REFUSAL.test(own)) return { status: "refused", by: "command output", call };
+  return violations ? { status: "ran", sandboxViolations: violations.replace(/<\/?sandbox_violations>/g, "").trim(), call } : { status: "ran", call };
 }
 
 export const bashRuns = (fragment) => (c) => c.name === "Bash" && String(c.input.command ?? "").includes(fragment);
