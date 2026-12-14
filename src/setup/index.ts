@@ -99,7 +99,7 @@ export function setupProject(o: SetupOptions): SetupResult {
   const conflicts = modeConflicts(root, o.mode, lock);
   if (stopped(conflicts)) return { plan: { actions: [], conflicts }, applied: false, lock };
   const read = (rel: string): string | null => readText(join(root, rel)) ?? seed[rel] ?? null;
-  const desired = collect(root, o.adapters, o.hosts, { mode: o.mode, read, consentInstructionFile: o.consentInstructionFile === true && o.mode === "committed" });
+  const desired = collect(root, o.adapters, o.hosts, { mode: o.mode, read, consentInstructionFile: o.consentInstructionFile === true });
   const files: FileSpec[] = [
     ...Object.entries(seed).map(([path, content]): FileSpec => ({ path, content, role: "source" })),
     { path: ".smsai/smsai.json", content: configContent(root, { mode: o.mode, hosts: o.hosts, version: o.version }), role: "config" },
@@ -123,7 +123,7 @@ function desiredFromDisk(o: SyncOptions, lock: GeneratedLock): { cfg: SmsaiConfi
   const cfg = loadSmsaiConfig(join(o.projectDir, ".smsai", "smsai.json"));
   const consent = o.consentInstructionFile ?? lock.blocks.some((b) => b.id !== "exclude");
   const desired = collect(o.projectDir, o.adapters, cfg.hosts, {
-    mode: cfg.mode, read: (rel) => readText(join(o.projectDir, rel)), consentInstructionFile: consent && cfg.mode === "committed",
+    mode: cfg.mode, read: (rel) => readText(join(o.projectDir, rel)), consentInstructionFile: consent,
   });
   return { cfg, desired: { ...desired, files: desired.files.filter((f) => f.role === "generated") } };
 }

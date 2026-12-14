@@ -23,7 +23,15 @@ export interface Desired { files: FileSpec[]; entries: JsonEntrySpec[]; blocks: 
 
 export interface LockFile { path: string; sha256: string; role: FileRole }
 export interface LockEntry { file: string; path: string[]; op: "add" | "set"; value: unknown; createdDepth: number }
-export interface LockJsonFile { file: string; created: boolean; indent: string; trailingNewline: boolean; createdPaths: string[][] }
+export interface LockJsonFile {
+  file: string; created: boolean; indent: string; trailingNewline: boolean; createdPaths: string[][];
+  /**
+   * The user's own `permissions.allow` rules found in this file when SMSAI first wrote to it. The settings check
+   * warns on these (plan section 8 item 17: the user's harmless rules from before) and stops on any other rule SMSAI
+   * did not generate (hand-added). Kept across sync; absent in locks written before this field existed.
+   */
+  userAllow?: string[];
+}
 export interface LockBlock { file: string; id: string; style: BlockStyle; sha256: string; fileCreated: boolean; leadingNewline: boolean }
 
 export interface GeneratedLock {

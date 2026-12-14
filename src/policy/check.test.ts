@@ -153,3 +153,13 @@ test("review C1: paths aimed at secrets, hooks, CI or the controls are refused",
     assert.deepEqual(checkPathAllow(p), [], p);
   }
 });
+
+test("R18: a wildcard name is judged by the files it is aimed at, not by odd overlaps with secret names", () => {
+  // Found wiring the CLI: these agent write paths were refused because "Dockerfile.pem" or "SEC-x.tfstate.md" also match.
+  for (const p of ["Dockerfile*", "docker-compose*.yml", "docs/security/SEC-*.md", "infra/main-?.tf"]) {
+    assert.deepEqual(rules(checkPathAllow(p)), [], p);
+  }
+  for (const p of [".env*", "config/credentials*", "id_rsa*", "keys/*.pem", "secrets/*.key", "terraform.tfstate*"]) {
+    assert.ok(rules(checkPathAllow(p)).includes("core-protection-P1"), p);
+  }
+});

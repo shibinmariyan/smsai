@@ -91,5 +91,9 @@ anything that changes behaviour the user sees goes to `plan.md` section 13 as a 
 | C1 | `setup --consent-instructions` opts in to the CLAUDE.md block | Plan section 7 ("after the user says yes"); setup is non-interactive |
 | C1 | A cited id is known when it appears in a document id or body, or in the questions register | Choice, so the citation check (R59) has something to resolve against |
 | C1 | Not built: the commit command and `cleared` event, `task --pr`, `init --refresh/--rebuild`, `approve R-n --grant`, `upgrade`, `skill`, `rule`, `policy add/remove`, editing facts between scan and confirm | Remaining M1 work, or M2 and M3 |
+| Review | The policy check judges a wildcard file name by the names it is aimed at: `Dockerfile*`, `docker-compose*.yml` and `SEC-*.md` pass; `.env*`, `credentials*`, `id_rsa*`, `*.pem` are still refused | Found wiring the CLI: those agent paths were refused for odd overlaps (`Dockerfile.pem`) that a broader `dir/**` rule, which passes, also covers |
+| Review | `run resume`, `stage block` and `status` with flags are on the runner allow list; `smsai abort` is on the ask list | `abort` ends the user's task, so it is the user's call (plan section 8 item 17) |
+| Review | `generated.lock` records the user's own allow rules found when setup first writes the settings file; doctor warns on those and stops on rules hand-added later | Plan section 8 item 17 ("the user's own harmless allow rules from before the run only produce a warning"); C1 found doctor stopping on them |
+| Review | Local mode wires the Lead with the same marked import block in `CLAUDE.local.md`, listed in the local exclude block; both modes need `--consent-instructions` | Decision M1-2, M0 L-01 |
 Packaging: `templates/` ships in the npm package (`package.json` `files`, done), so the default config and the
 pricing table resolve once installed.

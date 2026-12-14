@@ -60,8 +60,7 @@ export const setup: Handler = (args, io) => {
     else {
       io.out(dry ? "setup (dry run, nothing written):" : r.applied ? "setup:" : "setup refused:");
       printPlan(io, r.plan, dry);
-      if (mode === "local") io.out("note: the Lead is not wired in local mode (decision M1-2 pending)");
-      else if (values["consent-instructions"] !== true) io.out("note: no CLAUDE.md block was written; the Lead is not wired until you rerun with --consent-instructions");
+      if (values["consent-instructions"] !== true) io.out(`note: no ${mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block was written; the Lead is not wired until you rerun with --consent-instructions`);
       if (r.applied) io.out("next: on an existing project run `smsai init --scan`");
     }
     return stops(r.plan) ? 1 : 0;
@@ -121,7 +120,8 @@ export const doctor: Handler = (args, io) => {
   } else if (lock) {
     generatedAllow = lock.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
   }
-  const settings = checkClaudeCodeSettings({ projectDir: project, ...(generatedAllow ? { generatedAllow } : {}) });
+  const userAllowAtSetup = lock?.jsonFiles.flatMap((j) => j.userAllow ?? []) ?? [];
+  const settings = checkClaudeCodeSettings({ projectDir: project, ...(generatedAllow ? { generatedAllow } : {}), userAllowAtSetup });
   for (const f of settings.findings) findings.push({ severity: f.severity, source: "settings", message: `${f.message}${f.rule ? ` [${f.rule}]` : ""}`, ...(f.file ? { file: f.file } : {}) });
 
   // 2. Install: hand edits, missing or stale files.
@@ -143,7 +143,7 @@ export const doctor: Handler = (args, io) => {
     }
     for (const s of g.skippedWritable.filter((x) => x.path !== "**")) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
   }
-  if (lock?.mode === "local") findings.push({ severity: "note", source: "lead", message: "the Lead is not wired in local mode (decision M1-2 pending)" });
+  if (lock && !lock.blocks.some((b) => b.id === "instructions")) findings.push({ severity: "note", source: "lead", message: `the Lead is not wired: no ${lock.mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block (rerun setup with --consent-instructions)` });
 
   // 4. Frozen documents and the log chain.
   try {

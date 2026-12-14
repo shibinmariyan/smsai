@@ -13,15 +13,20 @@ export const HOME_SECRETS = ["~/.ssh/**", "~/.aws/**", "~/.git-credentials", "~/
 
 /** The runner's non-decision commands (plan section 7 and the command list in `smsai --help`). */
 export const RUNNER_ALLOW = [
-  "Bash(smsai status)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai stage start:*)", "Bash(smsai handoff check:*)",
+  "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)",
+  "Bash(smsai stage start:*)", "Bash(smsai stage block:*)", "Bash(smsai handoff check:*)",
   "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
   "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
 ];
 
-/** Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44). */
+/**
+ * Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44) and
+ * `smsai abort`, which ends the user's task and so is the user's call (plan section 8 item 17: other actions go
+ * through the host's dialog).
+ */
 export const ASK = [
-  ...new Set([...PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.prefix), "smsai allow"]),
+  ...new Set([...PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.prefix), "smsai allow", "smsai abort"]),
 ].map((p) => `Bash(${p}:*)`);
 
 export interface SettingsInput {

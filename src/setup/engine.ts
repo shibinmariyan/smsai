@@ -64,7 +64,12 @@ const entryKey = (e: { file: string; path: string[]; op: string; value: unknown 
 
 /** Lines for `.git/info/exclude` in local mode: the folder and every generated host file (R53). */
 export function localExcludeBlock(desired: Desired): BlockSpec {
-  const lines = ["/.smsai/", ...desired.files.filter((f) => f.role === "generated" && !f.path.startsWith(".smsai/")).map((f) => `/${f.path}`)];
+  const lines = [
+    "/.smsai/",
+    ...desired.files.filter((f) => f.role === "generated" && !f.path.startsWith(".smsai/")).map((f) => `/${f.path}`),
+    // A project file that holds a local-mode block (CLAUDE.local.md) is hidden too, so git sees nothing (R53).
+    ...desired.blocks.filter((b) => !b.file.startsWith(GIT_REF)).map((b) => `/${b.file}`),
+  ];
   return { file: `${GIT_REF}info/exclude`, id: "exclude", content: [...new Set(lines)].join("\n"), style: "hash" };
 }
 
@@ -175,6 +180,10 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
     const rec = lock.jsonFiles.find((j) => j.file === file);
     const fmt: JsonFormat = text === null ? { indent: "  ", trailingNewline: true } : detectFormat(text);
     const created = rec ? rec.created : text === null;
+    const permissions = (data as { permissions?: { allow?: unknown } }).permissions;
+    const userAllow = rec ? rec.userAllow : Array.isArray(permissions?.allow)
+      ? (permissions.allow as unknown[]).filter((r): r is string => typeof r === "string")
+      : undefined;
     let changed = false;
     const containers: string[][] = rec ? structuredClone(rec.createdPaths) : [];
     const mine = lock.entries.filter((e) => e.file === file);
@@ -217,7 +226,7 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
       else write(abs, serialize(data, fmt));
     }
     lock.jsonFiles = lock.jsonFiles.filter((j) => j.file !== file);
-    if (hasMine) lock.jsonFiles.push({ file, created, indent: fmt.indent, trailingNewline: fmt.trailingNewline, createdPaths: remaining });
+    if (hasMine) lock.jsonFiles.push({ file, created, indent: fmt.indent, trailingNewline: fmt.trailingNewline, createdPaths: remaining, ...(userAllow?.length ? { userAllow } : {}) });
   }
 
   // ---- marked blocks ----

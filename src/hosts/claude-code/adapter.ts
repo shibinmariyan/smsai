@@ -11,6 +11,8 @@ export const MODELS_PATH = ".smsai/models.json";
 /** What the CLAUDE.md block imports: the Lead's card, the plan's "main instructions" form of the Lead as main session. */
 export const LEAD_IMPORT = "@.smsai/agents/lead.md";
 
+export const INSTRUCTION_FILE = "CLAUDE.md";
+export const LOCAL_INSTRUCTION_FILE = "CLAUDE.local.md";
 export const SETTINGS_FILE = ".claude/settings.json";
 export const LOCAL_SETTINGS_FILE = ".claude/settings.local.json";
 
@@ -33,8 +35,11 @@ export function generateClaudeCode(ctx: HostContext): Desired {
     ...(ctx.mode === "local" ? { absoluteProjectDir: ctx.projectDir } : {}),
   });
   const entries: JsonEntrySpec[] = s.entries.map((e) => ({ ...e, file: settingsFile }));
-  const blocks = ctx.mode === "committed" && ctx.consentInstructionFile && agents.some((a) => a.id === "lead")
-    ? [{ file: "CLAUDE.md", id: "instructions", content: LEAD_IMPORT, style: "html" as const }]
+  // The Lead as main session: a marked block that imports its card, after the user says yes. Committed mode uses
+  // CLAUDE.md (M0 H-22); local mode never edits CLAUDE.md, so it uses the untracked CLAUDE.local.md (M0 L-01,
+  // decision M1-2), which the local exclude block hides from git.
+  const blocks = ctx.consentInstructionFile && agents.some((a) => a.id === "lead")
+    ? [{ file: ctx.mode === "local" ? LOCAL_INSTRUCTION_FILE : INSTRUCTION_FILE, id: "instructions", content: LEAD_IMPORT, style: "html" as const }]
     : [];
   return { files, entries, blocks };
 }

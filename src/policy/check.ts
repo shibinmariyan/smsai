@@ -236,7 +236,25 @@ function secretNameFor(last: string): string | undefined {
     return SECRET_BASENAMES.find((b) => samples.some((n) => pathGlobToRegExp(b).test(n)))
       ?? (SECRET_EXTENSIONS.has(ext) ? `*.${ext}` : undefined);
   }
-  return SECRET_BASENAMES.find((b) => segmentsOverlap(last, b));
+  if (!/[*?[]/.test(last)) return SECRET_BASENAMES.find((b) => segmentsOverlap(last, b));
+  // Other wildcard names ("Dockerfile*", "SEC-*.md", "credentials*"): judge by the names they are aimed at, not by odd
+  // overlaps such as "Dockerfile.pem" or "SEC-x.tfstate.md", which a broader "dir/**" rule covers too (held by the
+  // generated deny rules). Each wildcard is read as empty or as a plain word; a pattern whose literal stem starts a
+  // secret name ("credentials*", "id_rsa*") is also tried with each secret extension.
+  const fill = (f: string): string => last.replace(/\[[^\]]*\]/g, "x").replace(/\*/g, f).replace(/\?/g, "x");
+  const plain = [fill(""), fill("x")];
+  const withExt = [...SECRET_EXTENSIONS, "json", "env"].map((e) => fill(`.${e}`));
+  return SECRET_BASENAMES.find((b) => {
+    const re = pathGlobToRegExp(b);
+    return plain.some((n) => re.test(n)) || (literalStem(last, b) && withExt.some((n) => re.test(n)));
+  });
+}
+
+/** "credentials*" is aimed at "credentials*.json"; "Dockerfile*" is not aimed at "*.pem": the pattern's literal stem must start the secret name. */
+function literalStem(last: string, secret: string): boolean {
+  const stem = /^[^*?[]+/.exec(last)?.[0] ?? "";
+  const secretStem = /^[^*?[]*/.exec(secret)?.[0] ?? "";
+  return stem.length > 0 && secretStem.length > 0 && (secretStem.startsWith(stem) || stem.startsWith(secretStem));
 }
 
 export function checkPathAllow(pattern: string): Issue[] {
