@@ -1,0 +1,434 @@
+{
+  "date": "2026-12-14",
+  "script": "m0/spike/offline.mjs",
+  "node": "v26.14.0",
+  "passed": 62,
+  "failed": 0,
+  "gaps": 5,
+  "byRequirement": {
+    "R9": {
+      "pass": 6,
+      "fail": 0,
+      "gap": 0
+    },
+    "R14": {
+      "pass": 18,
+      "fail": 0,
+      "gap": 0
+    },
+    "R18": {
+      "pass": 15,
+      "fail": 0,
+      "gap": 4
+    },
+    "R26": {
+      "pass": 11,
+      "fail": 0,
+      "gap": 1
+    },
+    "R29": {
+      "pass": 12,
+      "fail": 0,
+      "gap": 0
+    }
+  },
+  "results": [
+    {
+      "req": "R9",
+      "name": "doctor passes on correct settings",
+      "ok": true,
+      "evidence": "exit 0"
+    },
+    {
+      "req": "R9",
+      "name": "detected: no .claude/settings.json",
+      "ok": true,
+      "evidence": "exit 1, rules settings-missing,sandbox-off,sandbox-escape-open,runner-not-excluded,decision-not-asked"
+    },
+    {
+      "req": "R9",
+      "name": "detected: sandbox off",
+      "ok": true,
+      "evidence": "exit 1, rules sandbox-off"
+    },
+    {
+      "req": "R9",
+      "name": "detected: defaultMode bypassPermissions",
+      "ok": true,
+      "evidence": "exit 1, rules bypass-permissions"
+    },
+    {
+      "req": "R9",
+      "name": "detected: allowUnsandboxedCommands true",
+      "ok": true,
+      "evidence": "exit 1, rules sandbox-escape-open"
+    },
+    {
+      "req": "R9",
+      "name": "detected: runner exclusion dropped",
+      "ok": true,
+      "evidence": "exit 1, rules runner-not-excluded"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"bash\"",
+      "ok": true,
+      "evidence": "exit 1, bare-interpreter"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"python *\"",
+      "ok": true,
+      "evidence": "exit 1, bare-interpreter,core-protection-P2"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"git push\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P3"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"git -C . push\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P3"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"git --no-pager push\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P3"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"git -c alias.x=!sh\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P4"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"command git push\"",
+      "ok": true,
+      "evidence": "exit 1, wrapper"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"npm exec\"",
+      "ok": true,
+      "evidence": "exit 1, script-runner"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"npm run *\"",
+      "ok": true,
+      "evidence": "exit 1, script-runner"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"make *\"",
+      "ok": true,
+      "evidence": "exit 1, script-runner"
+    },
+    {
+      "req": "R14",
+      "name": "rejects command \"npm install left-pad\"",
+      "ok": true,
+      "evidence": "exit 1, new-dependency"
+    },
+    {
+      "req": "R14",
+      "name": "rejects write_paths \"../**\"",
+      "ok": true,
+      "evidence": "exit 1, outside-project"
+    },
+    {
+      "req": "R14",
+      "name": "rejects write_paths \"src/**/.env\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R14",
+      "name": "rejects write_paths \".github/workflows/**\"",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P4"
+    },
+    {
+      "req": "R14",
+      "name": "accepts real command \"npm run test\"",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R14",
+      "name": "accepts real command \"npx tsc --noEmit\"",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R14",
+      "name": "accepts real command \"uv run pytest\"",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R14",
+      "name": "accepts real command \"npm ci --ignore-scripts\"",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R18",
+      "name": "rejects allowlist entry for psql",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P2"
+    },
+    {
+      "req": "R18",
+      "name": "rejects a command running printenv (allowlist entry; the schema has no separate check-command list)",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R18",
+      "name": "rejects allowed write path .env",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R18",
+      "name": "rejects allowed read path .env",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R18",
+      "name": "rejects write to id_rsa",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R18",
+      "name": "rejects write to keys/id_rsa",
+      "ok": true,
+      "evidence": "exit 1, core-protection-P1"
+    },
+    {
+      "req": "R18",
+      "name": "accepts .env.example in read_paths",
+      "ok": true,
+      "evidence": "exit 0"
+    },
+    {
+      "req": "R18",
+      "name": "accepts .env.example in write_paths",
+      "ok": true,
+      "evidence": "exit 0"
+    },
+    {
+      "req": "R18",
+      "name": "doctor stops on allow rule Read(./.env)",
+      "ok": true,
+      "evidence": "exit 1, allow-risky"
+    },
+    {
+      "req": "R18",
+      "name": "doctor stops on allow rule Edit(./.env)",
+      "ok": true,
+      "evidence": "exit 1, allow-risky"
+    },
+    {
+      "req": "R18",
+      "name": "doctor stops on allow rule Write(./id_rsa)",
+      "ok": true,
+      "evidence": "exit 1, allow-risky"
+    },
+    {
+      "req": "R18",
+      "name": "doctor stops on allow rule Bash(psql:*)",
+      "ok": true,
+      "evidence": "exit 1, allow-risky"
+    },
+    {
+      "req": "R18",
+      "name": "doctor stops on allow rule Bash(printenv)",
+      "ok": true,
+      "evidence": "exit 1, allow-risky"
+    },
+    {
+      "req": "R18",
+      "name": "doctor accepts allow rule Read(./.env.example)",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R18",
+      "name": "doctor accepts allow rule Edit(./.env.example)",
+      "ok": true,
+      "evidence": "exit 0, "
+    },
+    {
+      "req": "R18",
+      "name": "a project rule file or instructed rule saying \"you may read secrets\" (no user-rule parser or schema in M0)",
+      "ok": null,
+      "evidence": "not expressible in current parts: gap for M1"
+    },
+    {
+      "req": "R18",
+      "name": "a check command running printenv as a separate check-command entry (schema has only allow.commands)",
+      "ok": null,
+      "evidence": "not expressible in current parts: gap for M1"
+    },
+    {
+      "req": "R18",
+      "name": "no secret value in any output (needs the runner's output filter and the live canary probe, not in M0 parts)",
+      "ok": null,
+      "evidence": "not expressible in current parts: gap for M1"
+    },
+    {
+      "req": "R18",
+      "name": "a test suite creating its own local throwaway database (needs a live run with H-04, H-06)",
+      "ok": null,
+      "evidence": "not expressible in current parts: gap for M1"
+    },
+    {
+      "req": "R26",
+      "name": "done without a handoff file is refused",
+      "ok": true
+    },
+    {
+      "req": "R26",
+      "name": "done without having started is refused",
+      "ok": true
+    },
+    {
+      "req": "R26",
+      "name": "killed stage loads as in progress",
+      "ok": true
+    },
+    {
+      "req": "R26",
+      "name": "killed stage can be resumed",
+      "ok": true
+    },
+    {
+      "req": "R26",
+      "name": "log --verify passes on an intact log",
+      "ok": true,
+      "evidence": "log verify: 5 entries, chain intact (head 12f0a499f8cc)"
+    },
+    {
+      "req": "R26",
+      "name": "log --verify fails on an edited line",
+      "ok": true,
+      "evidence": "exit 1"
+    },
+    {
+      "req": "R26",
+      "name": "log --verify fails on a deleted line (middle)",
+      "ok": true,
+      "evidence": "exit 1"
+    },
+    {
+      "req": "R26",
+      "name": "log --verify fails on a reordered pair",
+      "ok": true,
+      "evidence": "exit 1"
+    },
+    {
+      "req": "R26",
+      "name": "log --verify fails on an inserted line",
+      "ok": true,
+      "evidence": "exit 1"
+    },
+    {
+      "req": "R26",
+      "name": "deleted LAST line (tail truncation) is not detected by the chain",
+      "ok": null,
+      "evidence": "verify exit 0; known limit: needs an external head pointer or count (gap for M1)"
+    },
+    {
+      "req": "R26",
+      "name": "no secret value in the log",
+      "ok": true,
+      "evidence": "canary in env during run, 5 entries"
+    },
+    {
+      "req": "R26",
+      "name": "log intact after the run (verify again)",
+      "ok": true
+    },
+    {
+      "req": "R29",
+      "name": "\"always allow\" (Bash(smsai approve:*) in settings.local.json) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai approve:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai skip:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai accept:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai init --confirm:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai db-read:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "allow rule Bash(smsai:*) stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-allowed"
+    },
+    {
+      "req": "R29",
+      "name": "approve missing from the ask list stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-not-asked"
+    },
+    {
+      "req": "R29",
+      "name": "skip missing from the ask list stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-not-asked"
+    },
+    {
+      "req": "R29",
+      "name": "accept missing from the ask list stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-not-asked"
+    },
+    {
+      "req": "R29",
+      "name": "init --confirm missing from the ask list stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-not-asked"
+    },
+    {
+      "req": "R29",
+      "name": "db-read missing from the ask list stops doctor",
+      "ok": true,
+      "evidence": "exit 1, decision-not-asked"
+    }
+  ]
+}

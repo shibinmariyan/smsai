@@ -204,6 +204,14 @@ export function riskOf(rule: string): string | null {
     const issues = checkCommandAllow(body);
     return issues.length ? `fails the policy check: ${issues[0]!.message}` : null;
   }
+  const read = /^(Read|Glob|Grep)\((.*)\)$/s.exec(rule);
+  if (read) {
+    // Reading is broad by design; only a rule aimed at secret files is refused (R18). Deny rules still win over the rest.
+    const raw = read[2]!;
+    const path = raw.startsWith("//") ? raw.slice(1) : raw.startsWith("/") ? raw.slice(1) : raw;
+    const secret = checkPathAllow(path).find((i) => i.rule === "core-protection-P1");
+    return secret ? `lets agents read secret files: ${secret.message}` : null;
+  }
   const edit = /^(Edit|Write|MultiEdit|NotebookEdit)\((.*)\)$/s.exec(rule);
   if (edit) {
     // Claude Code path rules: "//x" is absolute, "/x" is relative to the project, "~/x" is home (to verify in M0, H-03).

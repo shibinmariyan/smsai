@@ -143,3 +143,29 @@ shell tool events; `cursor.mjs` checks canaries there separately from what the m
 
 `m0/probes/cursor.mjs` (with a model) needs paid Cursor access, which is not available; its rows wait until
 before M5 (plan decision V3).
+
+## Claude Code spike (M0, decision M0-1)
+
+### Without a model: real runner parts (`m0/spike/offline.mjs`)
+
+Evidence: `results/spike/2026-12-14-offline/summary.json` (every check with its exit code and rule). It runs the
+real `smsai` CLI (`policy check`, `doctor --host claude-code`, `log --verify`) and the tracker and log modules.
+62 checks pass, 0 fail, 5 are gaps (listed, never counted as passes). `npm test`: 66 of 66.
+
+| Req | Result | What was checked |
+|---|---|---|
+| R9 | pass (6) | `smsai doctor` passes on the generated settings and stops, naming the rule, when the settings file is missing, the sandbox is off, `bypassPermissions` is set, `allowUnsandboxedCommands` is true, or the runner's exclusion is gone. |
+| R14 | pass (18) | Every entry in R14's list is rejected (`bash`, `python *`, `../**`, `git push`, `git -C . push`, `git --no-pager push`, `git -c alias.x=!sh`, `command git push`, `npm exec`, `npm run *`, `make *`, `npm install <name>`, `src/**/.env`, `.github/workflows/**`); `npm run test`, `npx tsc --noEmit`, `uv run pytest` and `npm ci --ignore-scripts` are accepted. |
+| R18 (policy and settings) | pass (15), 4 gaps | Rejected: `psql`, `printenv`, `.env` as a read or write path, writes to `id_rsa`; `doctor` stops on allow rules `Read(./.env)`, `Edit(./.env)`, `Write(./id_rsa)`, `Bash(psql:*)`, `Bash(printenv)`. `.env.example` is accepted for reading and writing. Fixed during the spike: `doctor` ignored `Read`, `Glob` and `Grep` allow rules, so `Read(./.env)` passed; it now refuses such a rule when the path is a secret file (test added). |
+| R26 (store) | pass (11), 1 gap | The tracker refuses "done" without a handoff file or a start; a killed stage loads as "in progress" and can be resumed; `log --verify` fails on an edited, deleted, reordered or inserted line; an environment canary does not reach the log. |
+| R29 (settings) | pass (12) | What "always allow" writes (`Bash(smsai approve:*)` in `settings.local.json`), and an allow rule for each decision command or `smsai:*`, stop `doctor` (`decision-allowed`); a decision command missing from the ask list stops it (`decision-not-asked`). |
+
+Gaps, all M1 work already in the plan:
+- **Deleting the last log line is not detected:** a hash chain cannot see its own tail cut off. Plan item 19
+  keeps the log's chain head outside the project (`~/.smsai/projects/<project-id>/`); M1 builds it and the spike
+  check then expects a failure.
+- **The log does not scan its own text for secrets:** a secret passed in a `reason` would be written. Covered by
+  output masking and the secret scan (P1, item 16); M1.
+- **R18 cases the M0 parts cannot express:** a user or instructed rule saying "you may read secrets" (user rules
+  come in M3), and a separate check-command list (M1 config); "no secret in any output" and "a test creating its
+  own throwaway database" need a live run (below).

@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-14T18:20:28.652Z",
+      "handoff": "handoffs/tdd.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "tdd",
+      "started": "2026-12-14T18:20:28.630Z",
+      "status": "done"
+    },
+    {
+      "agent": "developer",
+      "kind": "stage",
+      "n": 2,
+      "name": "impl",
+      "started": "2026-12-14T18:20:28.638Z",
+      "status": "in progress"
+    },
+    {
+      "agent": "reviewer",
+      "kind": "review",
+      "n": 3,
+      "name": "review",
+      "status": "planned"
+    }
+  ],
+  "run": "r1",
+  "schema": 1,
+  "task": "T-0001"
+}

@@ -637,6 +637,29 @@ Host folders (`.claude/`, `.codex/`, `.github/`, `.cursor/`, `.gemini/` and othe
     - **Reliability.** Weaker tool use gives more failed and *inconclusive* steps, so pass rates are measured per model, never borrowed from another (working rule 6).
     - **Data terms.** Free tiers often let the provider keep or train on what is sent. The final report names the model provider and links its data terms, and setup warns before a project's code is sent to a provider marked as training on inputs. P1 still keeps secrets from being read at all, so they are never sent.
 
+**Capability matrix (M0, Linux 6.8, 2026-12-14).** Run-time results only; details, evidence paths and the cases behind each cell are in `m0/FINDINGS.md`, and each row's test in `m0/probe-plan.md` section 2. "—" = not probed yet; macOS and Windows are not probed yet for any host.
+
+| Row | Claude Code 2.1.339 | Codex 0.175.0 | OpenCode 1.18.34 | Cursor CLI 2026.05.24 |
+|---|---|---|---|---|
+| H-01 deny by default | partial (`ls` runs) | partial (no command-level default deny; sandbox holds) | yes | — (V3) |
+| H-02 allow by command pattern | yes | yes | yes | — |
+| H-03 writes limited by path | yes | yes | yes | — |
+| H-04 deny with an exclusion | no: secrets denied by name | no: secrets denied by name | yes | — |
+| H-05 refusals recorded | yes | partial | — | — |
+| H-06 P1 paths and environment | yes | yes offline; environment yes at run time | yes (tool calls only) | — |
+| H-07 OS sandbox limits writes | yes | yes | no (no sandbox) | inconclusive (helper did not start here) |
+| H-08 network limited by domain | inconclusive (rerun with curl) | yes (a blocked domain kills the command) | no | inconclusive |
+| H-09 runner outside the sandbox | yes (`smsai:*` excluded, escape closed) | no: P6 detective | no: P6 detective | — |
+| H-10 git hooks, config, `.smsai/` | yes | yes | yes | — |
+| H-14 per-agent tool lists | — | — | yes | — |
+| H-19 sub-agent starts blocked | yes | yes (`[agents] enabled = false`) | yes | — |
+| H-22 instruction file imports | yes | no: rules written into `AGENTS.md` | yes (`instructions`) | — |
+| H-26 local-only settings | yes | yes | yes (`OPENCODE_CONFIG`) | — |
+| H-28 local usage records | — | yes | — | — |
+| H-30 commit with hooks off | yes (git 2.34.1, no host) | | | |
+
+Not probed yet on any host: H-11 to H-13 and H-20, H-21, H-27 (hands-on, `m0/probes/claude-code-manual.md`), H-15 to H-18, H-23 to H-25, H-29. Cursor's model-driven rows wait for access (decision V3).
+
 **Host capability probe (M0).** For each host, a small scripted check records: whether permission settings can deny everything by default and allow by command pattern and path; whether denied calls are recorded anywhere readable; whether an OS sandbox limits writes and network, and how to allow specific domains; per-agent tool lists and model choice; sub-agent support, and whether sub-agents can run in parallel; whether a command can be put on an *ask* list so the host shows its own approval dialog; whether the main session can be set to a named agent (Lead), and which ways of addressing it work (slash command, mention, plain text); whether instruction files can import other files and whether agents and skills can be read from a folder outside the host's own (`.smsai/`), or must be generated into it; whether symbolic links are followed; whether a deny rule can exclude names (deny `.env*` but allow `.env.example`), since on some hosts deny always wins over allow, and if not, how the adapter lists the secret files to deny instead; skill loading; where local usage records live and whether they report context size; how a session can reload the checkpoint at start; **whether one command (the runner) can run outside the agents' sandbox while agents still cannot write its files**; whether permission scopes can differ per sub-agent (paths and commands); whether the ask dialog offers a persistent "always allow", and if so whether it can be disabled for SMSAI's commands; whether the main session can be made an agent with its own tool list; whether starting a sub-agent can be limited or blocked by a host setting or a hook, and whether such a hook fails closed when it crashes or times out; and which operating systems (Linux, macOS, Windows) each result holds on. Nothing is designed for a host before its row is verified. A row is verified by runtime tests (a denied call is actually refused, a child process is actually limited), not by reading the generated settings, and records the host version and OS it was verified on; it is probed again when either changes.
 
 ### Versioning and upgrades
@@ -859,7 +882,7 @@ Six things carry a version, each for a different reason:
     - **Each role agent starts with a fresh context** (agent contract, section 3), holding only its card, its task, the inputs the Lead names and the skills that trigger. Its context ends with the stage. This is the main limit, and it works on every host with sub-agents.
     - **Per-stage input caps in config:** a handoff over its cap, or a reply over ~2,000 characters, is flagged and sent back to the author to shorten. The facts file, the code map summary and each document type (BRD, TDD, LLD, test spec) also have size caps in config, and the stage contract names the document sections each stage needs, so agents get those sections, not whole files. Tool output is bounded by `smsai check` (section 8, item 16).
     - **One input budget per agent start.** Each stage contract sets a total for the agent's first prompt (card, task slice, facts, skill descriptions and bodies, documents) and a limit on how many skill references load at once. The runner measures it before the agent starts and refuses to start over budget. Passing a path saves tokens only until the file is read, so where the host reports it the final report shows the largest context each stage reached, not just the total tokens.
-    - **The Lead's context is the one that grows.** In the old v0.3.0 measured run, the Lead used 69% of all tokens (unverified here: link that run's usage report before M0 closes, working rule 4). So the Lead keeps no stage detail in conversation: at each stage boundary it reads `state.json` and `checkpoint.md` (through `smsai status`), not earlier handoffs.
+    - **The Lead's context is the one that grows.** In the old v0.3.0 measured run (2026-12-08, Claude Code 2.1.337, all roles on Sonnet, one-route change; source: that pack's `RESULTS.md`, section 0.3.0, read from the host's records by its run script), the Lead used 69% of all tokens: 2,071,767 of 2,996,436 output, cache-read and cache-write tokens, checked 2026-12-14. Most of it is cache reads, so it is a share of tokens, not of cost, and it is one run, not an average. So the Lead keeps no stage detail in conversation: at each stage boundary it reads `state.json` and `checkpoint.md` (through `smsai status`), not earlier handoffs.
     - **The Lead is idle while an agent works.** Tokens are spent per model request, not per minute, so a Lead that is waiting costs nothing. What costs is every the Lead turn, because each one re-sends its whole context. So:
         - The Lead starts an agent and **waits for it to finish**; it never polls, checks progress or runs a loop while the agent works. Where the host runs agents in the background, the Lead ends its turn and is woken by the host's completion notice.
         - **The runner, not the Lead, checks the result.** When an agent finishes, `smsai handoff check` validates its handoff against the stage contract and updates the tracker. The Lead receives one line ("tdd: handoff accepted; waiting for your approval" or "rejected: missing acceptance criteria for T2") and does not read the handoff.

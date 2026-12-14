@@ -127,3 +127,12 @@ test("a malformed settings file stops the run with its position", () => {
   const f = r.findings.find((x) => x.rule === "settings-unreadable");
   assert.match(f!.message, /settings\.local\.json:1:\d+/);
 });
+
+test("R18: an allow rule that lets agents read secret files stops the run; templates and source reads pass", () => {
+  for (const rule of ["Read(./.env)", "Read(.env.local)", "Read(config/credentials.json)", "Read(keys/id_rsa)", "Read(**/*.pem)"]) {
+    assert.ok(riskOf(rule), rule);
+  }
+  for (const rule of ["Read(./.env.example)", "Read(src/**)", "Read", "Grep(src/**)"]) assert.equal(riskOf(rule), null, rule);
+  const r = run(project({ ...good, permissions: { ...good.permissions, allow: [...ALLOW, "Read(./.env)"] } }), [...ALLOW, "Read(./.env)"]);
+  assert.ok(rules(r).includes("allow-risky"));
+});
