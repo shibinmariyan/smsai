@@ -29,3 +29,24 @@ last, so a hands-on result that changes it costs the least.
 | C | C1 CLI wiring and end-to-end: sample Python and JS/TS projects, the scripted end-to-end test on Claude Code | `src/cli.ts`, `e2e/` | M1 exit |
 
 Wave B starts when A1's config types are merged; B packages depend on A1 only. Wave C runs on the merged result.
+
+## Implementation choices not stated in `plan.md`
+
+Each is labelled with its basis. "Choice" means the plan is silent and the package picked something reversible;
+anything that changes behaviour the user sees goes to `plan.md` section 13 as a decision instead.
+
+| Package | Choice | Basis |
+|---|---|---|
+| A1 | Stage, tier and agent definitions live in `.smsai/stages.json`, `.smsai/tiers.json`, `.smsai/agents.json` (one `CONFIG_PATHS` constant); agent cards stay in `.smsai/agents/` | Choice: the plan's layout names `agents/` for cards but no file for stage contracts or tiers |
+| A1 | A stage input may list alternatives (`lld|request`); user sources are `request`, `bug-report`, `plan`, `project-facts` | Choice, needed because lld has no TDD in the small and bug tiers and test-spec precedes lld in the bug tier (plan section 3, stage order per tier). Limit: an alternative that is a user source is always satisfied, so the static check cannot catch a custom tier that drops lld; B1 must refuse a stage whose pinned inputs are missing at run time, as section 3 (stage contract) requires |
+| A1 | The bug tier's order lists both infrastructure and db-review | From the plan: "db-review or infrastructure if needed", and optional stages "run where the table above says" (its *runs when* column). B1 must include a listed optional stage only when its condition holds, never require the user to skip it |
+| A1 | `smsai.json` has free-form `skills` and `budgets` objects for now | Placeholder: their schemas come with skills (M2) and budgets (M3) |
+| A1 | The Lead's stages are `["*"]` | From the plan's team table: "All (coordinates)" |
+| A1 | Default agent tools are host-neutral names (read, search, edit, write, shell); developers' writable paths are `**` under the policy's denies | Choice; the adapter maps them to each host's tools (B3) |
+| A3 | The commit keeps the user's own signing setting (`--no-gpg-sign` removed in review) | Respect the user's git configuration; test repositories turn signing off for themselves only |
+| A3 | `trialMerge` tries `git merge-tree --write-tree` (git 2.38+) and falls back to the classic form | Only the fallback is tested here (git 2.34.1); the newer path is untested |
+| A3 | The secret scan is heuristic: placeholder words (`example`, `your-`, `xxxx`) are not findings; a multi-line key is caught at its BEGIN line | Known limits, to be measured against a seeded set before 2.0.0 |
+| A4 | The pricing table holds no prices (`null`, `verified: false`) | No price is entered without a source; real prices are filled in from the provider's published list in M3 |
+
+Packaging: `templates/` must ship in the npm package (`package.json` `files`), or the default config and pricing
+table will not resolve once installed. C1 (integrator).

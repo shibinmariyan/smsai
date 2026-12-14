@@ -1,0 +1,399 @@
+{
+  "schema": 1,
+  "stages": [
+    {
+      "agent": "architect",
+      "forbidden_actions": [
+        "Running commands the runner has not confirmed.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "onboarding",
+      "inputs": [
+        "request"
+      ],
+      "needed_from_user": [
+        "Confirmation of the check, test and build commands."
+      ],
+      "overview": "Confirm the project facts (stack, commands, layout) the other stages rely on.",
+      "postconditions": [
+        "Every fact cites a source.",
+        "Unconfirmed facts are listed as open questions."
+      ],
+      "procedure": [
+        "Read the draft facts and the sources they cite.",
+        "Check each fact against the repository.",
+        "List every fact that cannot be confirmed as a question for the user."
+      ],
+      "produces": [
+        "project-facts"
+      ],
+      "runs_when": "Project facts are missing or stale"
+    },
+    {
+      "agent": "analyst",
+      "forbidden_actions": [
+        "Choosing a technical design.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "requirements",
+      "inputs": [
+        "request",
+        "plan",
+        "project-facts"
+      ],
+      "needed_from_user": [
+        "Answers to the Lead's and Analyst's questions."
+      ],
+      "overview": "Turn the request into a BRD with testable acceptance criteria.",
+      "postconditions": [
+        "Every requirement has an acceptance criterion.",
+        "Open questions are registered, none hidden in prose."
+      ],
+      "procedure": [
+        "Read the request and the approved plan.",
+        "Ask the user about every ambiguity; record answers and open questions.",
+        "Write the BRD with numbered requirements and acceptance criteria."
+      ],
+      "produces": [
+        "brd"
+      ],
+      "runs_when": "Standard and large tiers"
+    },
+    {
+      "agent": "db-engineer",
+      "forbidden_actions": [
+        "Changing the database or its data.",
+        "Running statements that write.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "db-assessment",
+      "inputs": [
+        "brd|request",
+        "project-facts"
+      ],
+      "needed_from_user": [
+        "Read-only access details if the schema is not in the repository."
+      ],
+      "overview": "Record the current state of the affected database so the TDD is designed against real facts.",
+      "postconditions": [
+        "Every statement cites a file and line range.",
+        "No database was changed."
+      ],
+      "procedure": [
+        "Read the schema and data-access code that the request touches.",
+        "Describe tables, constraints, indexes and volumes that matter, citing files.",
+        "Flag risks for the planned change."
+      ],
+      "produces": [
+        "db-assessment"
+      ],
+      "runs_when": "A database exists and is affected"
+    },
+    {
+      "agent": "architect",
+      "forbidden_actions": [
+        "Writing application code.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "tdd",
+      "inputs": [
+        "brd",
+        "project-facts"
+      ],
+      "needed_from_user": [
+        "Approval of the TDD."
+      ],
+      "overview": "Design the solution and split it into implementation tasks.",
+      "postconditions": [
+        "Every BRD requirement is covered by a task.",
+        "Each decision names its alternatives."
+      ],
+      "procedure": [
+        "Read the approved BRD and the project facts.",
+        "Record the design, the decisions with their reasons, and the risks.",
+        "Write the task list; each task names the requirements it covers."
+      ],
+      "produces": [
+        "tdd"
+      ],
+      "runs_when": "Standard and large tiers, after the BRD is approved"
+    },
+    {
+      "agent": "db-engineer",
+      "forbidden_actions": [
+        "Applying migrations.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "db-design",
+      "inputs": [
+        "tdd|request",
+        "db-assessment|project-facts"
+      ],
+      "needed_from_user": [
+        "Approval of the database design (always required)."
+      ],
+      "overview": "Design the schema change and its migration.",
+      "postconditions": [
+        "The migration has a rollback.",
+        "Data impact is stated."
+      ],
+      "procedure": [
+        "Read the TDD and the database assessment.",
+        "Design the schema change and a reversible migration.",
+        "State the data impact and the rollback."
+      ],
+      "produces": [
+        "db-design"
+      ],
+      "runs_when": "The schema changes"
+    },
+    {
+      "agent": "architect",
+      "forbidden_actions": [
+        "Editing the database design.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "db-alignment",
+      "inputs": [
+        "tdd",
+        "db-design"
+      ],
+      "needed_from_user": [],
+      "overview": "Check that the TDD and the database design agree.",
+      "postconditions": [
+        "A verdict is recorded.",
+        "Every disagreement cites both documents."
+      ],
+      "procedure": [
+        "Compare the TDD's data model with the database design.",
+        "Record each disagreement.",
+        "Give a verdict: aligned or not aligned."
+      ],
+      "produces": [
+        "db-alignment-verdict"
+      ],
+      "runs_when": "db-design ran"
+    },
+    {
+      "agent": "architect",
+      "forbidden_actions": [
+        "Writing application code.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "lld",
+      "inputs": [
+        "tdd|request",
+        "plan"
+      ],
+      "needed_from_user": [
+        "Approval of the LLDs."
+      ],
+      "overview": "Write one low-level design per implementation task.",
+      "postconditions": [
+        "Each LLD names its acceptance criteria.",
+        "Each LLD cites the task or request it implements."
+      ],
+      "procedure": [
+        "Read the TDD task list, or the ticket for a small or bug task.",
+        "For each task, write scope, acceptance criteria, files and interfaces.",
+        "State the root cause for a bug."
+      ],
+      "produces": [
+        "lld"
+      ],
+      "runs_when": "Code or infrastructure work exists"
+    },
+    {
+      "agent": "qa",
+      "forbidden_actions": [
+        "Changing application code.",
+        "Weakening a test to make it pass.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "test-spec",
+      "inputs": [
+        "lld|bug-report"
+      ],
+      "needed_from_user": [],
+      "overview": "Specify the tests and write the failing reproduction or acceptance tests.",
+      "postconditions": [
+        "Every acceptance criterion has a test case.",
+        "The new tests fail before the implementation, with the check run recorded."
+      ],
+      "procedure": [
+        "Read the LLD, or the bug report for a bug.",
+        "List test cases traced to acceptance criteria.",
+        "Write the failing tests and run them to show they fail for the right reason."
+      ],
+      "produces": [
+        "test-spec"
+      ],
+      "runs_when": "Bug, standard and large tiers"
+    },
+    {
+      "agent": "dev-1",
+      "forbidden_actions": [
+        "Editing the LLD or the test spec.",
+        "Skipping or deleting tests.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "implementation",
+      "inputs": [
+        "lld|request"
+      ],
+      "needed_from_user": [],
+      "overview": "Implement the approved LLD with unit tests.",
+      "postconditions": [
+        "The checks pass, with a recorded run id.",
+        "The IMPL status lists changed files."
+      ],
+      "procedure": [
+        "Read the LLD and the test spec if there is one.",
+        "Implement the change as a vertical slice with unit tests.",
+        "Run the confirmed checks and record the run ids.",
+        "Update the IMPL status."
+      ],
+      "produces": [
+        "impl-status"
+      ],
+      "runs_when": "Code work exists"
+    },
+    {
+      "agent": "infra",
+      "forbidden_actions": [
+        "Applying infrastructure.",
+        "Contacting cloud accounts.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "infrastructure",
+      "inputs": [
+        "lld|request"
+      ],
+      "needed_from_user": [
+        "Approval of any new running cost."
+      ],
+      "overview": "Write the infrastructure, pipeline and deployment files, checked offline.",
+      "postconditions": [
+        "Offline checks pass, with a recorded run id.",
+        "No credentials appear in files."
+      ],
+      "procedure": [
+        "Read the LLD.",
+        "Write the infrastructure files.",
+        "Run offline checks only.",
+        "Update the IMPL status."
+      ],
+      "produces": [
+        "infra-status"
+      ],
+      "runs_when": "Infrastructure work exists"
+    },
+    {
+      "agent": "db-engineer",
+      "forbidden_actions": [
+        "Fixing findings itself.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "db-review",
+      "inputs": [
+        "db-design|lld",
+        "impl-status"
+      ],
+      "needed_from_user": [],
+      "overview": "Review the implemented database change.",
+      "postconditions": [
+        "A verdict is recorded.",
+        "Every finding cites a file."
+      ],
+      "procedure": [
+        "Read the design and the migration as implemented.",
+        "Check them against each other.",
+        "Give a verdict with findings."
+      ],
+      "produces": [
+        "db-review-verdict"
+      ],
+      "runs_when": "db-design ran"
+    },
+    {
+      "agent": "security",
+      "forbidden_actions": [
+        "Fixing findings itself.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "security-review",
+      "inputs": [
+        "impl-status"
+      ],
+      "needed_from_user": [],
+      "overview": "Review the change for security problems.",
+      "postconditions": [
+        "A verdict is recorded.",
+        "Every finding cites a file and line range."
+      ],
+      "procedure": [
+        "Read the changed files and the design.",
+        "Check authentication, authorization, input handling, secrets and dependencies.",
+        "Write the report with a verdict."
+      ],
+      "produces": [
+        "security-report"
+      ],
+      "runs_when": "Always, except the trivial tier"
+    },
+    {
+      "agent": "qa",
+      "forbidden_actions": [
+        "Changing application code.",
+        "Clearing without observed check runs.",
+        "Writing outside the agent's own paths.",
+        "Changing an approved or frozen document.",
+        "Approving its own work; approvals belong to the user."
+      ],
+      "id": "qa",
+      "inputs": [
+        "impl-status",
+        "plan"
+      ],
+      "needed_from_user": [],
+      "overview": "Verify the change against the acceptance criteria and clear or reject it.",
+      "postconditions": [
+        "A verdict is recorded with check-run ids.",
+        "Every acceptance criterion is marked met or not met."
+      ],
+      "procedure": [
+        "Read the requirements, tests and implementation status.",
+        "Run the checks and the new tests.",
+        "Write the QA report with a verdict and the clearance."
+      ],
+      "produces": [
+        "qa-report"
+      ],
+      "runs_when": "Always, except the trivial tier"
+    }
+  ]
+}
