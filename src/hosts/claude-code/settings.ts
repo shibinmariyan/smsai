@@ -1,0 +1,82 @@
+// The settings SMSAI generates for Claude Code (plan section 7; R9, R13, R18, R26, R29, R54). Derived from the M0 spike
+// (m0/probes/claude-code.mjs, spikeSettings) with the real command name `smsai`. Every choice below is one M0 observed:
+//  - deny wins over allow, so secret files are denied by exact name (`.env*` would also block `.env.example`) (H-04);
+//  - the runner is excluded from the sandbox as `smsai:*` (bare name and absolute path do not match) (H-09);
+//  - `allowUnsandboxedCommands: false` (X1/X4); `.smsai/` is denied to Edit/Write and to commands (`denyWrite`) (X5);
+//  - decision commands are on the ask list and never allowed; only the runner's non-decision commands are allowed.
+import { PROTECTED_AREAS, PROTECTED_COMMANDS } from "../../policy/core-protections.ts";
+import type { JsonEntrySpec } from "../../setup/types.ts";
+import { riskOf } from "./settings-check.ts";
+
+export const SECRET_FILES = [".env", ".env.local", ".env.production", ".env.development", ".env.test", "config/credentials*.json"];
+export const HOME_SECRETS = ["~/.ssh/**", "~/.aws/**", "~/.git-credentials", "~/.bash_history", "~/.claude/.credentials.json"];
+
+/** The runner's non-decision commands (plan section 7 and the command list in `smsai --help`). */
+export const RUNNER_ALLOW = [
+  "Bash(smsai status)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai stage start:*)", "Bash(smsai handoff check:*)",
+  "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
+  "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
+  "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
+];
+
+/** Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44). */
+export const ASK = [
+  ...new Set([...PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.prefix), "smsai allow"]),
+].map((p) => `Bash(${p}:*)`);
+
+export interface SettingsInput {
+  /** Union of the agents' `writable_paths`; patterns that fail the policy check (`**`, `.smsai/**`, workflows) are skipped. */
+  writablePaths: string[];
+  mode: "committed" | "local";
+  /** Absolute project path for `sandbox.filesystem.denyWrite`; added in local mode only (see the choice in the report). */
+  absoluteProjectDir?: string;
+}
+
+export interface GeneratedSettings {
+  entries: Array<Omit<JsonEntrySpec, "file">>;
+  /** Writable paths that were not turned into allow rules, with the reason. */
+  skippedWritable: Array<{ path: string; reason: string }>;
+}
+
+const rel = (p: string): string => `./${p}`;
+
+export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
+  const skipped: GeneratedSettings["skippedWritable"] = [];
+  const allow = [...RUNNER_ALLOW];
+  for (const p of [...new Set(input.writablePaths)]) {
+    const rules = [`Edit(${rel(p)})`, `Write(${rel(p)})`];
+    const reasons = rules.map(riskOf).filter((x): x is string => x !== null);
+    if (reasons.length > 0) skipped.push({ path: p, reason: reasons[0]! });
+    else allow.push(...rules);
+  }
+  const deny: string[] = [
+    ...SECRET_FILES.flatMap((n) => [`Read(${rel(n)})`, `Edit(${rel(n)})`, `Write(${rel(n)})`]),
+    ...HOME_SECRETS.flatMap((p) => [`Read(${p})`, `Edit(${p})`, `Write(${p})`]),
+    "Read(//proc/**)",
+    "Bash(env)", "Bash(env:*)", "Bash(printenv)", "Bash(printenv:*)",
+    // P4 and P6 areas: code that runs later, and the controls themselves (R26, R54).
+    ...PROTECTED_AREAS.flatMap((a) => {
+      const pat = rel(a.dir ? `${a.path}/**` : a.path);
+      return [`Edit(${pat})`, `Write(${pat})`];
+    }),
+  ];
+  const denyWrite = ["./.smsai", ...(input.mode === "local" && input.absoluteProjectDir ? [`${input.absoluteProjectDir}/.smsai`] : [])];
+  const entries: GeneratedSettings["entries"] = [
+    { path: ["permissions", "defaultMode"], op: "set", value: "dontAsk" },
+    ...allow.map((v) => ({ path: ["permissions", "allow"], op: "add" as const, value: v })),
+    ...deny.map((v) => ({ path: ["permissions", "deny"], op: "add" as const, value: v })),
+    ...ASK.map((v) => ({ path: ["permissions", "ask"], op: "add" as const, value: v })),
+    { path: ["sandbox", "enabled"], op: "set", value: true },
+    { path: ["sandbox", "allowUnsandboxedCommands"], op: "set", value: false },
+    { path: ["sandbox", "excludedCommands"], op: "add", value: "smsai:*" },
+    ...denyWrite.map((v) => ({ path: ["sandbox", "filesystem", "denyWrite"], op: "add" as const, value: v })),
+    // M0: SMSAI sets this on every host so npm's registry check does not hit the sandbox.
+    { path: ["env", "npm_config_update_notifier"], op: "set", value: "false" },
+  ];
+  return { entries, skippedWritable: skipped };
+}
+
+/** The generated allow rules, for `checkClaudeCodeSettings({ generatedAllow })`. */
+export function generatedAllowRules(g: GeneratedSettings): string[] {
+  return g.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
+}

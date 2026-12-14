@@ -1,0 +1,68 @@
+// Host-neutral setup core: what a host adapter wants on disk (Desired), and what `generated.lock` records.
+// Plan section 7 "Installation and project setup"; R23, R53, R54.
+
+export type Mode = "committed" | "local";
+
+/**
+ * source: SMSAI's project config (`.smsai/*.json`, cards), created once, never regenerated; removed on uninstall if unedited.
+ * config: `.smsai/smsai.json`, rewritten by setup from the file's own content plus the new mode and hosts.
+ * generated: host files rebuilt from `.smsai/` by `sync`; hand edits are reported, never overwritten without consent.
+ */
+export type FileRole = "source" | "config" | "generated";
+
+export interface FileSpec { path: string; content: string; role: FileRole }
+
+/** One entry SMSAI adds to a shared JSON file. `add`: an item in the array at `path`. `set`: the key at `path`. */
+export interface JsonEntrySpec { file: string; path: string[]; op: "add" | "set"; value: unknown }
+
+export type BlockStyle = "html" | "hash";
+/** One marked block in a file that is not SMSAI's (a CLAUDE.md, or `.git/info/exclude`). */
+export interface BlockSpec { file: string; id: string; content: string; style: BlockStyle }
+
+export interface Desired { files: FileSpec[]; entries: JsonEntrySpec[]; blocks: BlockSpec[] }
+
+export interface LockFile { path: string; sha256: string; role: FileRole }
+export interface LockEntry { file: string; path: string[]; op: "add" | "set"; value: unknown; createdDepth: number }
+export interface LockJsonFile { file: string; created: boolean; indent: string; trailingNewline: boolean; createdPaths: string[][] }
+export interface LockBlock { file: string; id: string; style: BlockStyle; sha256: string; fileCreated: boolean; leadingNewline: boolean }
+
+export interface GeneratedLock {
+  schema: 1;
+  mode: Mode;
+  hosts: string[];
+  files: LockFile[];
+  entries: LockEntry[];
+  jsonFiles: LockJsonFile[];
+  blocks: LockBlock[];
+  /** Folders SMSAI created, removed on uninstall when empty. Project-relative, or absolute outside the project. */
+  dirs: string[];
+}
+
+export const LOCK_PATH = ".smsai/generated.lock";
+/** Prefix for a path inside the repository's git folder (resolved at run time; worktrees keep it elsewhere). */
+export const GIT_REF = "@git/";
+
+export type Why = "new" | "missing" | "stale" | "edited" | "removed";
+export interface Action {
+  op: "create" | "update" | "remove" | "unchanged" | "skip";
+  kind: "file" | "entry" | "block";
+  target: string;
+  why: Why;
+  /** Short text diff, for the user's review before anything is written. */
+  diff?: string;
+}
+export interface Conflict {
+  /** stop: nothing is applied. note: reported, the item is left alone. */
+  severity: "stop" | "note";
+  rule: "taken" | "tracked" | "unreadable" | "value-conflict" | "edited" | "mode";
+  target: string;
+  message: string;
+}
+export interface Plan { actions: Action[]; conflicts: Conflict[] }
+
+export class SetupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SetupError";
+  }
+}

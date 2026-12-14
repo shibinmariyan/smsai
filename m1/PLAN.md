@@ -59,5 +59,14 @@ anything that changes behaviour the user sees goes to `plan.md` section 13 as a 
 | B2 | At the end of lld, a "planned test" is a criterion cited in an LLD section whose heading names tests, or in a test spec | From the plan's order (section 3): at the end of lld only the LLD exists in most tiers; B4's LLD template must carry a tests section |
 | B2 | Traceability phases are not cumulative beyond the unknown-id check (lld, test-spec and qa each check their own part) | The bug tier runs test-spec before lld (section 3), so a cumulative check would fail there |
 | B2 | Not built yet: marking downstream documents for re-approval when an approved one is superseded | Needs the run state and the approvals package (built last, decision M1-0) |
+| B3 | Generated settings use `defaultMode: "dontAsk"` with allow rules for runner commands and agent write paths | Plan section 8 item 9 (deny by default); M0 H-01 showed `dontAsk` refuses unlisted writes |
+| B3 | Writable-path allow rules are the union over agents and only those that pass `riskOf`; `**` (developers), `.smsai/runs/**` and `.github/workflows/**` are skipped and reported | Claude Code settings are per session, not per agent. Open: decision M1-3 (developer writes) |
+| B3 | The Lead in committed mode is a marked CLAUDE.md block importing `@.smsai/agents/lead.md`, written only with the user's consent | Plan section 7 ("default agent or main instructions"); M0 H-22 verified the `@` import. Local mode has no Lead wiring yet: decision M1-2 |
+| B3 | Model ids come from `.smsai/models.json` (`{"claude-code": {"strong","standard","light"}}`); with no file the `model:` line is left out and the host default applies | Choice: the plan has tiers but no model-id location, and ids are not hard-coded. To confirm with M3 |
+| B3 | Secret denies are the M0 spike's exact names at the project root; nested `.env` files are not denied | Verified form only (M0 H-04); a `**` form is unverified. Limit, to probe before 2.0.0 |
+| B3 | `denyWrite` is `./.smsai`, plus the absolute path in local mode only | M0 X5 tested both forms together; an absolute path must not be committed |
+| B3 | A shared JSON file is rewritten with its detected indent, key order and final newline; a file not in `JSON.stringify` layout is normalised, so uninstall is not byte-identical for it | Known limit (untested). Storing the original text could copy secrets into the lock |
+| B3 | `settings.local.json` is not added to the exclude block | M0 H-26 saw git status stay clean; that Claude Code ignores it itself is not verified |
+| B3 | The core modules `json-merge`, `blocks` and `lock` are tested only through the adapter tests | Gap: unit tests to add in C1 |
 Packaging: `templates/` ships in the npm package (`package.json` `files`, done), so the default config and the
 pricing table resolve once installed.
