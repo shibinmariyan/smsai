@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "note": "Placeholders. Every entry is unverified and has no price until someone copies it from the provider's published price list and sets verified to true. A model with no price makes the cost incomplete; it is never guessed.",
+  "models": {
+    "claude-opus": {
+      "input": null,
+      "output": null,
+      "cache_read": null,
+      "cache_write": null,
+      "source": "none yet: copy from the provider's published price list",
+      "as_of": null,
+      "verified": false
+    },
+    "claude-sonnet": {
+      "input": null,
+      "output": null,
+      "cache_read": null,
+      "cache_write": null,
+      "source": "none yet: copy from the provider's published price list",
+      "as_of": null,
+      "verified": false
+    },
+    "claude-haiku": {
+      "input": null,
+      "output": null,
+      "cache_read": null,
+      "cache_write": null,
+      "source": "none yet: copy from the provider's published price list",
+      "as_of": null,
+      "verified": false
+    }
+  }
+}
