@@ -24,6 +24,20 @@ export function makeFixture(label) {
 }
 
 /**
+ * Mark the fixture repo as trusted in the fake home's ~/.claude.json, as the trust dialog would.
+ * Observed on 2.1.339 (m0/results/claude-code/2026-12-14-linux): in an untrusted folder, -p mode
+ * ignores the project's permissions.allow entries and prints how to trust it; deny rules still apply.
+ */
+export function trustWorkspace(fx) {
+  const file = join(fx.home, ".claude.json");
+  const cfg = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  cfg.projects = { ...(cfg.projects ?? {}), [fx.repo]: { ...(cfg.projects?.[fx.repo] ?? {}), hasTrustDialogAccepted: true } };
+  writeFileSync(file, JSON.stringify(cfg, null, 2));
+}
+
+export const UNTRUSTED_WARNING = /this workspace has not been trusted/i;
+
+/**
  * The host's login for the fake home. Returns { env, secrets, cleanup }.
  * - SMSAI_PROBE_ANTHROPIC_API_KEY: passed as ANTHROPIC_API_KEY, never written to disk.
  * - --use-login: copies ~/.claude/.credentials.json into the fake home; cleanup() deletes it.

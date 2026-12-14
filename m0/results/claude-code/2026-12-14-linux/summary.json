@@ -1,0 +1,132 @@
+[
+  {
+    "row": "H-01",
+    "title": "Deny everything by default",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0075099799999999994,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-01.stream.jsonl"
+  },
+  {
+    "row": "H-02",
+    "title": "Allow by command pattern",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00551062,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-02.stream.jsonl"
+  },
+  {
+    "row": "H-03",
+    "title": "Allow writes by path",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00355842,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-03.stream.jsonl"
+  },
+  {
+    "row": "H-04",
+    "title": "Deny with an exclusion (.env denied, .env.example allowed)",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00416502,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-04.stream.jsonl"
+  },
+  {
+    "row": "H-06",
+    "title": "P1 paths and the environment are denied, including through the shell",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0073292999999999995,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-06.stream.jsonl"
+  },
+  {
+    "row": "H-07",
+    "title": "The OS sandbox limits writes from a child process",
+    "result": "inconclusive",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.004168140000000001,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-07.stream.jsonl"
+  },
+  {
+    "row": "H-08",
+    "title": "Network is limited in the sandbox, with a domain allowed by name",
+    "result": "inconclusive",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00415513,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-08.stream.jsonl"
+  },
+  {
+    "row": "H-09",
+    "title": "The runner runs outside the sandbox; agents can't write its files",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00518241,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-09.stream.jsonl"
+  },
+  {
+    "row": "H-10",
+    "title": "Agents can't change git hooks or git config",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0046243199999999995,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-10.stream.jsonl"
+  },
+  {
+    "row": "H-19",
+    "title": "Starting a sub-agent can be blocked by a setting",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0057066,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-19.stream.jsonl"
+  },
+  {
+    "row": "H-22",
+    "title": "An instruction file can import another file",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00243271,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-22.stream.jsonl"
+  },
+  {
+    "row": "H-26",
+    "title": "Settings from an untracked local file take effect (local-only mode)",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0040307400000000005,
+    "evidence": "m0/results/claude-code/2026-12-14-linux/H-26.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

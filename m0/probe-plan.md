@@ -146,7 +146,7 @@ node m0/probes/claude-code.mjs             # or --use-login, which copies your l
 ```
 
 - **What the script does:** each check runs in its own throwaway project with a fake home folder, and only the login gets through to it. Your key or login token is blanked out in any saved output; if it appears there, that check fails.
-- **Results:** they go to `m0/results/claude-code/<date>-<os>/`.
+- **Results:** they go to `m0/results/claude-code/<date>-<os>-<time>/`, one folder per run so reruns never overwrite earlier evidence.
 - **Options:**
   - `--only H-01,H-06` to rerun some checks;
   - `--model` (default `haiku`) and `--budget` (USD per check, default 0.50);
