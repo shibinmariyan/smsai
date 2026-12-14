@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkClaudeCodeSettings, DECISION_COMMANDS, ruleCoversCommand } from "./settings-check.ts";
+import { checkClaudeCodeSettings, DECISION_COMMANDS, riskOf, ruleCoversCommand } from "./settings-check.ts";
 import { tempDir } from "../../test-support/tmp.ts";
 
 const ASK = [
@@ -11,9 +11,13 @@ const ASK = [
 ];
 const ALLOW = ["Bash(npm test)", "Bash(smsai status)", "Bash(smsai check:*)"];
 
-function project(settings: object, local?: object): { project: string; home: string; managed: string } {
+function project(settings: object, local?: object, user?: object): { project: string; home: string; managed: string } {
   const project = tempDir();
   const home = tempDir();
+  if (user) {
+    mkdirSync(join(home, ".claude"));
+    writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify(user));
+  }
   mkdirSync(join(project, ".claude"));
   writeFileSync(join(project, ".claude", "settings.json"), JSON.stringify(settings));
   if (local) writeFileSync(join(project, ".claude", "settings.local.json"), JSON.stringify(local));
@@ -21,8 +25,9 @@ function project(settings: object, local?: object): { project: string; home: str
 }
 
 const good = { permissions: { allow: ALLOW, ask: ASK, deny: ["Read(./.env)"], defaultMode: "default" }, sandbox: { enabled: true } };
-const run = (p: ReturnType<typeof project>, generatedAllow: string[] | undefined = ALLOW) =>
-  checkClaudeCodeSettings({ projectDir: p.project, homeDir: p.home, managedPath: p.managed, ...(generatedAllow ? { generatedAllow } : {}) });
+const run = (p: ReturnType<typeof project>, generatedAllow: string[] | undefined = ALLOW, runStartAllow?: string[]) =>
+  checkClaudeCodeSettings({ projectDir: p.project, homeDir: p.home, managedPath: p.managed,
+    ...(generatedAllow ? { generatedAllow } : {}), ...(runStartAllow ? { runStartAllow } : {}) });
 const rules = (r: ReturnType<typeof run>) => r.findings.map((f) => f.rule);
 
 test("generated settings pass", () => {
@@ -48,8 +53,7 @@ test("bypassPermissions stops the run", () => {
 
 test("R29: an 'always allow' for a decision command stops the run", () => {
   const r = run(project(good, { permissions: { allow: ["Bash(smsai approve:*)"] } }));
-  assert.ok(rules(r).includes("decision-allowed"));
-  assert.ok(rules(r).includes("allow-added"));
+  assert.deepEqual(rules(r), ["decision-allowed"]);
   assert.equal(r.ok, false);
 });
 
@@ -58,9 +62,35 @@ test("R29: a decision command missing from the ask list stops the run", () => {
   assert.deepEqual(r.findings.filter((f) => f.rule === "decision-not-asked").map((f) => f.message.split('"')[1]), ["smsai db-read Q-1"]);
 });
 
-test("R44: any allow rule SMSAI didn't generate stops the run", () => {
-  const r = run(project(good, { permissions: { allow: ["Bash(npm install:*)"] } }));
-  assert.deepEqual(rules(r), ["allow-added"]);
+test("R44: an allow rule added during the run stops it", () => {
+  const p = project(good, { permissions: { allow: ["Bash(npm run test)"] } });
+  assert.deepEqual(rules(run(p, ALLOW, ALLOW)), ["allow-added"]);
+  assert.equal(run(p, ALLOW, [...ALLOW, "Bash(npm run test)"]).ok, true, "the same rule present at run start is personal");
+});
+
+test("R44: a hand edit to the generated project file stops the run", () => {
+  const r = run(project({ ...good, permissions: { ...good.permissions, allow: [...ALLOW, "Bash(npm run build)"] } }));
+  assert.deepEqual(rules(r), ["allow-not-generated"]);
+});
+
+test("review M6: harmless personal rules only warn", () => {
+  const r = run(project(good, { permissions: { allow: ["Bash(npm run build)"] } }, { permissions: { allow: ["Bash(git log:*)", "Read(~/notes/**)"] } }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.findings.map((f) => [f.severity, f.rule]), [["warn", "personal-allow"]]);
+  assert.match(r.findings[0]!.message, /^3 personal/);
+});
+
+test("review M6: risky personal rules stop the run", () => {
+  const wide = run(project(good, undefined, { permissions: { allow: ["Bash"] } }));
+  assert.equal(wide.ok, false);
+  assert.ok(rules(wide).every((x) => x === "decision-allowed"), "a bare Bash rule is reported as allowing decision commands");
+  for (const rule of ["Bash(git push:*)", "Bash(npm run:*)", "Bash(curl:*)", "WebFetch", "WebFetch(domain:example.com)", "mcp__github__create_issue",
+    "Edit", "Edit(/.git/**)", "Write(//etc/**)", "Edit(/.env)"]) {
+    const r = run(project(good, undefined, { permissions: { allow: [rule] } }));
+    assert.deepEqual(rules(r), ["allow-risky"], rule);
+  }
+  assert.equal(riskOf("Edit(/src/**)"), null);
+  assert.equal(riskOf("Bash(npm test:*)"), null);
 });
 
 test("wide allow rules cover decision commands", () => {

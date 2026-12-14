@@ -1,9 +1,15 @@
 // `smsai policy check` (R14, and the allow-list half of R17, R18 and R29): refuses any allow
-// entry for a bare interpreter or shell, a path or wildcard that reaches outside the project
-// or into a protected path, or anything in the core protections; and any entry with no reason.
+// entry for a bare interpreter, shell or wrapper, a script runner with a wildcard, a new
+// dependency, a path outside the project or one that names a protected area or secret file,
+// or anything in the core protections; and any entry with no reason.
+//
+// Allowlists limit mistakes; the sandbox is the boundary (plan section 8, item 10). Generated
+// deny rules for the core protections sit above every allow, so broad patterns such as
+// `src/**` stay safe; this check refuses entries that aim at protected things or can't be bounded.
 import { commandGlobToRegExp, normalizeCommand, pathGlobToRegExp } from "../core/glob.ts";
 import {
-  INLINE_CODE_FLAGS, INTERPRETERS, PROTECTED_COMMANDS, PROTECTED_PATHS, PROTECTED_PROGRAMS, TEMPLATE_PATH, WRAPPERS,
+  ENV_RUNNERS, INLINE_CODE_FLAGS, INTERPRETERS, NODE_PACKAGE_MANAGERS, PACKAGE_RUNNERS, PROTECTED_AREAS, PROTECTED_COMMANDS,
+  PROTECTED_PROGRAMS, SECRET_BASENAMES, SECRET_EXTENSIONS, TARGET_RUNNERS, TEMPLATE_PATH, WRAPPERS,
 } from "./core-protections.ts";
 
 export interface Finding {
@@ -12,6 +18,7 @@ export interface Finding {
   rule: string;
   message: string;
 }
+type Issue = Omit<Finding, "at">;
 
 const LISTS = {
   commands: "pattern",
@@ -27,64 +34,240 @@ function programName(token: string): string {
   return base.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, "").replace(/^(python)\d+(\.\d+)?$/, "$1");
 }
 
-export function checkCommandAllow(pattern: string): Array<Omit<Finding, "at">> {
-  const out: Array<Omit<Finding, "at">> = [];
+const isFlag = (t: string) => t.startsWith("-");
+const outsideProject = (p: string) => /^(\/|~|[A-Za-z]:|\$|%)/.test(p) || p.replace(/\\/g, "/").split("/").includes("..");
+
+// git global options that take a separate value.
+const GIT_OPTS_WITH_VALUE = new Set(["-C", "--namespace", "--super-prefix", "--list-cmds", "--attr-source"]);
+const GIT_OPTS_REFUSED = ["-c", "--config-env", "--exec-path", "--git-dir", "--work-tree"];
+
+/** Strip git's global options so `git -C . push` is checked as `git push`. */
+function normalizeGit(tokens: string[], issues: Issue[]): string[] {
+  let i = 1;
+  while (i < tokens.length && isFlag(tokens[i]!)) {
+    const t = tokens[i]!;
+    const name = t.split("=")[0]!;
+    if (GIT_OPTS_REFUSED.includes(name)) {
+      issues.push({ rule: "core-protection-P4",
+        message: `git ${name} can point git at other config, hooks or repositories, or define aliases that run shell commands (core protection P4)` });
+      return tokens;
+    }
+    if (GIT_OPTS_WITH_VALUE.has(name) && !t.includes("=")) {
+      const value = tokens[i + 1] ?? "";
+      if (name === "-C" && outsideProject(value)) issues.push({ rule: "outside-project", message: "git -C must stay inside the project" });
+      i += 2;
+    } else {
+      i += 1;
+    }
+  }
+  return ["git", ...tokens.slice(i)];
+}
+
+function protectedMatches(cmd: string, original: string, wildcard: boolean, add: (p: string, m: string) => void): void {
+  const prog = programName(cmd.split(" ")[0]!);
+  const program = PROTECTED_PROGRAMS.get(prog);
+  if (program) add(program.protection, `"${prog}" ${program.why} (core protection ${program.protection})`);
+  const res = [commandGlobToRegExp(cmd), commandGlobToRegExp(original)];
+  for (const p of PROTECTED_COMMANDS) {
+    const prefixHit = cmd === p.prefix || cmd.startsWith(p.prefix + " ");
+    if (prefixHit || res.some((re) => re.test(p.sample))) add(p.protection, `matches "${p.sample}", which ${p.why} (core protection ${p.protection})`);
+  }
+  if (/hookspath/i.test(cmd)) add("P4", "changes where git hooks are read from, which runs code later outside the sandbox (core protection P4)");
+  if (wildcard) {
+    for (const [name, info] of PROTECTED_PROGRAMS) {
+      if (res.some((re) => re.test(`${name} x`))) add(info.protection, `could run "${name}", which ${info.why} (core protection ${info.protection})`);
+    }
+  }
+}
+
+function checkTokens(tokens: string[], depth: number): Issue[] {
+  const issues: Issue[] = [];
+  const original = tokens.join(" ");
+  const prog = programName(tokens[0]!);
+  const args = tokens.slice(1);
+  const wildcard = original.includes("*");
+  const positional = args.filter((t) => !isFlag(t));
+  const sub = positional[0];
+
+  if (prog === "*") {
+    return [{ rule: "bare-interpreter", message: "a wildcard program allows every command" }];
+  }
+  if (WRAPPERS.has(prog)) {
+    issues.push({ rule: "wrapper", message: `"${prog}" runs whatever follows it; allow the command itself` });
+  } else if (NODE_PACKAGE_MANAGERS.has(prog)) {
+    if (args.some((t) => INLINE_CODE_FLAGS.has(t))) issues.push({ rule: "bare-interpreter", message: `"${prog}" with an inline-code flag runs any code` });
+    if (!sub || sub.includes("*")) {
+      if (wildcard) issues.push({ rule: "script-runner", message: `"${prog}" with a wildcard runs any script or package` });
+    } else if (["exec", "x", "dlx"].includes(sub)) {
+      issues.push({ rule: "script-runner", message: `"${prog} ${sub}" runs any package; allow the exact script instead` });
+    } else if (["run", "run-script"].includes(sub) && (positional.length < 2 || positional[1]!.includes("*"))) {
+      issues.push({ rule: "script-runner", message: `"${prog} ${sub}" needs a fixed script name; agents can edit the manifest, so a wildcard runs anything` });
+    } else {
+      issues.push(...dependencyCheck(tokens));
+    }
+  } else if (INTERPRETERS.has(prog)) {
+    if (args.length === 0) issues.push({ rule: "bare-interpreter", message: `"${prog}" alone runs any code; allow the exact command, e.g. "${prog} -m pytest"` });
+    else if (wildcard) issues.push({ rule: "bare-interpreter", message: `"${prog}" with a wildcard runs any code; allow the exact command` });
+    else if (args.some((t) => INLINE_CODE_FLAGS.has(t))) issues.push({ rule: "bare-interpreter", message: `"${prog}" with an inline-code flag runs any code` });
+    else if (args[0] === "-m" && args[1] === "pip") issues.push(...dependencyCheck(["pip", ...args.slice(2)]));
+  } else if (PACKAGE_RUNNERS.has(prog)) {
+    const inner = args.slice(args.findIndex((t) => !isFlag(t)));
+    if (positional.length === 0 || wildcard) issues.push({ rule: "script-runner", message: `"${prog}" with a wildcard can fetch and run any package; allow the exact command` });
+    else if (depth < 3) issues.push(...checkTokens(inner, depth + 1));
+  } else if (TARGET_RUNNERS.has(prog) && wildcard) {
+    issues.push({ rule: "script-runner", message: `"${prog}" with a wildcard runs any target; allow each target` });
+  } else if (ENV_RUNNERS.has(prog)) {
+    if (sub === "run") {
+      const afterRun = args.slice(args.indexOf("run") + 1);
+      const first = afterRun.findIndex((t) => !isFlag(t));
+      const inner = first === -1 ? [] : afterRun.slice(first);
+      if (inner.length === 0 || wildcard) issues.push({ rule: "script-runner", message: `"${prog} run" with a wildcard runs anything; allow the exact command` });
+      else if (depth < 3) issues.push(...checkTokens(inner, depth + 1));
+    } else {
+      issues.push(...dependencyCheck(tokens));
+    }
+  } else if (prog === "find" && args.some((t) => ["-exec", "-execdir", "-ok", "-okdir", "-delete"].includes(t))) {
+    issues.push({ rule: "wrapper", message: "find with -exec, -ok or -delete runs other commands or deletes; allow the command itself" });
+  } else {
+    issues.push(...dependencyCheck(tokens));
+  }
+
+  const normalized = prog === "git" ? normalizeGit(tokens, issues).join(" ") : original;
+  const seen = new Set(issues.map((i) => i.rule));
+  protectedMatches(normalized, original, wildcard, (protection, message) => {
+    const rule = `core-protection-${protection}`;
+    if (seen.has(rule)) return;
+    seen.add(rule);
+    issues.push({ rule, message });
+  });
+  return issues;
+}
+
+const INSTALL_SUBS = new Set(["install", "i", "add", "update", "up", "upgrade", "ci", "sync", "get", "require"]);
+const NEEDS_IGNORE_SCRIPTS = new Set(["npm", "pnpm", "yarn", "bun"]);
+
+/** A new dependency goes through the dependency check and the user (item 19), never a standing allow. */
+function dependencyCheck(tokens: string[]): Issue[] {
+  const prog = programName(tokens[0]!);
+  const positional = tokens.slice(1).filter((t) => !isFlag(t));
+  const sub = positional[0];
+  if (prog === "dotnet" && sub === "add" && positional[2] === "package") return [newDependency(tokens)];
+  if (prog === "dotnet" && sub === "add" && positional[1] === "package") return [newDependency(tokens)];
+  if (prog === "gem" && sub === "install") return [newDependency(tokens)];
+  if (!sub || !INSTALL_SUBS.has(sub)) return [];
+  const known = NEEDS_IGNORE_SCRIPTS.has(prog) || ["pip", "pip3", "uv", "poetry", "pdm", "pipenv", "cargo", "go", "composer", "gem"].includes(prog);
+  if (!known) return [];
+  // `pip install -r requirements.txt`, `pip install -e .` and `pip install .` install what's already declared.
+  const declared = tokens.some((t) => t === "-r" || t.startsWith("--requirement") || t === "-e" || t === "--editable") || positional.slice(1).every((t) => t === ".");
+  const names = positional.slice(1).filter((t) => t !== "." && !t.startsWith("./"));
+  if (names.length > 0 && !declared && !(prog === "uv" && sub === "sync") && !(prog === "go" && sub === "get" && names.length === 0)) {
+    return [newDependency(tokens)];
+  }
+  if (["add", "require"].includes(sub) || (prog === "go" && sub === "get")) return [newDependency(tokens)];
+  if (NEEDS_IGNORE_SCRIPTS.has(prog) && ["install", "i", "ci", "add"].includes(sub)
+    && !tokens.some((t) => t === "--ignore-scripts" || t === "--mode=skip-build")) {
+    return [{ rule: "install-scripts", message: `"${tokens.join(" ")}" runs packages' install scripts; add --ignore-scripts, or add install scripts as a request (item 10)` }];
+  }
+  return [];
+}
+
+function newDependency(tokens: string[]): Issue {
+  return { rule: "new-dependency", message: `"${tokens.join(" ")}" adds a dependency; new dependencies go through the dependency check and the user's approval (item 19), not a standing allow` };
+}
+
+export function checkCommandAllow(pattern: string): Issue[] {
   const cmd = normalizeCommand(pattern);
   if (!cmd) return [{ rule: "empty", message: "empty command pattern" }];
+  const issues: Issue[] = [];
   if (/[;&|`<>]|\$\(|\r|\n/.test(cmd)) {
-    out.push({ rule: "shell-syntax", message: "chains, pipes, redirects or substitutions can't be allowed; allow each command on its own" });
+    issues.push({ rule: "shell-syntax", message: "chains, pipes, redirects or substitutions can't be allowed; allow each command on its own" });
   }
-  const tokens = cmd.split(" ");
-  const prog = programName(tokens[0]!);
-  const hasWildcard = cmd.includes("*");
-  if (prog === "*" || cmd === "*") {
-    out.push({ rule: "bare-interpreter", message: "a bare wildcard allows every command" });
-  } else if (INTERPRETERS.has(prog)) {
-    if (tokens.length === 1) out.push({ rule: "bare-interpreter", message: `"${prog}" alone runs any code; allow the exact command, e.g. "${prog} -m pytest"` });
-    else if (hasWildcard) out.push({ rule: "bare-interpreter", message: `"${prog}" with a wildcard runs any code; allow the exact command` });
-    else if (tokens.slice(1).some((t) => INLINE_CODE_FLAGS.has(t))) out.push({ rule: "bare-interpreter", message: `"${prog}" with an inline-code flag runs any code` });
-  } else if (WRAPPERS.has(prog) && (tokens.length === 1 || hasWildcard)) {
-    out.push({ rule: "bare-interpreter", message: `"${prog}" runs whatever follows it; allow the exact command` });
+  return [...issues, ...checkTokens(cmd.split(" "), 0)];
+}
+
+/** Does a glob segment match a literal name? */
+function segmentMatches(glob: string, name: string): boolean {
+  return pathGlobToRegExp(glob).test(name);
+}
+
+/** Can two single-segment globs (`*`, `?`, literals) match the same name? */
+export function segmentsOverlap(a: string, b: string): boolean {
+  const memo = new Map<string, boolean>();
+  const f = (i: number, j: number): boolean => {
+    const key = `${i},${j}`;
+    const hit = memo.get(key);
+    if (hit !== undefined) return hit;
+    let r: boolean;
+    if (i === a.length && j === b.length) r = true;
+    else if (i < a.length && a[i] === "*") r = f(i + 1, j) || (j < b.length && f(i, j + 1));
+    else if (j < b.length && b[j] === "*") r = f(i, j + 1) || (i < a.length && f(i + 1, j));
+    else if (i === a.length || j === b.length) r = false;
+    else r = (a[i] === "?" || b[j] === "?" || a[i] === b[j]) && f(i + 1, j + 1);
+    memo.set(key, r);
+    return r;
+  };
+  return f(0, 0);
+}
+
+/**
+ * Can the pattern write inside a root area? A leading `**` is read as "any folder of the
+ * project's own code", not as reaching into `.git/` or `.smsai/` (generated deny rules hold
+ * those); an entry has to name the area, or be a whole-project wildcard, to be refused.
+ */
+function reachesArea(p: string[], area: string[], atRoot: boolean): boolean {
+  if (area.length === 0) return true;
+  if (p.length === 0) return false;
+  if (p[0] === "**") {
+    if (atRoot) return reachesArea(p.slice(1), area, false);
+    return true;
   }
-  const re = commandGlobToRegExp(cmd);
+  if (!segmentMatches(p[0]!, area[0]!)) return false;
+  return reachesArea(p.slice(1), area.slice(1), false);
+}
+
+/** The secret name a last path segment can write, if any. */
+function secretNameFor(last: string): string | undefined {
+  if (last === "*" || last === "**") return undefined; // broad: held by the generated deny rules
+  const suffix = /^\*([^*?]+)$/.exec(last)?.[1];
+  if (suffix !== undefined) {
+    // "*.test.js": judge by real names it writes, not by odd ones like ".env.test.js".
+    const ext = suffix.split(".").at(-1)!.toLowerCase();
+    const samples = [`x${suffix}`, suffix.replace(/^\./, "")];
+    return SECRET_BASENAMES.find((b) => samples.some((n) => pathGlobToRegExp(b).test(n)))
+      ?? (SECRET_EXTENSIONS.has(ext) ? `*.${ext}` : undefined);
+  }
+  return SECRET_BASENAMES.find((b) => segmentsOverlap(last, b));
+}
+
+export function checkPathAllow(pattern: string): Issue[] {
+  const raw = pattern.trim().replace(/\\/g, "/");
+  if (!raw) return [{ rule: "empty", message: "empty path pattern" }];
+  if (outsideProject(raw)) {
+    return [{ rule: "outside-project", message: "paths must be inside the project: no absolute paths, ~, variables or .." }];
+  }
+  const p = raw.replace(/^(\.\/)+/, "");
+  const segs = p.split("/").filter((s) => s !== "" && s !== ".");
+  if (segs.length === 0 || segs.every((s) => s === "**" || s === "*")) {
+    return [{ rule: "whole-project", message: "a wildcard over the whole project includes .git, .smsai and secret files; list the folders agents write" }];
+  }
+  const issues: Issue[] = [];
   const seen = new Set<string>();
   const add = (protection: string, message: string) => {
     if (seen.has(protection)) return;
     seen.add(protection);
-    out.push({ rule: `core-protection-${protection}`, message });
+    issues.push({ rule: `core-protection-${protection}`, message });
   };
-  const program = PROTECTED_PROGRAMS.get(prog);
-  if (program) add(program.protection, `"${prog}" ${program.why} (core protection ${program.protection})`);
-  for (const p of PROTECTED_COMMANDS) {
-    const prefixHit = cmd === p.prefix || cmd.startsWith(p.prefix + " ");
-    if (re.test(p.sample) || prefixHit) add(p.protection, `matches "${p.sample}", which ${p.why} (core protection ${p.protection})`);
+  const re = pathGlobToRegExp(p);
+  for (const area of PROTECTED_AREAS) {
+    const hit = area.dir ? reachesArea(segs, area.path.split("/"), true) : re.test(area.path);
+    if (hit) add(area.protection, `can write "${area.path}${area.dir ? "/" : ""}" (core protection ${area.protection}); narrow the pattern`);
   }
-  if (/hookspath/i.test(cmd)) add("P4", "changes where git hooks are read from, which runs code later outside the sandbox (core protection P4)");
-  // A wildcard program position or a wrapper can reach any protected program.
-  if (hasWildcard) {
-    for (const [name, info] of PROTECTED_PROGRAMS) {
-      if (re.test(`${name} x`)) add(info.protection, `could run "${name}", which ${info.why} (core protection ${info.protection})`);
-    }
+  const last = segs.at(-1)!;
+  if (!TEMPLATE_PATH.test(p)) {
+    const secret = secretNameFor(last);
+    if (secret) add("P1", `can write files named like "${secret}", which hold secrets (core protection P1)`);
   }
-  return out;
-}
-
-export function checkPathAllow(pattern: string): Array<Omit<Finding, "at">> {
-  const p = pattern.trim().replace(/\\/g, "/");
-  if (!p) return [{ rule: "empty", message: "empty path pattern" }];
-  if (/^(\/|~|[A-Za-z]:|\$|%)/.test(p) || p.split("/").includes("..")) {
-    return [{ rule: "outside-project", message: "paths must be inside the project: no absolute paths, ~, variables or .." }];
-  }
-  const re = pathGlobToRegExp(p.replace(/^\.\//, ""));
-  const out: Array<Omit<Finding, "at">> = [];
-  const seen = new Set<string>();
-  for (const prot of PROTECTED_PATHS) {
-    if (re.test(prot.sample) && !seen.has(prot.protection)) {
-      seen.add(prot.protection);
-      out.push({ rule: `core-protection-${prot.protection}`, message: `could match "${prot.sample}" (core protection ${prot.protection}); narrow the pattern` });
-    }
-  }
-  return out;
+  return issues;
 }
 
 export function checkDomainAllow(domain: string): Array<Omit<Finding, "at">> {
@@ -141,7 +324,6 @@ export function checkPolicy(policy: unknown): Finding[] {
         if (section !== "allow") return; // denies only tighten
         const found = listName === "commands" ? checkCommandAllow(value)
           : listName === "domains" ? checkDomainAllow(value)
-          : listName === "write_paths" && TEMPLATE_PATH.test(value) ? []
           : checkPathAllow(value);
         for (const f of found) findings.push({ at, ...f });
       });

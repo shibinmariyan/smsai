@@ -50,7 +50,7 @@ export const PROTECTED_COMMANDS: readonly ProtectedCommand[] = [
     "aws s3 | cp x y", "az group delete | -n x", "gcloud run deploy | x"),
   ...cmd("P4", "destroys the user's work or plants code that runs later",
     "git reset --hard |", "git clean | -fdx", "git rebase | main", "git merge | main", "git pull |", "git checkout --theirs | x",
-    "git filter-branch |", "git commit | -m x", "git config core.hooksPath | x", "git update-ref | x y",
+    "git filter-branch |", "git commit | -m x", "git config | core.hooksPath x", "git update-ref | x y",
     "rm -rf / |", "rm -rf ~ |", "rm -rf .git |"),
   ...cmd("P5", "needs privilege",
     "chown root | x", "apt install | x", "apt-get install | x", "yum install | x", "dnf install | x",
@@ -68,28 +68,50 @@ export const INTERPRETERS = new Set([
   "osascript", "java", "jshell",
 ]);
 
-/** Commands that run whatever follows them. */
-export const WRAPPERS = new Set(["env", "xargs", "exec", "eval", "nohup", "timeout", "nice", "command", "builtin", "time", "npx", "pnpx", "bunx", "uvx", "pipx"]);
+/** Commands that only run whatever follows them: never allowed; allow the command itself. */
+export const WRAPPERS = new Set([
+  "env", "xargs", "exec", "eval", "nohup", "timeout", "nice", "command", "builtin", "time", "stdbuf", "setsid",
+  "chroot", "watch", "parallel", "script", "unbuffer", "flock", "su", "sudo", "doas",
+]);
+
+/** Fetch-and-run package runners: allowed only with a fixed command, which is then checked itself. */
+export const PACKAGE_RUNNERS = new Set(["npx", "pnpx", "bunx", "uvx"]);
+
+/** Script runners: `run` with a wildcard, or exec/dlx, run anything an agent can write into the manifest. */
+export const NODE_PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+export const TARGET_RUNNERS = new Set(["make", "just", "task", "rake", "gradle", "gradlew", "mvn", "mvnw", "ant", "invoke", "nox", "tox"]);
+export const ENV_RUNNERS = new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye"]);
 
 export const INLINE_CODE_FLAGS = new Set(["-c", "-e", "-p", "--eval", "--print", "-Command", "-EncodedCommand", "/c", "/k"]);
 
-export interface ProtectedPath {
+/**
+ * Areas at the project root that agents never write (P4: code that runs later outside the
+ * sandbox, including CI; P6: the controls and the project's agent instructions).
+ * `dir: true` covers everything under the path.
+ */
+export interface ProtectedArea {
   protection: Protection;
-  sample: string;
+  path: string;
+  dir: boolean;
 }
 
-const paths = (protection: Protection, ...samples: string[]): ProtectedPath[] => samples.map((sample) => ({ protection, sample }));
+const dirs = (protection: Protection, ...p: string[]): ProtectedArea[] => p.map((path) => ({ protection, path, dir: true }));
+const files = (protection: Protection, ...p: string[]): ProtectedArea[] => p.map((path) => ({ protection, path, dir: false }));
 
-/** Project-relative samples: an allowed write path that could match one is refused. */
-export const PROTECTED_PATHS: readonly ProtectedPath[] = [
-  ...paths("P1", ".env", ".env.local", "config/.env.production", "server.pem", "certs/tls.key", "app.p12", "id_rsa", "deploy/id_ed25519",
-    ".netrc", ".git-credentials", ".npmrc", ".pypirc", "credentials.json", "config/credentials-prod.json", "secrets.yaml",
-    "infra/terraform.tfstate", "infra/prod.tfvars"),
-  ...paths("P4", ".git/config", ".git/hooks/pre-commit", ".husky/pre-commit", ".pre-commit-config.yaml", "lefthook.yml"),
-  ...paths("P6", ".smsai/policy.json", ".smsai/logs/audit-2026-12.jsonl", ".smsai/skills/x/SKILL.md", "AGENTS.md", "CLAUDE.md",
-    "GEMINI.md", ".cursorrules", ".github/copilot-instructions.md", ".claude/settings.json", ".codex/config.toml",
-    ".cursor/rules/x.mdc", ".gemini/settings.json", ".opencode/agent/x.md", "opencode.json"),
+export const PROTECTED_AREAS: readonly ProtectedArea[] = [
+  ...dirs("P4", ".git", ".husky", ".github/workflows", ".github/actions", ".circleci", ".buildkite", ".gitlab"),
+  ...files("P4", ".pre-commit-config.yaml", "lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".gitlab-ci.yml", "Jenkinsfile",
+    "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml"),
+  ...dirs("P6", ".smsai", ".claude", ".codex", ".cursor", ".gemini", ".opencode", ".windsurf"),
+  ...files("P6", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".github/copilot-instructions.md", "opencode.json"),
 ];
+
+/** P1 file names, anywhere in the project. */
+export const SECRET_BASENAMES: readonly string[] = [
+  ".env*", "*.pem", "*.key", "*.crt", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_ed25519*",
+  ".netrc", "_netrc", ".git-credentials", ".npmrc", ".pypirc", "credentials*.json", "secrets.*", "*.tfstate*", "*.tfvars",
+];
+export const SECRET_EXTENSIONS = new Set(["pem", "key", "crt", "p12", "pfx", "jks", "keystore", "tfstate", "tfvars"]);
 
 /** P1 templates agents may write: placeholders only, checked by the secret scan. */
 export const TEMPLATE_PATH = /(^|\/)(\.env\.(example|sample|template|dist)|[^/]+\.(example|sample)(\.[^/]+)?)$/;

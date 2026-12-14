@@ -1,6 +1,6 @@
 // The runner is the only writer: one lock file in .smsai/, created only if absent.
 // A lock whose process is gone is stale and is taken over (the caller logs it). Plan section 6.
-import { openSync, writeSync, closeSync, readFileSync, renameSync, rmSync, statSync, mkdirSync } from "node:fs";
+import { openSync, writeSync, closeSync, readFileSync, rmSync, statSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 export interface LockInfo {
@@ -112,14 +112,34 @@ export function acquireLock(smsaiDir: string, opts: LockOptions): Lock {
       }
     }
     if (stale) {
-      // Move it aside rather than delete it: only one taker succeeds, the others retry the create.
+      // Take over through a second exclusive file, so only one process replaces a stale lock.
+      // Then check the lock is still the same stale one before removing it: without this, a
+      // slower taker could remove the fresh lock the first taker just created.
+      const takeover = `${path}.takeover`;
+      let fd: number | null = null;
       try {
-        const aside = `${path}.stale.${process.pid}`;
-        renameSync(path, aside);
-        rmSync(aside, { force: true });
-        tookOver = holder ?? { pid: -1, started: "unknown", command: "unreadable lock file" };
-      } catch {
-        // someone else took it over first
+        fd = openSync(takeover, "wx", 0o644);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+        // Someone else is taking over; a takeover file left by a crashed taker expires.
+        try {
+          if (Date.now() - statSync(takeover).mtimeMs > unreadableStaleMs) rmSync(takeover, { force: true });
+        } catch {
+          // gone meanwhile
+        }
+      }
+      if (fd !== null) {
+        closeSync(fd);
+        try {
+          const now = readHolder(path);
+          const same = holder ? now !== null && now.pid === holder.pid && now.started === holder.started : now === null;
+          if (same) {
+            rmSync(path, { force: true });
+            tookOver = holder ?? { pid: -1, started: "unknown", command: "unreadable lock file" };
+          }
+        } finally {
+          rmSync(takeover, { force: true });
+        }
       }
       continue;
     }

@@ -59,3 +59,27 @@ test("withLock releases on error", () => {
   assert.throws(() => withLock(dir, { command: "a" }, () => { throw new Error("boom"); }), /boom/);
   assert.equal(existsSync(join(dir, "lock")), false);
 });
+
+test("review: a slow taker never removes the fresh lock a first taker created", () => {
+  const dir = tempDir();
+  const path = join(dir, "lock");
+  // Both takers saw this stale lock.
+  writeFileSync(path, JSON.stringify({ pid: 999_999_999, started: "old", command: "dead" }));
+  const first = acquireLock(dir, { command: "first", isAlive: (pid) => pid !== 999_999_999 });
+  assert.equal(first.tookOver?.command, "dead");
+  // The second taker still believes the holder is dead, but the lock is now the first taker's.
+  assert.throws(() => acquireLock(dir, { command: "second", timeoutMs: 50, pollMs: 5, isAlive: (pid) => pid !== 999_999_999 }), LockBusyError);
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).command, "first");
+  first.release();
+});
+
+test("review: a takeover file left by a crashed taker expires", () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, "lock"), JSON.stringify({ pid: 999_999_999, started: "old", command: "dead" }));
+  writeFileSync(join(dir, "lock.takeover"), "");
+  const old = new Date(Date.now() - 120_000);
+  utimesSync(join(dir, "lock.takeover"), old, old);
+  const lock = acquireLock(dir, { command: "x", isAlive: () => false, unreadableStaleMs: 60_000 });
+  assert.equal(lock.tookOver?.command, "dead");
+  lock.release();
+});
