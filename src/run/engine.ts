@@ -1,0 +1,574 @@
+// The run engine: run start, stage start, handoff acceptance, verdicts, blockers, skips, resume, abort
+// (plan sections 2, 3 and 8; R8, R20, R26, R31, R43, R46, R49, R59). Every call goes through `withRunner`
+// (lock, detective check, new copy), every status change through the tracker, and every call returns
+// data plus one catalog message.
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { appendEvent } from "../core/audit-log.ts";
+import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts";
+import { pathGlobToRegExp } from "../core/glob.ts";
+import { createRun, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
+import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
+import { verifyCheckEvidence } from "../gates/check.ts";
+import { loadLedger, saveLedger, ledgerPath, type Attempt, type PinnedInput, type RunLedger } from "./attempts.ts";
+import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
+import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
+import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
+import { seal } from "./integrity.ts";
+import { msg } from "./messages.ts";
+import { checkProfile, REVIEW_STAGES, selectStages, type PlanProfile } from "./profile.ts";
+
+/** Review stages whose pass must cite at least one check run (plan section 8 item 20: QA Engineer, Security Reviewer). */
+export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-review"];
+import { activeRunTask, applyTaskEvent, createTask, loadTasks, saveTasks, transitionTask, type Task, type TaskEvent } from "./tasks.ts";
+import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
+import { randomBytes } from "node:crypto";
+
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const MAX_RECORD_BYTES = 1024 * 1024;
+
+type Loaded = { runDir: string; state: RunState; ledger: RunLedger; task: Task };
+
+function loadRun(rt: Runtime, run: string): Loaded | Refusal {
+  if (!RUN_ID.test(run)) return refuse(msg("run.refused.no-run", { run }));
+  const runDir = runDirOf(rt.ctx, run);
+  if (!existsSync(join(runDir, "state.json")) || !existsSync(ledgerPath(runDir))) return refuse(msg("run.refused.no-run", { run }));
+  const state = loadRunState(runDir);
+  const ledger = loadLedger(runDir);
+  const task = loadTasks(rt.smsaiDir).tasks.find((t) => t.id === ledger.task);
+  if (!task) return refuse(msg("task.refused.unknown", { task: ledger.task }));
+  return { runDir, state, ledger, task };
+}
+
+const contractOf = (ctx: RunnerContext, stage: string): StageContract => {
+  const c = ctx.config.stages.stages.find((s) => s.id === stage);
+  if (!c) throw new Error(`stage ${stage} has no contract`);
+  return c;
+};
+
+/** Run one tracker transition; the tracker's refusals become catalog refusals. */
+function transition(rt: Runtime, runDir: string, t: Transition): { state: RunState } | { error: string } {
+  try {
+    return { state: recordTransition(rt.smsaiDir, rt.lock, runDir, t, rt.now) };
+  } catch (e) {
+    if (e instanceof TrackerError) return { error: e.message };
+    throw e;
+  }
+}
+
+function taskEvent(rt: Runtime, task: string, event: TaskEvent): void {
+  applyTaskEvent(rt, task, event); // a refusal means the task is already where the event leads, or was moved by the user: nothing to do
+}
+
+// ---------------------------------------------------------------------------------------------------
+// tasks
+
+/** A change request becomes a task (`smsai tasks`). */
+export function addTask(ctx: RunnerContext, request: string): Ok<{ task: Task }> | Refusal {
+  return withRunner(ctx, (rt) => createTask(rt, request));
+}
+
+/** A named runner event moves a task (the CLI maps its commands to these). */
+export function taskEventCommand(ctx: RunnerContext, task: string, event: TaskEvent): Ok<{ task: Task; promoted?: string }> | Refusal {
+  return withRunner(ctx, (rt) => applyTaskEvent(rt, task, event));
+}
+
+// ---------------------------------------------------------------------------------------------------
+// run start
+
+export interface RunStartInput {
+  task: string;
+  tier: string;
+  /** SHA-256 of the work plan the user approved. */
+  planHash: string;
+  profile: PlanProfile;
+}
+
+export const runIdFor = (task: string): string => `run-${task}`;
+
+export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: string; items: WorkItem[]; omitted: Array<{ stage: string; reason: string }>; tracker: string; recovered: boolean }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const tasks = loadTasks(rt.smsaiDir);
+    const task = tasks.tasks.find((t) => t.id === input.task);
+    if (!task) return refuse(msg("task.refused.unknown", { task: input.task }));
+    const run = runIdFor(task.id);
+    const runDir = runDirOf(ctx, run);
+
+    // One run at a time: a second task waits its turn.
+    const active = activeRunTask(tasks);
+    if (active && active.id !== task.id) {
+      const q = transitionTask(tasks, task.id, "queue", rt.now);
+      if (q.ok) {
+        saveTasks(rt.smsaiDir, tasks);
+        appendEvent(rt.smsaiDir, rt.lock, { event: "task.status", task: task.id, outcome: "queued", detail: { event: "queue" } }, rt.now);
+      }
+      return refuse(msg("run.queued", { task: task.id, active: active.id }));
+    }
+
+    const interrupted = existsSync(join(runDir, "state.json")) && task.run === undefined;
+    if (!interrupted) {
+      if (task.run !== undefined) return refuse(msg("run.refused.already-started", { task: task.id, run: task.run }));
+      if (task.status !== "waiting for approval") return refuse(msg("run.refused.task-status", { task: task.id, status: task.status }));
+    }
+    if (!/^[0-9a-f]{64}$/.test(input.planHash)) return refuse(msg("run.refused.plan-not-approved", { task: task.id }), [{ code: "plan-hash", message: "the plan hash must be a full SHA-256 in hex" }]);
+    if (!ctx.approvals.isApproved({ subject: "plan", ref: task.id, sha256: input.planHash, task: task.id })) {
+      return refuse(msg("run.refused.plan-not-approved", { task: task.id }));
+    }
+    if (!(TIER_NAMES as readonly string[]).includes(input.tier)) return refuse(msg("run.refused.tier-unknown", { tier: input.tier }));
+    const profileIssues = checkProfile(input.profile);
+    if (profileIssues.length > 0) return refuse(msg("run.refused.profile"), profileIssues.map((i) => ({ code: "profile", at: i.path, message: i.message })));
+
+    // R49: a tier whose stage graph is invalid never starts, whole or after the optional stages are left out.
+    const contracts = ctx.config.stages.stages;
+    const order = ctx.config.tiers.tiers[input.tier as keyof typeof ctx.config.tiers.tiers].stages;
+    const selected = selectStages(order, input.profile, contracts);
+    const graph = [...checkTierGraph(input.tier, order, contracts), ...checkTierGraph(input.tier, selected.stages, contracts)];
+    if (graph.length > 0) {
+      const seen = new Set<string>();
+      const problems = graph.filter((i) => !seen.has(`${i.path}|${i.message}`) && seen.add(`${i.path}|${i.message}`)).map((i) => ({ code: "tier-graph", at: i.path, message: i.message }));
+      return refuse(msg("run.refused.tier-graph", { tier: input.tier, first: problems[0]!.message }), problems);
+    }
+
+    let state: RunState;
+    if (interrupted) {
+      state = loadRunState(runDir);
+      const old = loadLedger(runDir);
+      if (old.plan_hash !== input.planHash || old.tier !== input.tier) return refuse(msg("run.refused.already-started", { task: task.id, run }));
+    } else {
+      const items: WorkItem[] = selected.stages.map((id, i) => ({
+        n: i + 1,
+        name: id,
+        kind: REVIEW_STAGES.includes(id) ? "review" : "stage",
+        agent: contractOf(ctx, id).agent,
+        status: "planned",
+      }));
+      state = { schema: 1, run, task: task.id, items };
+      mkdirSync(runDir, { recursive: true });
+      saveLedger(runDir, {
+        schema: 1, run, task: task.id, tier: input.tier, plan_hash: input.planHash, profile: input.profile,
+        omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [],
+      });
+      createRun(rt.smsaiDir, rt.lock, runDir, state, rt.now);
+    }
+
+    const fresh = loadTasks(rt.smsaiDir);
+    const t = fresh.tasks.find((x) => x.id === task.id)!;
+    const moved = transitionTask(fresh, task.id, "run-started", rt.now);
+    if (!moved.ok) return refuse(moved.message);
+    t.run = run;
+    t.tier = input.tier;
+    saveTasks(rt.smsaiDir, fresh);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "task.status", task: task.id, run, outcome: "running", detail: { event: "run-started" } }, rt.now);
+    return { ok: true, message: interrupted ? msg("run.started.recovered", { run, task: task.id, tier: input.tier, stages: state.items.length }) : msg("run.started", { run, task: task.id, tier: input.tier, stages: state.items.length }), run, items: state.items, omitted: loadLedger(runDir).omitted, tracker: renderTracker(state), recovered: interrupted };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// stage start
+
+/** Documents that need the user's approval before anything after them starts, and are not approved at their current hash. */
+function approvalGaps(ctx: RunnerContext, ledger: RunLedger, state: RunState, task: Task, pins: PinnedInput[], itemN: number): Problem[] {
+  const candidates = new Map<string, string>();
+  for (const d of ledger.produced) {
+    const stageItem = state.items.find((i) => i.name === d.stage);
+    if (stageItem && stageItem.n < itemN && APPROVAL_KINDS.includes(d.kind)) candidates.set(d.path, d.kind);
+  }
+  for (const p of pins) if (APPROVAL_KINDS.includes(p.kind) && !p.ref.includes(":")) candidates.set(p.ref, p.kind);
+  const gaps: Problem[] = [];
+  for (const [path, kind] of candidates) {
+    const h = hashPinnedFile(ctx.projectDir, path);
+    if (!h) gaps.push({ code: "approval-missing", at: path, message: `${kind} ${path} is missing or unreadable, so it cannot be approved` });
+    else if (!ctx.approvals.isApproved({ subject: "document", ref: path, sha256: h, task: task.id, run: ledger.run })) {
+      gaps.push({ code: "approval-missing", at: path, message: `${kind} ${path} is not approved at its current hash` });
+    }
+  }
+  return gaps;
+}
+
+export interface StageStartOptions {
+  /** Another agent of the stage (Developer 2 for implementation); default: the contract's agent. */
+  agent?: string;
+}
+
+export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const loaded = loadRun(rt, run);
+    if ("ok" in loaded) return loaded;
+    const { runDir, state, ledger, task } = loaded;
+    const item = state.items.find((i) => i.name === stage);
+    if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
+    if (item.status === "done" || item.status === "skipped") return refuse(msg("stage.refused.status", { stage, status: item.status }));
+    const before = state.items.filter((i) => i.n < item.n && i.status !== "done" && i.status !== "skipped");
+    if (before.length > 0) {
+      return refuse(msg("stage.refused.order", { stage, before: before.map((i) => `${i.name} (${i.status})`).join(", ") }), before.map((i) => ({ code: "order", at: i.name, message: `${i.name} is ${i.status}` })));
+    }
+    const contract = contractOf(ctx, stage);
+    const agent = opts.agent ?? item.agent;
+    const def = ctx.config.agents.agents.find((a) => a.id === agent);
+    if (!def || !def.stages.includes(stage)) return refuse(msg("stage.refused.agent", { agent, stage }));
+
+    const { pins, missing } = pinInputs(ctx, ledger, task, contract);
+    if (missing.length > 0) {
+      return refuse(msg("stage.refused.inputs-missing", { stage, inputs: missing.join(", ") }), missing.map((m) => ({ code: "input-missing", at: m, message: `no document or fact found for input "${m}"` })));
+    }
+    const gaps = approvalGaps(ctx, ledger, state, task, pins, item.n);
+    if (gaps.length > 0) {
+      if (item.status === "planned") transition(rt, runDir, { type: "wait", n: item.n, reason: `approval pending: ${gaps.map((g) => g.at).join(", ")}`.slice(0, 280) });
+      return refuse(msg("stage.refused.approval-missing", { stage, documents: gaps.map((g) => g.at).join(", ") }), gaps);
+    }
+
+    // A new attempt supersedes any open one of this stage (resume after a kill, or a retry): the old id is now stale.
+    const superseded = ledger.attempts.filter((a) => a.item === item.n && a.status === "open");
+    for (const a of superseded) a.status = "superseded";
+    const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins };
+    ledger.attempts.push(attempt);
+    saveLedger(runDir, ledger);
+    const t = transition(rt, runDir, { type: "start", n: item.n, agent });
+    if ("error" in t) return refuse(msg("stage.refused.status", { stage, status: t.error }));
+    appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length } }, rt.now);
+    if (task.status === "waiting for user") taskEvent(rt, task.id, "user-answered");
+    const started = t.state.items.find((i) => i.n === item.n)!;
+    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// handoff
+
+export interface AcceptOptions {
+  /** Tokens the host reported for this attempt (the runner reads them from usage records, not from the agent). */
+  tokens?: number;
+}
+
+export interface Accepted {
+  attempt: string;
+  stage: string;
+  outcome: ControlRecord["outcome"];
+  handoff: string;
+  item: WorkItem;
+  /** A failed verdict: the owners the work goes back to and the stages reopened (the owner's, then reviews it invalidates). */
+  routed: Array<{ finding: string; owner: string; stage: string }>;
+  reopened: string[];
+  /** Documents of this stage that wait for the user's approval. */
+  awaitingApproval: string[];
+}
+
+export const handoffFileName = (stage: string, task: string, attempt: string): string => `handoffs/${stage}-${task}-${attempt}.json`;
+export const flagsHash = (flags: readonly InjectionFlag[]): string => sha256(JSON.stringify(flags.map((f) => [f.file, f.line, f.summary])));
+const oneLine = (s: string, n = 200): string => s.replace(/[\r\n]+/g, " ").slice(0, n);
+
+export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath: string, opts: AcceptOptions = {}): Ok<Accepted> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const loaded = loadRun(rt, run);
+    if ("ok" in loaded) return loaded;
+    const { runDir, ledger, task } = loaded;
+    let attempt: Attempt | undefined;
+    const reject = (message: ReturnType<typeof msg>, problems: Problem[]): Refusal => {
+      appendEvent(rt.smsaiDir, rt.lock, { event: "handoff.reject", run, task: task.id, ...(attempt ? { stage: attempt.stage, agent: attempt.agent } : {}), outcome: "rejected", detail: { reason: message.id } }, rt.now);
+      return refuse(message, problems);
+    };
+
+    // 1. The record itself.
+    const real = resolveInside(ctx.projectDir, safeRelativeTo(ctx.projectDir, controlRecordPath) ?? "");
+    if (!real || statSync(real).size > MAX_RECORD_BYTES) return reject(msg("handoff.rejected.unreadable", { path: oneLine(controlRecordPath, 100) }), [{ code: "unreadable", at: controlRecordPath, message: "not a readable file inside the project (or larger than 1 MiB)" }]);
+    const raw = readFileSync(real, "utf8");
+    let parsed: unknown;
+    try {
+      parsed = parseJson(raw, controlRecordPath);
+    } catch (e) {
+      const m = e instanceof JsonFileError ? `line ${e.line}, column ${e.column}` : "not JSON";
+      return reject(msg("handoff.rejected.unreadable", { path: oneLine(controlRecordPath, 100) }), [{ code: "unreadable", at: controlRecordPath, message: m }]);
+    }
+    const shape = checkControlShape(parsed);
+    if (shape.length > 0) return reject(msg("handoff.rejected.schema", { first: `${shape[0]!.at}: ${shape[0]!.message}` }), shape);
+    const rec = parsed as ControlRecord;
+
+    // 2. Its attempt: unknown, already used and older attempts are refused (R46).
+    attempt = ledger.attempts.find((a) => a.id === rec.attempt);
+    if (!attempt) return reject(msg("handoff.rejected.attempt-unknown", { attempt: oneLine(rec.attempt, 40) }), []);
+    if (attempt.status === "used") return reject(msg("handoff.rejected.attempt-used", { attempt: attempt.id }), []);
+    if (attempt.status === "superseded") return reject(msg("handoff.rejected.attempt-stale", { attempt: attempt.id, stage: attempt.stage }), []);
+    const item = loaded.state.items.find((i) => i.n === attempt!.item)!;
+    const rel = handoffFileName(attempt.stage, task.id, attempt.id);
+
+    // Recovery: the runner was killed after it wrote the row but before it closed the attempt. Finish it.
+    if (item.handoff === rel && existsSync(join(runDir, rel)) && sha256(readFileSync(join(runDir, rel))) === sha256(raw)) {
+      return finish(rt, loaded, attempt, rec, item, rel, [], []);
+    }
+    if (item.status !== "in progress") return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: item.status }), []);
+
+    const contract = contractOf(ctx, attempt.stage);
+    const def = ctx.config.agents.agents.find((a) => a.id === attempt!.agent)!;
+
+    // Injection flags are logged once, then shown to the user; the stage waits for the user's acknowledgement.
+    if (rec.injection_flags.length > 0 && !attempt.flags_logged) {
+      for (const f of rec.injection_flags) {
+        appendEvent(rt.smsaiDir, rt.lock, { event: "injection.flag", run, stage: attempt.stage, agent: attempt.agent, task: task.id, detail: { attempt: attempt.id, file: oneLine(f.file), line: f.line } }, rt.now);
+      }
+      attempt.flags_logged = true;
+      saveLedger(runDir, ledger);
+    }
+
+    // 3. Outcome, blockers and findings fit the stage.
+    const allowed = item.kind === "review" ? ["pass", "fail", "blocked"] : ["done", "blocked"];
+    if (!allowed.includes(rec.outcome)) return reject(msg("handoff.rejected.outcome", { stage: attempt.stage, outcome: rec.outcome, allowed: allowed.join(", ") }), []);
+    const blockerProblems: Problem[] = [];
+    if (rec.outcome === "blocked" && rec.blockers.length === 0) blockerProblems.push({ code: "blockers", at: "blockers", message: "outcome blocked needs at least one blocker" });
+    if (rec.outcome !== "blocked" && rec.blockers.length > 0) blockerProblems.push({ code: "blockers", at: "blockers", message: `blockers are listed but the outcome is ${rec.outcome}` });
+    if (blockerProblems.length > 0) return reject(msg("handoff.rejected.blockers", { stage: attempt.stage }), blockerProblems);
+    const owners = new Map<string, WorkItem>();
+    const findingProblems: Problem[] = [];
+    if (rec.outcome === "fail") {
+      if (rec.findings.length === 0) findingProblems.push({ code: "findings", at: "findings", message: "a failed verdict needs at least one finding" });
+      rec.findings.forEach((f, i) => {
+        const at = `findings[${i}].owner`;
+        if (!f.owner) return void findingProblems.push({ code: "findings", at, message: "a finding of a failed verdict names its owner" });
+        const owned = ctx.config.agents.agents.find((a) => a.id === f.owner);
+        if (!owned || owned.id === "lead") return void findingProblems.push({ code: "findings", at, message: `${f.owner} is not an agent that can fix work` });
+        if (f.owner === attempt!.agent) return void findingProblems.push({ code: "findings", at, message: "a reviewer cannot be the owner of its own finding" });
+        const target = [...loaded.state.items].reverse().find((x) => x.n < item.n && x.agent === f.owner && x.status === "done");
+        if (!target) return void findingProblems.push({ code: "findings", at, message: `${f.owner} has no finished stage before ${attempt!.stage} in this run` });
+        owners.set(f.id, target);
+      });
+    }
+    if (findingProblems.length > 0) return reject(msg("handoff.rejected.findings", { stage: attempt.stage, first: findingProblems[0]!.message }), findingProblems);
+
+    // 4. Input hashes: the record's against the pinned ones, and the files on disk against both (R46).
+    const inputProblems: Problem[] = [];
+    const claimed = new Map(rec.inputs.map((x) => [x.ref, x.sha256]));
+    for (const pin of attempt.inputs) {
+      const got = claimed.get(pin.ref);
+      if (got === undefined) inputProblems.push({ code: "inputs", at: pin.ref, message: "the record does not list this pinned input" });
+      else if (got !== pin.sha256) inputProblems.push({ code: "inputs", at: pin.ref, message: "the record's hash differs from the pinned hash" });
+      if (!pin.ref.includes(":") && hashPinnedFile(ctx.projectDir, pin.ref) !== pin.sha256) inputProblems.push({ code: "inputs", at: pin.ref, message: "the input changed on disk since the attempt started" });
+    }
+    for (const r of claimed.keys()) if (!attempt.inputs.some((p) => p.ref === r)) inputProblems.push({ code: "inputs", at: r, message: "not an input of this attempt" });
+    if (inputProblems.length > 0) return reject(msg("handoff.rejected.inputs-changed", { stage: attempt.stage, first: inputProblems[0]!.at ?? "" }), inputProblems);
+
+    // 5. Changed paths stay inside what the stage's agent may write; documents it says it made are among them.
+    const globs = def.writable_paths.map((g) => pathGlobToRegExp(g));
+    const recordRel = safeRelativeTo(ctx.projectDir, controlRecordPath);
+    const pathProblems: Problem[] = [];
+    for (const p of rec.changed_paths) {
+      const n = safeRelative(p);
+      if (!n) pathProblems.push({ code: "path", at: p, message: "not a project-relative path" });
+      else if (n !== recordRel && !globs.some((re) => re.test(n))) pathProblems.push({ code: "path", at: p, message: `${attempt.agent} may not write this path` });
+    }
+    const changed = new Set(rec.changed_paths.map((p) => safeRelative(p)));
+    (rec.produced ?? []).forEach((d, i) => {
+      const n = safeRelative(d.path);
+      if (!contract.produces.includes(d.kind)) pathProblems.push({ code: "produced", at: `produced[${i}].kind`, message: `${attempt!.stage} does not produce ${d.kind}` });
+      else if (!n || !changed.has(n) || !resolveInside(ctx.projectDir, n)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} must exist and be among the changed paths` });
+    });
+    if (pathProblems.length > 0) return reject(msg("handoff.rejected.path-not-writable", { stage: attempt.stage, first: pathProblems[0]!.at ?? "" }), pathProblems);
+
+    // 6. Citations resolve (R59).
+    const cites = checkCitations(rec, runDir, { projectDir: ctx.projectDir, knownId: ctx.knownId });
+    if (cites.length > 0) return reject(msg("handoff.rejected.citation", { stage: attempt.stage, count: cites.length, first: `${cites[0]!.at}: ${cites[0]!.message}` }), cites);
+
+    // 7. A pass rests on observed evidence only: every cited `smsai check` run passed (R46, R47). Plan section 8
+    // item 20 requires the reviewer's own check runs for QA and security review only; other reviews (db-alignment,
+    // db-review) rest on citations. Not yet enforced: that the runs come from this attempt, and that a security pass
+    // includes a secret-scan run (check records carry no attempt id or kind yet; R61 gap in m1/PLAN.md).
+    if (rec.outcome === "pass") {
+      const needsRun = STAGES_NEEDING_CHECK_RUN.includes(attempt.stage);
+      const evidence: Problem[] = needsRun && rec.check_runs.length === 0 ? [{ code: "evidence", at: "check_runs", message: `a ${attempt.stage} pass needs at least one smsai check run of its own` }] : [];
+      rec.check_runs.forEach((id, i) => {
+        const v = verifyCheckEvidence(runDir, id);
+        if (!v.ok) evidence.push({ code: "evidence", at: `check_runs[${i}]`, message: `${id}: ${v.reason}` });
+      });
+      if (evidence.length > 0) return reject(msg("handoff.rejected.no-evidence", { stage: attempt.stage }), evidence);
+    }
+
+    // 8. The user has seen the injection flags.
+    if (rec.injection_flags.length > 0 && !ctx.approvals.isApproved({ subject: "flags", ref: attempt.id, sha256: flagsHash(rec.injection_flags), task: task.id, run })) {
+      return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), rec.injection_flags.map((f) => ({ code: "injection-flag", at: `${f.file}:${f.line}`, message: f.summary })));
+    }
+
+    // Accepted. Copy the record into the run folder (never overwritten), then move the row, then close the attempt.
+    const dest = join(runDir, rel);
+    if (existsSync(dest) && sha256(readFileSync(dest)) !== sha256(raw)) return reject(msg("handoff.rejected.attempt-used", { attempt: attempt.id }), []);
+    writeFileAtomic(dest, raw);
+    const tokens = opts.tokens === undefined ? {} : { tokens: opts.tokens };
+    const tr: Transition =
+      rec.outcome === "blocked" ? { type: "block", n: item.n, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) }
+      : rec.outcome === "done" ? { type: "handoff", n: item.n, handoff: rel, ...tokens }
+      : { type: "verdict", n: item.n, handoff: rel, verdict: rec.outcome, ...tokens };
+    const moved = transition(rt, runDir, tr);
+    if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
+    const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
+    return finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, []);
+  });
+}
+
+/** Relative path of `p` from the project, accepting absolute paths inside it. */
+function safeRelativeTo(projectDir: string, p: string): string | null {
+  const abs = resolve(projectDir, p);
+  const root = resolve(projectDir);
+  return abs.startsWith(root + "/") ? safeRelative(abs.slice(root.length + 1)) : null;
+}
+
+/** Everything after the row moved; idempotent, so the recovery path can run it again. */
+function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecord, item: WorkItem, rel: string, routedIn: Accepted["routed"], _unused: string[]): Ok<Accepted> | Refusal {
+  const { runDir, task } = loaded;
+  const ledger = loadLedger(runDir);
+  const at = ledger.attempts.find((a) => a.id === attempt.id)!;
+  at.status = "used";
+  at.handoff = rel;
+  for (const d of rec.produced ?? []) {
+    const n = safeRelative(d.path)!;
+    ledger.produced = ledger.produced.filter((p) => !(p.kind === d.kind && p.path === n && p.stage === attempt.stage));
+    ledger.produced.push({ kind: d.kind, path: n, sha256: hashPinnedFile(rt.ctx.projectDir, n) ?? "", stage: attempt.stage, attempt: attempt.id });
+  }
+  const ev = (event: string, extra: { outcome?: string; detail?: Record<string, string | number | boolean> } = {}): void =>
+    void appendEvent(rt.smsaiDir, rt.lock, { event, run: ledger.run, task: task.id, stage: attempt.stage, agent: attempt.agent, ...extra }, rt.now);
+
+  let routed = routedIn;
+  const reopened: string[] = [];
+  let state = loadRunState(runDir);
+  if (rec.outcome === "fail") {
+    if (routed.length === 0) routed = rec.findings.filter((f) => f.owner).map((f) => ({ finding: f.id, owner: f.owner!, stage: [...state.items].reverse().find((x) => x.n < item.n && x.agent === f.owner)?.name ?? "" }));
+    let first = Infinity;
+    for (const r of routed) {
+      const target = state.items.find((i) => i.name === r.stage);
+      if (!target) continue;
+      first = Math.min(first, target.n);
+      if (!ledger.routes.some((x) => x.review === attempt.stage && x.cycle === item.cycle && x.finding === r.finding)) {
+        ledger.routes.push({ review: attempt.stage, cycle: item.cycle ?? 1, finding: r.finding, owner: r.owner, stage: r.stage });
+      }
+      if (target.status === "done") {
+        state = recordTransition(rt.smsaiDir, rt.lock, runDir, { type: "reopen", n: target.n, reason: `fix ${r.finding} for ${attempt.stage} (owner ${r.owner})` }, rt.now);
+        reopened.push(target.name);
+      }
+    }
+    // The fix changes what the reviews between it and this one looked at: they run again.
+    for (const other of state.items) {
+      if (other.kind === "review" && other.n > first && other.n < item.n && other.status === "done") {
+        state = recordTransition(rt.smsaiDir, rt.lock, runDir, { type: "reopen", n: other.n, reason: `invalidated by the fix after ${attempt.stage} failed` }, rt.now);
+        reopened.push(other.name);
+      }
+    }
+  }
+  saveLedger(runDir, ledger);
+  ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
+  if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
+  if (rec.outcome === "pass") ev("verdict", { outcome: "pass", detail: { attempt: attempt.id, checks: rec.check_runs.length } });
+
+  const finalItem = state.items.find((i) => i.n === item.n)!;
+  const awaiting = rec.outcome === "done" || rec.outcome === "pass" ? (rec.produced ?? []).filter((d) => APPROVAL_KINDS.includes(d.kind)).map((d) => safeRelative(d.path)!) : [];
+  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting };
+  const p = { stage: attempt.stage, agent: attempt.agent };
+
+  if (rec.outcome === "blocked") {
+    taskEvent(rt, task.id, "wait-for-user");
+    return { ok: true, message: msg("handoff.blocked", { ...p, reason: finalItem.reason ?? "" }), ...base };
+  }
+  if (rec.outcome === "fail") {
+    const same = routed.map((r) => ledger.routes.filter((x) => x.review === attempt.stage && x.finding === r.finding).length);
+    if (Math.max(0, ...same) >= rt.ctx.maxFixRounds) {
+      taskEvent(rt, task.id, "wait-for-user");
+      ev("rounds.exceeded", { outcome: "stopped" });
+      return { ok: true, message: msg("handoff.rounds-exceeded", { ...p, rounds: rt.ctx.maxFixRounds }), ...base };
+    }
+    return { ok: true, message: msg("handoff.verdict-fail", { ...p, owners: [...new Set(routed.map((r) => r.owner))].join(", "), reopened: reopened.join(", ") || "none" }), ...base };
+  }
+  if (awaiting.length > 0) {
+    taskEvent(rt, task.id, "wait-for-user");
+    return { ok: true, message: msg("stage.waiting-approval", { ...p, documents: awaiting.join(", ") }), ...base };
+  }
+  return { ok: true, message: rec.outcome === "pass" ? msg("handoff.verdict-pass", p) : msg("handoff.accepted", p), ...base };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// skip, blocker
+
+/** The user's skip of a planned stage. The caller has the user's decision (it goes through the host's dialog). */
+export function skipStage(ctx: RunnerContext, run: string, stage: string, reason: string): Ok<{ item: WorkItem }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const loaded = loadRun(rt, run);
+    if ("ok" in loaded) return loaded;
+    if (MANDATORY_STAGES.includes(stage)) return refuse(msg("stage.skip-refused.mandatory", { stage }));
+    const item = loaded.state.items.find((i) => i.name === stage);
+    if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
+    if (!reason.trim()) return refuse(msg("stage.skip-refused.reason", { stage }));
+    const t = transition(rt, loaded.runDir, { type: "skip", n: item.n, reason });
+    if ("error" in t) return refuse(msg("stage.refused.status", { stage, status: item.status }));
+    for (const a of loaded.ledger.attempts) if (a.item === item.n && a.status === "open") a.status = "superseded";
+    saveLedger(loaded.runDir, loaded.ledger);
+    return { ok: true, message: msg("stage.skipped", { stage, reason: oneLine(reason, 100) }), item: t.state.items.find((i) => i.n === item.n)! };
+  });
+}
+
+/** A blocker the Lead reports without a handoff (an agent's own blockers arrive in its handoff). */
+export function reportBlocker(ctx: RunnerContext, run: string, stage: string, reason: string): Ok<{ item: WorkItem }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const loaded = loadRun(rt, run);
+    if ("ok" in loaded) return loaded;
+    const item = loaded.state.items.find((i) => i.name === stage);
+    if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
+    const t = transition(rt, loaded.runDir, { type: "block", n: item.n, reason });
+    if ("error" in t) return refuse(msg("stage.block-refused", { stage, status: item.status }));
+    for (const a of loaded.ledger.attempts) if (a.item === item.n && a.status === "open") a.status = "superseded";
+    saveLedger(loaded.runDir, loaded.ledger);
+    taskEvent(rt, loaded.task.id, "wait-for-user");
+    return { ok: true, message: msg("stage.blocked", { stage, reason: oneLine(reason, 100) }), item: t.state.items.find((i) => i.n === item.n)! };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// resume, abort, reseal
+
+export interface ResumePoint {
+  run: string;
+  task: string;
+  /** The first row that is not done or skipped; null when every row is finished. */
+  next: { stage: string; status: string; agent: string; openAttempt?: string } | null;
+  items: WorkItem[];
+}
+
+/** After a kill, a compaction or a new session: where the run stands, from its files alone (R8, R20). */
+export function resumeRun(ctx: RunnerContext): Ok<ResumePoint> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const active = activeRunTask(loadTasks(rt.smsaiDir));
+    if (!active?.run) return refuse(msg("run.none-active"));
+    const loaded = loadRun(rt, active.run);
+    if ("ok" in loaded) return loaded;
+    const row = loaded.state.items.find((i) => i.status !== "done" && i.status !== "skipped");
+    const open = row ? loaded.ledger.attempts.find((a) => a.item === row.n && a.status === "open") : undefined;
+    appendEvent(rt.smsaiDir, rt.lock, { event: "run.resume", run: active.run, task: active.id, ...(row ? { stage: row.name } : {}) }, rt.now);
+    const point: ResumePoint = { run: active.run, task: active.id, next: row ? { stage: row.name, status: row.status, agent: row.agent, ...(open ? { openAttempt: open.id } : {}) } : null, items: loaded.state.items };
+    if (!row) return { ok: true, message: msg("run.resume.all-done", { run: active.run }), ...point };
+    return { ok: true, message: open ? msg("run.resume.attempt-open", { run: active.run, stage: row.name, attempt: open.id }) : msg("run.resume.next", { run: active.run, stage: row.name, status: row.status }), ...point };
+  });
+}
+
+/** The user stops a task. The run folder stays for the final report (removing it belongs to accept and abort, which write that report). */
+export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; promoted?: string }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const r = applyTaskEvent(rt, taskId, "aborted");
+    if (!r.ok) return r;
+    if (r.task.run) {
+      const runDir = runDirOf(ctx, r.task.run);
+      if (existsSync(ledgerPath(runDir))) {
+        const ledger = loadLedger(runDir);
+        for (const a of ledger.attempts) if (a.status === "open") a.status = "superseded";
+        saveLedger(runDir, ledger);
+      }
+      appendEvent(rt.smsaiDir, rt.lock, { event: "run.abort", run: r.task.run, task: taskId }, rt.now);
+    }
+    return { ok: true, message: msg("run.aborted", { task: taskId }), task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}) };
+  });
+}
+
+/**
+ * After a stop by the detective check, and after the user has looked at what `status` names: take the
+ * current records and log as the new baseline. Logged. It skips the check on purpose; the caller must have the user's decision.
+ */
+export function acceptCurrentRecords(ctx: RunnerContext, reason: string): Ok | Refusal {
+  return withRunnerUnchecked(ctx, (rt) => {
+    const active = activeRunTask(loadTasks(rt.smsaiDir));
+    appendEvent(rt.smsaiDir, rt.lock, { event: "integrity.reseal", ...(active?.run ? { run: active.run } : {}), detail: { reason: oneLine(reason) } }, rt.now);
+    seal(rt, active?.run ?? null);
+    return { ok: true, message: msg("integrity.resealed", { run: active?.run ?? "(none)" }) };
+  });
+}

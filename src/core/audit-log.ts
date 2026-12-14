@@ -139,11 +139,18 @@ export interface VerifyResult {
   entries: number;
   head: string;
   problems: LogProblem[];
+  /** Only when `anchorSeq` was given: the hash of entry `anchorSeq` (GENESIS for 0), or null if the log has no such entry. */
+  anchorHash?: string | null;
 }
 
-/** Check every file in order: each line parses, its hash is right, and it links to the one before. */
-export function verifyLog(smsaiDir: string): VerifyResult {
+/**
+ * Check every file in order: each line parses, its hash is right, and it links to the one before.
+ * With `anchorSeq`, also return the hash found at that sequence number, so a copy of the chain head kept
+ * elsewhere can be compared: a deleted last line (fewer entries) or a rewritten one (another hash) shows.
+ */
+export function verifyLog(smsaiDir: string, anchorSeq?: number): VerifyResult {
   const problems: LogProblem[] = [];
+  const hashAt = new Map<number, string>();
   let prev = GENESIS;
   let seq = 0;
   let entries = 0;
@@ -168,7 +175,10 @@ export function verifyLog(smsaiDir: string): VerifyResult {
       if (entry.seq !== seq + 1) problems.push({ file, line, problem: `sequence ${entry.seq}, expected ${seq + 1}` });
       prev = typeof hash === "string" ? hash : prev;
       seq = typeof entry.seq === "number" ? entry.seq : seq + 1;
+      if (anchorSeq !== undefined && seq === anchorSeq) hashAt.set(seq, prev);
     });
   }
-  return { ok: problems.length === 0, entries, head: prev, problems };
+  const result: VerifyResult = { ok: problems.length === 0, entries, head: prev, problems };
+  if (anchorSeq !== undefined) result.anchorHash = anchorSeq === 0 ? GENESIS : (hashAt.get(anchorSeq) ?? null);
+  return result;
 }

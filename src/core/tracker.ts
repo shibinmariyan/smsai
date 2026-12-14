@@ -37,11 +37,14 @@ export class TrackerError extends Error {}
 
 export type Transition =
   | { type: "wait"; n: number; reason: string }
-  | { type: "start"; n: number }
+  /** `agent` re-assigns the row when another agent of the same stage takes it (Developer 1 or 2). */
+  | { type: "start"; n: number; agent?: string }
   | { type: "block"; n: number; reason: string }
   | { type: "handoff"; n: number; handoff: string; tokens?: number }
   | { type: "verdict"; n: number; handoff: string; verdict: "pass" | "fail"; tokens?: number }
-  | { type: "skip"; n: number; reason: string };
+  | { type: "skip"; n: number; reason: string }
+  /** A finished row whose result a fix has invalidated: it must run again ("needs fix", with the reason). */
+  | { type: "reopen"; n: number; reason: string };
 
 const FROM: Record<Transition["type"], readonly ItemStatus[]> = {
   wait: ["planned"],
@@ -50,6 +53,7 @@ const FROM: Record<Transition["type"], readonly ItemStatus[]> = {
   handoff: ["in progress"],
   verdict: ["in progress"],
   skip: ["planned", "waiting", "blocked", "needs fix", "in progress"],
+  reopen: ["done"],
 };
 
 /** Apply one transition to a copy of the state. Throws on anything the rules forbid. */
@@ -67,6 +71,14 @@ export function applyTransition(
   }
   const at = now.toISOString();
   switch (t.type) {
+    case "reopen":
+      if (!t.reason.trim()) throw new TrackerError(`#${item.n}: reopen needs a reason`);
+      item.status = "needs fix";
+      item.reason = t.reason;
+      delete item.finished;
+      delete item.verdict;
+      delete item.handoff;
+      break;
     case "wait":
     case "block":
     case "skip":
@@ -77,6 +89,7 @@ export function applyTransition(
       break;
     case "start":
       item.status = "in progress";
+      if (t.agent) item.agent = t.agent;
       item.started ??= at;
       delete item.reason;
       break;

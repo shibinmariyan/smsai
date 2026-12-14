@@ -37,6 +37,7 @@
       "writable_paths": [
         "docs/tdd/**",
         "docs/lld/**",
+        "docs/architecture/**",
         "docs/adr/**"
       ]
     },
@@ -76,8 +77,7 @@
         "shell"
       ],
       "writable_paths": [
-        "docs/db/**",
-        "migrations/**"
+        "docs/database/**"
       ]
     },
     {
@@ -154,7 +154,7 @@
         "shell"
       ],
       "writable_paths": [
-        "docs/security/**",
+        "docs/security/SEC-*.md",
         "docs/bugs/**"
       ]
     },

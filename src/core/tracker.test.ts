@@ -84,3 +84,13 @@ test("a hand-edited state with an unknown status is refused", () => {
   writeFileSync(join(runDir, "state.json"), JSON.stringify({ ...base, items: [{ ...base.items[0], status: "passed" }] }));
   assert.throws(() => loadRunState(runDir), /unknown status/);
 });
+
+test("reopen sends a done row back to needs fix with its reason, and clears its result", () => {
+  let s = applyTransition(base, { type: "start", n: 3 }, now, exists);
+  s = applyTransition(s, { type: "handoff", n: 3, handoff: "handoffs/ok.json" }, now, exists);
+  s = applyTransition(s, { type: "reopen", n: 3, reason: "fix F1" }, now, exists);
+  const row = s.items[0]!;
+  assert.deepEqual([row.status, row.reason, row.handoff, row.finished], ["needs fix", "fix F1", undefined, undefined]);
+  assert.throws(() => applyTransition(base, { type: "reopen", n: 3, reason: "x" }, now, exists), /can't reopen/);
+  assert.equal(applyTransition(s, { type: "start", n: 3, agent: "dev-2" }, now, exists).items[0]!.agent, "dev-2");
+});

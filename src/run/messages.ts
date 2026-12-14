@@ -1,0 +1,109 @@
+// The message catalog (plan section 2 and section 8, item 6; R2). Every message the runner prints has an id
+// and a text here. The list is exported so the Lead's instruction for each id can be written from it
+// (`MESSAGES`: id, kind, when, params). A test fails if source in src/run uses an id not listed, or a listed
+// id nothing uses. Text templates use {param} placeholders.
+export type MessageKind = "info" | "refusal" | "stop" | "question";
+
+export interface MessageDef {
+  id: string;
+  kind: MessageKind;
+  /** When the runner prints it; for the author of the Lead's instruction. */
+  when: string;
+  text: string;
+  params: readonly string[];
+}
+
+const def = (id: string, kind: MessageKind, when: string, text: string, params: readonly string[] = []): MessageDef => ({ id, kind, when, text, params });
+
+export const MESSAGES: readonly MessageDef[] = [
+  def("runner.busy", "refusal", "Another smsai command holds the runner lock.", "Another smsai command is running ({holder}). Wait for it to finish, then repeat the call.", ["holder"]),
+
+  def("task.created", "info", "A change request was saved as a task and planning can begin.", "Task {task} saved. Triage it and prepare the work plan.", ["task"]),
+  def("task.created.waiting-init", "info", "A task was saved but the project is not initialised.", "Task {task} saved as waiting for init. The project must be initialised first.", ["task"]),
+  def("task.created.queued", "info", "A task was saved while another run is active.", "Task {task} saved as queued: another run is active. Ask the user whether to continue that run or finish or abort it first.", ["task"]),
+  def("task.refused.empty-request", "refusal", "The request text is empty.", "A task needs the request text."),
+  def("task.refused.unknown", "refusal", "A task id was not found in the task list.", "There is no task {task}.", ["task"]),
+  def("task.refused.transition", "refusal", "A task event is not allowed from the task's status.", "Task {task} is {status}; the event {event} does not apply.", ["task", "event", "status"]),
+  def("task.status-changed", "info", "A task moved to a new status.", "Task {task} is now {status}.", ["task", "status"]),
+
+  def("run.started", "info", "The run folder, tracker and first log entry were created.", "Run {run} started for {task} on the {tier} tier with {stages} stages.", ["run", "task", "tier", "stages"]),
+  def("run.started.recovered", "info", "A run start that was cut off was completed.", "Run {run} for {task} ({tier} tier, {stages} stages) was already created; the task now shows it running.", ["run", "task", "tier", "stages"]),
+  def("run.queued", "info", "Another run is active, so this task was queued.", "Task {task} is queued: run for {active} is active.", ["task", "active"]),
+  def("run.none-active", "info", "Resume was asked but no run is active.", "No run is active."),
+  def("run.refused.no-run", "refusal", "The run folder or its state is missing.", "There is no run {run}.", ["run"]),
+  def("run.refused.already-started", "refusal", "The task already has a run.", "Task {task} already has run {run}.", ["task", "run"]),
+  def("run.refused.task-status", "refusal", "The task is not waiting for approval of its plan.", "Task {task} is {status}; a run starts only after the plan is shown and approved.", ["task", "status"]),
+  def("run.refused.plan-not-approved", "refusal", "No user approval exists for the plan hash.", "The plan of {task} is not approved at that hash. Nothing starts before approval.", ["task"]),
+  def("run.refused.tier-unknown", "refusal", "The tier is not one of the defined tiers.", "{tier} is not a tier.", ["tier"]),
+  def("run.refused.profile", "refusal", "The plan profile is malformed.", "The plan profile is not valid."),
+  def("run.refused.tier-graph", "refusal", "The tier's stage graph is invalid.", "The {tier} tier's stage graph is invalid: {first}. Run smsai doctor.", ["tier", "first"]),
+  def("run.resume.next", "info", "Resume: the next row to work on.", "Run {run}: next is {stage} ({status}).", ["run", "stage", "status"]),
+  def("run.resume.attempt-open", "info", "Resume: the stage has an attempt that waits for its handoff.", "Run {run}: {stage} has attempt {attempt} open. Wait for its handoff, or start the stage again for a new attempt.", ["run", "stage", "attempt"]),
+  def("run.resume.all-done", "info", "Resume: every row is done or skipped.", "Run {run}: every row is finished.", ["run"]),
+  def("run.aborted", "info", "A task was stopped.", "Task {task} was aborted. The agents' changes stay in the working tree.", ["task"]),
+
+  def("stage.started", "info", "A stage attempt was issued.", "{stage} started by {agent}; attempt {attempt}.", ["stage", "agent", "attempt"]),
+  def("stage.restarted", "info", "A stage was started again; the earlier attempt id is no longer valid.", "{stage} restarted by {agent}; attempt {attempt} replaces the earlier one.", ["stage", "agent", "attempt"]),
+  def("stage.refused.unknown", "refusal", "The run has no such stage.", "Run {run} has no stage {stage}.", ["stage", "run"]),
+  def("stage.refused.status", "refusal", "The row is in a status that does not allow the call.", "{stage}: {status}.", ["stage", "status"]),
+  def("stage.refused.order", "refusal", "An earlier stage is not done or waived.", "{stage} cannot start: before it, {before}.", ["stage", "before"]),
+  def("stage.refused.agent", "refusal", "The agent does not own the stage.", "{agent} does not run {stage}.", ["agent", "stage"]),
+  def("stage.refused.inputs-missing", "refusal", "A required input has no document or fact behind it.", "{stage} cannot start: missing input {inputs}.", ["stage", "inputs"]),
+  def("stage.refused.approval-missing", "refusal", "A document made earlier is not approved at its current hash.", "{stage} cannot start: waiting for the user's approval of {documents}.", ["stage", "documents"]),
+  def("stage.waiting-approval", "question", "A stage ended with a document the user must approve.", "{stage} done by {agent}; waiting for the user's approval of {documents}.", ["stage", "agent", "documents"]),
+  def("stage.skipped", "info", "The user skipped a stage.", "{stage} skipped (waived): {reason}.", ["stage", "reason"]),
+  def("stage.skip-refused.mandatory", "refusal", "Security review and QA cannot be skipped.", "{stage} is mandatory and cannot be skipped.", ["stage"]),
+  def("stage.skip-refused.reason", "refusal", "A skip needs the user's reason.", "Skipping {stage} needs a reason.", ["stage"]),
+  def("stage.blocked", "question", "A blocker was recorded for a stage.", "{stage} is blocked: {reason}. The user must decide.", ["stage", "reason"]),
+  def("stage.block-refused", "refusal", "The row cannot be blocked from its status.", "{stage} is {status} and cannot be blocked.", ["stage", "status"]),
+
+  def("handoff.accepted", "info", "A stage handoff was accepted.", "{stage}: handoff accepted from {agent}.", ["stage", "agent"]),
+  def("handoff.verdict-pass", "info", "A review passed with observed evidence.", "{stage}: passed ({agent}).", ["stage", "agent"]),
+  def("handoff.verdict-fail", "info", "A review failed; work goes back to the owners.", "{stage}: failed. Back to {owners}; reviews run again: {reopened}.", ["stage", "owners", "reopened"]),
+  def("handoff.rounds-exceeded", "stop", "A finding failed the configured number of rounds.", "{stage}: failed {rounds} rounds on the same finding. Stop and ask the user how to proceed.", ["stage", "rounds"]),
+  def("handoff.blocked", "question", "A handoff reported a blocker.", "{stage}: blocked ({reason}). The user must decide.", ["stage", "reason"]),
+  def("handoff.rejected.unreadable", "refusal", "The control record is unreadable or outside the project.", "Handoff rejected: {path} is not a readable JSON file inside the project.", ["path"]),
+  def("handoff.rejected.schema", "refusal", "The control record does not match the schema.", "Handoff rejected: {first}.", ["first"]),
+  def("handoff.rejected.attempt-unknown", "refusal", "The attempt id was never issued.", "Handoff rejected: attempt {attempt} is unknown. Stages start only through the runner.", ["attempt"]),
+  def("handoff.rejected.attempt-used", "refusal", "The attempt already has an accepted handoff.", "Handoff rejected: attempt {attempt} was already used.", ["attempt"]),
+  def("handoff.rejected.attempt-stale", "refusal", "A newer attempt of the stage replaced this one.", "Handoff rejected: attempt {attempt} of {stage} is older than the current one.", ["attempt", "stage"]),
+  def("handoff.rejected.stage-not-running", "refusal", "The row is not in progress.", "Handoff rejected: {stage} is not in progress ({status}).", ["stage", "status"]),
+  def("handoff.rejected.outcome", "refusal", "The outcome does not fit the stage kind.", "Handoff rejected: {stage} cannot end with {outcome}; allowed: {allowed}.", ["stage", "outcome", "allowed"]),
+  def("handoff.rejected.blockers", "refusal", "Blockers and outcome disagree.", "Handoff rejected: {stage} blockers and outcome do not agree.", ["stage"]),
+  def("handoff.rejected.findings", "refusal", "A failed verdict's findings are incomplete or name a wrong owner.", "Handoff rejected: {stage} findings: {first}.", ["stage", "first"]),
+  def("handoff.rejected.inputs-changed", "refusal", "Input hashes differ from the pinned ones.", "Handoff rejected: inputs of {stage} differ from the pinned ones ({first}).", ["stage", "first"]),
+  def("handoff.rejected.path-not-writable", "refusal", "A changed or produced path is outside what the agent may write.", "Handoff rejected: {stage} paths: {first}.", ["stage", "first"]),
+  def("handoff.rejected.citation", "refusal", "A citation, finding location or check-run id does not resolve.", "Handoff rejected: {count} citation(s) of {stage} do not resolve; first {first}.", ["stage", "count", "first"]),
+  def("handoff.rejected.no-evidence", "refusal", "A pass has no observed evidence.", "Handoff rejected: the pass of {stage} has no passing smsai check run.", ["stage"]),
+  def("handoff.rejected.flags-unacknowledged", "question", "Injection flags wait for the user.", "Handoff of {stage} waits: {count} injection flag(s) need the user's acknowledgement (attempt {attempt}). Show them unchanged.", ["stage", "count", "attempt"]),
+
+  def("integrity.stopped.records", "stop", "A run record differs from the copy kept outside the project.", "Stopped: run records changed outside the runner: {files}. Tell the user; run smsai status.", ["files"]),
+  def("integrity.stopped.log", "stop", "The audit log chain or its head differs from the copy kept outside the project.", "Stopped: the audit log was changed: {detail}. Tell the user.", ["detail"]),
+  def("integrity.stopped.copy-missing", "stop", "An active run has no copy outside the project.", "Stopped: run {run} has no integrity copy to compare with. Tell the user.", ["run"]),
+  def("integrity.resealed", "info", "The user accepted the current records as the new baseline.", "Records of run {run} accepted as the new baseline (logged).", ["run"]),
+
+  def("status.integrity-stop", "stop", "Status found records that differ from the copy outside the project.", "Stopped: {detail}. Nothing continues until the user looks.", ["detail"]),
+  def("status.not-initialised", "info", "The project is not initialised.", "The project is not initialised."),
+  def("status.active-run", "info", "A run is active.", "Run {run} for {task}: {done} of {total} rows finished.", ["run", "task", "done", "total"]),
+  def("status.waiting", "info", "No run is active but tasks wait.", "No run is active; {count} task(s) wait.", ["count"]),
+  def("status.idle", "info", "Nothing is running or waiting.", "Nothing is running or waiting."),
+];
+
+export type MessageId = string;
+export interface RunnerMessage {
+  id: MessageId;
+  text: string;
+  params: Record<string, string | number>;
+}
+
+const BY_ID = new Map(MESSAGES.map((m) => [m.id, m]));
+export const isCatalogId = (id: string): boolean => BY_ID.has(id);
+
+/** Build a message; throws on an id that is not in the catalog or a missing parameter. */
+export function msg(id: string, params: Record<string, string | number> = {}): RunnerMessage {
+  const d = BY_ID.get(id);
+  if (!d) throw new Error(`message id ${id} is not in the catalog`);
+  for (const p of d.params) if (!(p in params)) throw new Error(`message ${id} needs parameter ${p}`);
+  const text = d.text.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k]));
+  return { id, text, params };
+}

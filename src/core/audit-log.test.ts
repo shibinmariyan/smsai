@@ -76,3 +76,13 @@ test("contents, output and odd fields are refused", () => {
 test("an empty log verifies", () => {
   assert.equal(verifyLog(tempDir()).ok, true);
 });
+
+test("verifyLog with an anchor returns the hash at that sequence, so a kept copy of the head can be compared", () => {
+  const { dir, lock } = setup();
+  const a = appendEvent(dir, lock, { event: "a" });
+  appendEvent(dir, lock, { event: "b" });
+  assert.equal(verifyLog(dir, 1).anchorHash, a.hash);
+  assert.equal(verifyLog(dir, 0).anchorHash, GENESIS);
+  assert.equal(verifyLog(dir, 5).anchorHash, null);
+  lock.release();
+});

@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { tempDir } from "../test-support/tmp.ts";
+import { checkContent } from "./content.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const copy = (): string => {
+  const dir = tempDir();
+  cpSync(join(ROOT, "templates"), join(dir, "templates"), { recursive: true });
+  return dir;
+};
+
+test("R2: the shipped agent cards and document templates have no problems", () => {
+  assert.deepEqual(checkContent(ROOT), []);
+});
+
+test("a missing card is reported", () => {
+  const dir = copy();
+  rmSync(join(dir, "templates", "agents", "qa.md"));
+  assert.match(checkContent(dir).map((p) => p.message).join("\n"), /agent "qa" has no card/);
+});
+
+test("a card whose front matter id does not match its file name is reported", () => {
+  const dir = copy();
+  const f = join(dir, "templates", "agents", "dev-2.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace('"id": "dev-2"', '"id": "dev-1"'));
+  assert.match(checkContent(dir).map((p) => p.message).join("\n"), /expected "dev-2"/);
+});
+
+test("a card that does not parse is reported", () => {
+  const dir = copy();
+  writeFileSync(join(dir, "templates", "agents", "lead.md"), "no front matter\n");
+  assert.equal(checkContent(dir).some((p) => p.file.endsWith("lead.md")), true);
+});
+
+test("an approved template without a Risks heading is reported", () => {
+  const dir = copy();
+  const f = join(dir, "templates", "docs", "BRD.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace("## Risks", "## Dangers"));
+  assert.match(checkContent(dir).map((p) => p.message).join("\n"), /missing heading "Risks"/);
+});
+
+test("R32: an LLD template whose tests heading is renamed fails the traceability check", () => {
+  const dir = copy();
+  const f = join(dir, "templates", "docs", "LLD.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace("## Planned tests", "## Checks"));
+  assert.match(checkContent(dir).map((p) => p.message).join("\n"), /traceability gate does not see a planned test/);
+});
+
+test("a missing template is reported", () => {
+  const dir = copy();
+  rmSync(join(dir, "templates", "docs", "SEC.md"));
+  assert.match(checkContent(dir).map((p) => p.message).join("\n"), /no template for document type SEC/);
+});

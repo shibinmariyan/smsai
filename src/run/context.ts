@@ -1,0 +1,155 @@
+// What every runner call needs, and the one wrapper that runs a call: lock, then the detective check
+// against the copy outside the project, then the work, then a new copy (plan section 8, items 18 and 19).
+import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { appendEvent } from "../core/audit-log.ts";
+import { acquireLock, LockBusyError, type Lock } from "../core/lock.ts";
+import type { TeamConfig } from "../config/index.ts";
+import { checkIntegrity, markPending, seal } from "./integrity.ts";
+import { msg } from "./messages.ts";
+import { activeRunTask, loadTasks } from "./tasks.ts";
+import { refuse, type Ok, type Refusal } from "./types.ts";
+
+/**
+ * The approval store is built later (B2). The runner only asks it one question: does a user approval record
+ * exist for exactly this subject and hash? A consumed one-time approval still counts as "approved".
+ */
+export interface ApprovalQuery {
+  /** "plan": the work plan of a task; "document": a document by project-relative path; "flags": a handoff's injection flags. */
+  subject: "plan" | "document" | "flags";
+  /** Task id for a plan, project-relative path for a document, attempt id for flags. */
+  ref: string;
+  /** Full SHA-256 (hex) of what was approved. */
+  sha256: string;
+  task: string;
+  run?: string;
+}
+export interface ApprovalStore {
+  isApproved(query: ApprovalQuery): boolean;
+}
+
+/** Documents of one kind that exist for the current run (the document package, B2, supplies the real one). */
+export interface DocumentSource {
+  find(kind: string): Array<{ path: string }>;
+}
+
+export interface RunnerContext {
+  projectDir: string;
+  config: TeamConfig;
+  approvals: ApprovalStore;
+  /** Folder that holds one sub-folder per project; the plan says `~/.smsai/projects`. Tests inject their own. */
+  externalRoot: string;
+  projectId: string;
+  /** Replaces the default (documents registered by accepted handoffs of this run). */
+  documents?: DocumentSource;
+  /** True when a requirement, document or criterion id exists; with none given, every id citation is refused. */
+  knownId?: (id: string) => boolean;
+  /** Project initialised (facts confirmed)? Default: `.smsai/facts.json` exists. */
+  initialised?: () => boolean;
+  /** Failed verdicts on one review before the Lead must stop and ask the user (plan: three, configurable). */
+  maxFixRounds: number;
+  now: () => Date;
+  /** Names the holder in the lock file. */
+  command: string;
+}
+
+export interface ContextOptions {
+  projectDir: string;
+  config: TeamConfig;
+  approvals: ApprovalStore;
+  externalRoot?: string;
+  projectId?: string;
+  documents?: DocumentSource;
+  knownId?: (id: string) => boolean;
+  initialised?: () => boolean;
+  maxFixRounds?: number;
+  now?: () => Date;
+  command?: string;
+}
+
+/** Stable id for a project that has none: a hash of its real path. */
+export function defaultProjectId(projectDir: string): string {
+  return createHash("sha256").update(realpathSync(projectDir)).digest("hex").slice(0, 16);
+}
+
+export function createRunnerContext(o: ContextOptions): RunnerContext {
+  return {
+    projectDir: o.projectDir,
+    config: o.config,
+    approvals: o.approvals,
+    externalRoot: o.externalRoot ?? join(homedir(), ".smsai", "projects"),
+    projectId: o.projectId ?? defaultProjectId(o.projectDir),
+    ...(o.documents ? { documents: o.documents } : {}),
+    ...(o.knownId ? { knownId: o.knownId } : {}),
+    ...(o.initialised ? { initialised: o.initialised } : {}),
+    maxFixRounds: o.maxFixRounds ?? 3,
+    now: o.now ?? (() => new Date()),
+    command: o.command ?? "smsai",
+  };
+}
+
+export const smsaiDirOf = (ctx: RunnerContext): string => join(ctx.projectDir, ".smsai");
+export const runDirOf = (ctx: RunnerContext, run: string): string => join(smsaiDirOf(ctx), "runs", run);
+
+/** Held while one runner call works. */
+export interface Runtime {
+  ctx: RunnerContext;
+  lock: Lock;
+  smsaiDir: string;
+  now: Date;
+}
+
+/**
+ * Run one runner call. Under the runner's lock it first compares the run's records and the audit log with
+ * the copy outside the project and stops on any difference; it marks the copy "in progress" before the
+ * work and renews it after, so a kill in between is recognised as an interrupted call, not as tampering.
+ */
+export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtime) => Ok<T> | Refusal): Ok<T> | Refusal {
+  const smsaiDir = smsaiDirOf(ctx);
+  let lock: Lock;
+  try {
+    lock = acquireLock(smsaiDir, { command: ctx.command });
+  } catch (err) {
+    if (err instanceof LockBusyError) return refuse(msg("runner.busy", { holder: err.holder ? `pid ${err.holder.pid}` : "another command" }));
+    throw err;
+  }
+  try {
+    const rt: Runtime = { ctx, lock, smsaiDir, now: ctx.now() };
+    if (lock.tookOver) {
+      appendEvent(smsaiDir, lock, { event: "lock.takeover", detail: { pid: lock.tookOver.pid } }, rt.now);
+    }
+    const active = activeRunTask(loadTasks(smsaiDir));
+    const report = checkIntegrity(ctx, active?.run ?? null);
+    if (!report.ok) return refuse(report.message!, report.problems);
+    if (report.interrupted) {
+      appendEvent(smsaiDir, lock, { event: "integrity.recovered", detail: { files: report.forgiven } }, rt.now);
+    }
+    markPending(rt, active?.run ?? null);
+    try {
+      return fn(rt);
+    } finally {
+      const after = activeRunTask(loadTasks(smsaiDir));
+      seal(rt, after?.run ?? null);
+    }
+  } finally {
+    lock.release();
+  }
+}
+
+/** Like `withRunner` but without the detective check: only for `acceptCurrentRecords`, after the user has looked. */
+export function withRunnerUnchecked<T extends object>(ctx: RunnerContext, fn: (rt: Runtime) => Ok<T> | Refusal): Ok<T> | Refusal {
+  let lock: Lock;
+  try {
+    lock = acquireLock(smsaiDirOf(ctx), { command: ctx.command });
+  } catch (err) {
+    if (err instanceof LockBusyError) return refuse(msg("runner.busy", { holder: err.holder ? `pid ${err.holder.pid}` : "another command" }));
+    throw err;
+  }
+  try {
+    return fn({ ctx, lock, smsaiDir: smsaiDirOf(ctx), now: ctx.now() });
+  } finally {
+    lock.release();
+  }
+}
