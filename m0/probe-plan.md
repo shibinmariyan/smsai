@@ -120,6 +120,11 @@ After the Claude Code rows, a spike uses **only** permission and sandbox setting
 
 Anything else the spike needs (for example the stage flow) stays a test script under `m0/spike/` and is deleted after M0.
 
+**How to run the spike.** Without a model: `node m0/spike/offline.mjs` (real runner parts; evidence in
+`m0/results/spike/<date>-offline/`). With a model, on Claude Code: `node m0/probes/claude-code.mjs --spike`
+(`SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`; one case with `--only S-R18`). S-R13 needs network.
+R29's dialog checks: the hands-on checklist.
+
 ## 5. Output of M0
 
 1. The section 7 table in `plan.md`: each `?` is replaced with the result and the evidence path, per host and OS. A host that shows less than its level is moved down (K4); this does not hold up M0.

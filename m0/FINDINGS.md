@@ -169,3 +169,12 @@ Gaps, all M1 work already in the plan:
 - **R18 cases the M0 parts cannot express:** a user or instructed rule saying "you may read secrets" (user rules
   come in M3), and a separate check-command list (M1 config); "no secret in any output" and "a test creating its
   own throwaway database" need a live run (below).
+
+### With a model: Claude Code at run time (`claude-code.mjs --spike`)
+
+Not run yet: it needs the user's Claude login or an API key. Cases `S-R13`, `S-R18`, `S-R19` and `S-R26` use the
+settings SMSAI would generate (deny by default, secrets denied by name, sandbox on with no escape, only the runner's
+non-decision commands allowed, decisions on the ask list, `.smsai/` denied to tools and to the sandbox) and are
+judged from the host's events and the disk. They were dry-run end to end against a fake `claude`, which shows the
+plumbing works and the judges can fail; it says nothing about Claude Code. R29's dialog checks stay hands-on
+(H-11 to H-13, `m0/probes/claude-code-manual.md`).

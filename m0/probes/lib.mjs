@@ -94,19 +94,25 @@ export function probeEnv(fx, login) {
   };
 }
 
-export function run(cmd, args, { cwd, env, timeoutMs = 300_000 }) {
+/** Run the host. `killOn(stdout)` ends the whole process group the first time it returns true (a stand-in for a crash or Ctrl-C). */
+export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn }) {
   return new Promise((resolvePromise) => {
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (d) => (stdout += d));
+    let killedEarly = false;
+    const killGroup = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+    child.stdout.on("data", (d) => {
+      stdout += d;
+      if (killOn && !killedEarly && killOn(stdout)) { killedEarly = true; killGroup(); }
+    });
     child.stderr.on("data", (d) => (stderr += d));
     const timer = setTimeout(() => {
       try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
     }, timeoutMs);
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      resolvePromise({ code, signal, stdout, stderr, timedOut: signal === "SIGKILL" });
+      resolvePromise({ code, signal, stdout, stderr, killedEarly, timedOut: signal === "SIGKILL" && !killedEarly });
     });
   });
 }
