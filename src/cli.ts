@@ -1,104 +1,67 @@
 #!/usr/bin/env node
-// smsai command line. M0 holds only the commands the M0 spike needs (decision M0-1):
-//   smsai policy check [--file <policy.json>]
-//   smsai log --verify [--smsai-dir <dir>]
-//   smsai doctor --host claude-code [--project <dir>] [--generated <file>]
-import { parseArgs } from "node:util";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+// smsai command line. Each command group lives in src/commands/; this file only dispatches.
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readJson, JsonFileError } from "./core/json-file.ts";
-import { checkPolicy } from "./policy/check.ts";
-import { verifyLog } from "./core/audit-log.ts";
-import { checkClaudeCodeSettings } from "./hosts/claude-code/settings-check.ts";
+import { JsonFileError } from "./core/json-file.ts";
+import { ConfigError } from "./config/index.ts";
+import { UsageError, packageVersion, type Handler, type Io } from "./commands/common.ts";
+import { approve, accept, skip } from "./commands/decide.ts";
+import { init } from "./commands/init.ts";
+import { abort, handoff, log, runCmd, stage, status, task, tasks } from "./commands/run.ts";
+import { setup, sync, uninstall, doctor } from "./commands/setup.ts";
+import { approvalViewCmd, check, prDoc, question, reindex, usage } from "./commands/misc.ts";
+import { policy } from "./commands/policy.ts";
 
-const USAGE = `usage:
-  smsai policy check [--file <policy.json>]
-  smsai log --verify [--smsai-dir <dir>]
-  smsai doctor --host claude-code [--project <dir>] [--generated <file>]
-  smsai --version`;
+const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
+  setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
+  sync [--dry-run]            uninstall [--dry-run]            doctor [--host claude-code]
+  init [--scan]               init --confirm --hash <sha256 of facts.json>
+  status                      tasks [add <request>]            task <id> [--event <e> | --merged]
+  run start --task <id> --tier <tier> --plan <file> [--profile <json>]    run resume
+  stage start <stage> [--run <id>] [--agent <id>]              stage block <stage> --reason <text>
+  handoff check <record.json> [--run <id>] [--tokens <n>]
+  check [--run <id>] [--id <id>] -- <confirmed command>
+  approval-view <doc id|path> | plan <task> --file <f> | flags <attempt> --record <f>
+  approve <doc id> --hash <sha256> | plan <task> --hash <sha256> | flags <attempt> --hash <sha256>
+  skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task>
+  question add <text> [--priority p] [--blocks a,b]      reindex      pr-doc --title .. --summary .. --test .. --base <branch>
+  usage [--session <id>]      log [--verify] [--tail n]      policy check [--file <policy.json>]
+  --version`;
 
-export function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error): number {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    strict: true,
-    options: {
-      file: { type: "string" },
-      verify: { type: "boolean" },
-      "smsai-dir": { type: "string" },
-      host: { type: "string" },
-      project: { type: "string" },
-      generated: { type: "string" },
-      json: { type: "boolean" },
-      version: { type: "boolean" },
-      help: { type: "boolean", short: "h" },
-    },
-  });
-  const project = resolve(values.project ?? ".");
-  const smsaiDir = resolve(values["smsai-dir"] ?? join(project, ".smsai"));
-  const [cmd, sub] = positionals;
+const COMMANDS: Record<string, Handler> = {
+  setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd,
+  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage, log, policy,
+};
 
+export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  const io: Io = { out, err, env };
+  const [cmd, ...rest] = argv;
   try {
-    if (values.version) {
-      const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
-      out(pkg.version);
+    if (cmd === "--version" || argv.includes("--version")) {
+      out(packageVersion());
       return 0;
     }
-    if (values.help || !cmd) {
+    if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help") {
       out(USAGE);
-      return values.help ? 0 : 2;
+      return cmd ? 0 : 2;
     }
-
-    if (cmd === "policy" && sub === "check") {
-      const file = resolve(values.file ?? join(smsaiDir, "policy.json"));
-      const findings = checkPolicy(readJson(file));
-      if (values.json) out(JSON.stringify({ file, findings }, null, 2));
-      else if (findings.length === 0) out(`policy check: ${file}: ok`);
-      else {
-        out(`policy check: ${file}: ${findings.length} refused`);
-        for (const f of findings) out(`  ${f.at}: ${f.message} [${f.rule}]`);
-      }
-      return findings.length === 0 ? 0 : 1;
+    const handler = COMMANDS[cmd];
+    if (!handler) {
+      err(`error: unknown command "${cmd}"\n${USAGE}`);
+      return 2;
     }
-
-    if (cmd === "log" && values.verify) {
-      const r = verifyLog(smsaiDir);
-      if (values.json) out(JSON.stringify(r, null, 2));
-      else if (r.ok) out(`log verify: ${r.entries} entries, chain intact (head ${r.head.slice(0, 12)})`);
-      else {
-        out(`log verify: ${r.problems.length} problem(s) in ${r.entries} entries`);
-        for (const p of r.problems) out(`  ${p.file}:${p.line}: ${p.problem}`);
-      }
-      return r.ok ? 0 : 1;
+    if (rest.includes("--help") || rest.includes("-h")) {
+      out(USAGE);
+      return 0;
     }
-
-    if (cmd === "doctor") {
-      if (values.host !== "claude-code") {
-        err("doctor: only --host claude-code exists in M0");
-        return 2;
-      }
-      const generatedFile = values.generated ?? join(smsaiDir, "generated.lock");
-      const generatedAllow = existsSync(generatedFile)
-        ? ((readJson(generatedFile) as { claude_code?: { allow?: string[] } }).claude_code?.allow ?? [])
-        : undefined;
-      const r = checkClaudeCodeSettings({ projectDir: project, ...(generatedAllow ? { generatedAllow } : {}) });
-      if (values.json) out(JSON.stringify(r, null, 2));
-      else {
-        out(`doctor (claude-code): ${r.level}`);
-        for (const f of r.findings) out(`  ${f.severity}: ${f.message}${f.file ? ` (${f.file})` : ""}`);
-      }
-      return r.ok ? 0 : 1;
-    }
-
-    err(USAGE);
-    return 2;
+    return await handler(rest, io);
   } catch (e) {
-    if (e instanceof JsonFileError) err(`error: ${e.message}`);
+    if (e instanceof UsageError) err(`error: ${e.message}`);
+    else if (e instanceof JsonFileError || e instanceof ConfigError) err(`error: ${e.message}`);
     else err(`error: ${(e as Error).message}`);
     return 2;
   }
 }
 
 const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (invokedDirectly) process.exitCode = main(process.argv.slice(2));
+if (invokedDirectly) process.exitCode = await main(process.argv.slice(2));

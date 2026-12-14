@@ -1,0 +1,177 @@
+// `smsai setup`, `sync`, `uninstall` and `doctor` (plan section 7, "Installation and project setup"; R9, R23, R53, R54).
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { loadSmsaiConfig, type TeamConfig } from "../config/index.ts";
+import { readJson } from "../core/json-file.ts";
+import { verifyLog } from "../core/audit-log.ts";
+import { checkContent } from "../content/content.ts";
+import { verifyApprovals } from "../documents/index.ts";
+import { claudeCodeAdapter, CLAUDE_CODE } from "../hosts/claude-code/adapter.ts";
+import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
+import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
+import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
+import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
+
+const ADAPTERS = [claudeCodeAdapter];
+
+function printPlan(io: Io, plan: Plan, diffs: boolean): void {
+  for (const a of plan.actions) {
+    if (a.op === "unchanged") continue;
+    io.out(`  ${a.op} ${a.target} (${a.kind}, ${a.why})`);
+    if (diffs && a.diff) for (const l of a.diff.split("\n")) io.out(`      ${l}`);
+  }
+  for (const c of plan.conflicts) io.out(`  ${c.severity === "stop" ? "refused" : "note"}: ${c.target}: ${c.message}`);
+}
+
+const stops = (plan: Plan): boolean => plan.conflicts.some((c) => c.severity === "stop");
+
+function run(io: Io, fn: () => number): number {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof SetupError) {
+      io.err(`error: ${e.message}`);
+      return 1;
+    }
+    throw e;
+  }
+}
+
+export const setup: Handler = (args, io) => {
+  const { values } = parse(args, {
+    hosts: { type: "string" }, add: { type: "string", multiple: true }, remove: { type: "string", multiple: true },
+    mode: { type: "string" }, "dry-run": { type: "boolean" }, "consent-instructions": { type: "boolean" }, overwrite: { type: "string", multiple: true },
+  });
+  const project = projectDirOf(values);
+  const cfgFile = join(project, ".smsai", "smsai.json");
+  const existing = existsSync(cfgFile) ? loadSmsaiConfig(cfgFile) : null;
+  const mode = (values.mode ?? existing?.mode ?? "committed") as Mode;
+  if (mode !== "committed" && mode !== "local") throw new UsageError(`--mode must be committed or local, not "${mode}"`);
+  let hosts = values.hosts ? values.hosts.split(",").map((h) => h.trim()).filter(Boolean) : (existing?.hosts.length ? existing.hosts : [CLAUDE_CODE]);
+  hosts = [...new Set([...hosts, ...(values.add ?? [])])].filter((h) => !(values.remove ?? []).includes(h));
+  const dry = values["dry-run"] === true;
+  return run(io, () => {
+    const r = setupProject({
+      projectDir: project, mode, hosts, adapters: ADAPTERS, version: packageVersion(), seed: defaultSeed(),
+      consentInstructionFile: values["consent-instructions"] === true, dryRun: dry,
+      ...(values.overwrite ? { overwrite: new Set(values.overwrite) } : {}),
+    });
+    if (values.json) io.out(JSON.stringify(r, null, 2));
+    else {
+      io.out(dry ? "setup (dry run, nothing written):" : r.applied ? "setup:" : "setup refused:");
+      printPlan(io, r.plan, dry);
+      if (mode === "local") io.out("note: the Lead is not wired in local mode (decision M1-2 pending)");
+      else if (values["consent-instructions"] !== true) io.out("note: no CLAUDE.md block was written; the Lead is not wired until you rerun with --consent-instructions");
+      if (r.applied) io.out("next: on an existing project run `smsai init --scan`");
+    }
+    return stops(r.plan) ? 1 : 0;
+  });
+};
+
+export const sync: Handler = (args, io) => {
+  const { values } = parse(args, { "dry-run": { type: "boolean" }, overwrite: { type: "string", multiple: true }, "consent-instructions": { type: "boolean" } });
+  return run(io, () => {
+    const dry = values["dry-run"] === true;
+    const r = syncProject({
+      projectDir: projectDirOf(values), adapters: ADAPTERS, dryRun: dry,
+      ...(values.overwrite ? { overwrite: new Set(values.overwrite) } : {}),
+      ...(values["consent-instructions"] ? { consentInstructionFile: true } : {}),
+    });
+    if (values.json) io.out(JSON.stringify(r, null, 2));
+    else {
+      io.out(dry ? "sync (dry run, nothing written):" : "sync:");
+      printPlan(io, r.plan, dry);
+    }
+    return stops(r.plan) ? 1 : 0;
+  });
+};
+
+export const uninstall: Handler = (args, io) => {
+  const { values } = parse(args, { "dry-run": { type: "boolean" } });
+  return run(io, () => {
+    const dry = values["dry-run"] === true;
+    const r = uninstallProject({ projectDir: projectDirOf(values), dryRun: dry });
+    if (values.json) io.out(JSON.stringify(r, null, 2));
+    else {
+      io.out(dry ? "uninstall (dry run, nothing removed):" : "uninstall:");
+      printPlan(io, r.plan, dry);
+    }
+    return stops(r.plan) ? 1 : 0;
+  });
+};
+
+interface Finding { severity: "stop" | "warn" | "note"; source: string; message: string; file?: string }
+
+export const doctor: Handler = (args, io) => {
+  const { values } = parse(args, { host: { type: "string" }, generated: { type: "string" }, "smsai-dir": { type: "string" } });
+  const project = projectDirOf(values);
+  const host = values.host ?? CLAUDE_CODE;
+  if (host !== CLAUDE_CODE) {
+    io.err(`doctor: only --host ${CLAUDE_CODE} exists in M1`);
+    return 2;
+  }
+  const smsaiDir = values["smsai-dir"] ?? join(project, ".smsai");
+  const findings: Finding[] = [];
+  const lock = readLock(project);
+
+  // 1. Host settings (M0 check). The generated allow rules come from the lock's recorded entries.
+  let generatedAllow: string[] | undefined;
+  if (values.generated && existsSync(values.generated)) {
+    generatedAllow = (readJson(values.generated) as { claude_code?: { allow?: string[] } }).claude_code?.allow ?? [];
+  } else if (lock) {
+    generatedAllow = lock.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
+  }
+  const settings = checkClaudeCodeSettings({ projectDir: project, ...(generatedAllow ? { generatedAllow } : {}) });
+  for (const f of settings.findings) findings.push({ severity: f.severity, source: "settings", message: `${f.message}${f.rule ? ` [${f.rule}]` : ""}`, ...(f.file ? { file: f.file } : {}) });
+
+  // 2. Install: hand edits, missing or stale files.
+  const inst = inspectInstall({ projectDir: project, adapters: ADAPTERS });
+  for (const f of inst.findings) findings.push({ severity: "stop", source: "install", message: f.message, file: f.target });
+
+  // 3. Team config and the writable paths the settings could not turn into rules.
+  let team: TeamConfig | null = null;
+  try {
+    if (existsSync(join(smsaiDir, "agents.json"))) team = (loadTeamConfigSafe(smsaiDir));
+  } catch (e) {
+    findings.push({ severity: "stop", source: "config", message: (e as Error).message });
+  }
+  if (team) {
+    const mode = lock?.mode ?? "committed";
+    const g = claudeCodeSettings({ writablePaths: team.agents.agents.flatMap((a) => a.writable_paths), mode });
+    if (g.skippedWritable.some((s) => s.path === "**")) {
+      findings.push({ severity: "note", source: "writes", message: "developer writes come from the folders confirmed at init --confirm (not built yet); until then developers have no allowed write path" });
+    }
+    for (const s of g.skippedWritable.filter((x) => x.path !== "**")) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
+  }
+  if (lock?.mode === "local") findings.push({ severity: "note", source: "lead", message: "the Lead is not wired in local mode (decision M1-2 pending)" });
+
+  // 4. Frozen documents and the log chain.
+  try {
+    const v = verifyApprovals(docsDirOf(project));
+    for (const p of v.problems) findings.push({ severity: "stop", source: "approvals", message: p.message, file: p.path });
+    for (const u of v.unreadable) findings.push({ severity: "stop", source: "documents", message: u.error, file: u.path });
+  } catch (e) {
+    findings.push({ severity: "stop", source: "documents", message: (e as Error).message });
+  }
+  if (existsSync(join(smsaiDir, "logs"))) {
+    const l = verifyLog(smsaiDir);
+    for (const p of l.problems) findings.push({ severity: "stop", source: "log", message: p.problem, file: `${p.file}:${p.line}` });
+  }
+
+  // 5. The shipped pack: cards, Lead messages, templates.
+  for (const c of checkContent(PACKAGE_ROOT)) findings.push({ severity: "stop", source: "content", message: c.message, file: c.file });
+
+  const refused = findings.some((f) => f.severity === "stop");
+  if (values.json) io.out(JSON.stringify({ ok: !refused, level: settings.level, findings }, null, 2));
+  else {
+    io.out(`doctor (${host}): ${settings.level}`);
+    for (const f of findings) io.out(`  ${f.severity}: [${f.source}] ${f.message}${f.file ? ` (${f.file})` : ""}`);
+    if (!refused) io.out("doctor: ok");
+  }
+  return refused ? 1 : 0;
+};
+
+import { loadTeamConfig } from "../config/index.ts";
+function loadTeamConfigSafe(dir: string): TeamConfig {
+  return loadTeamConfig(dir);
+}

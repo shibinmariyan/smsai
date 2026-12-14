@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { serializeDocument } from "../docs/frontmatter.ts";
+import { fixture, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+
+const must = (r: { code: number; out: string; err: string }): string => {
+  assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+  return r.out;
+};
+
+async function initialised(): Promise<Fx> {
+  const fx = fixture(SAMPLE_PROJECT);
+  must(await fx.cli("setup"));
+  must(await fx.cli("init", "--scan"));
+  return fx;
+}
+const factsHash = async (fx: Fx): Promise<string> => (await fx.json<{ sha256: string }>("init", "--scan")).sha256;
+
+async function confirm(fx: Fx): Promise<void> {
+  must(await fx.cli("init", "--confirm", "--hash", await factsHash(fx)));
+}
+
+const doc = (id: string, body: string): string => serializeDocument({ id, title: id }, body);
+
+test("init: a task before confirmation waits; --confirm needs the exact hash and moves the task on", async () => {
+  const fx = await initialised();
+  const t = await fx.cli("tasks", "add", "add a greeting endpoint");
+  must(t);
+  assert.match(t.out, /waiting for init/);
+  const bad = await fx.cli("init", "--confirm", "--hash", "0".repeat(64));
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /not the current/);
+  assert.equal((await fx.cli("init", "--confirm")).code, 2);
+  must(await fx.cli("init", "--confirm", "--hash", await factsHash(fx)));
+  assert.match((await fx.cli("tasks")).out, /T-0001 {2}planning/);
+  assert.match((await fx.cli("status")).out, /Nothing is running|wait/);
+});
+
+test("refusals print the catalog text and exit 1; usage errors exit 2", async () => {
+  const fx = await initialised();
+  await confirm(fx);
+  must(await fx.cli("tasks", "add", "change something"));
+  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
+  // not presented, not approved
+  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md");
+  assert.equal(r1.code, 1);
+  assert.match(r1.out, /a run starts only after the plan is shown and approved/);
+  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md");
+  assert.equal(r2.code, 1);
+  assert.match(r2.out, /Nothing starts before approval/);
+  // approve without a shown view is refused
+  const hash = (await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  const wrong = await fx.cli("approve", "plan", "T-0001", "--hash", "f".repeat(64));
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.out, /never shown at this hash/);
+  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  // unconfirmed command for check, unknown stage, a decision command that is not ours
+  assert.equal((await fx.cli("check", "--", "rm", "-rf", "x")).code, 1);
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  const skipMandatory = await fx.cli("skip", "qa", "--reason", "no time");
+  assert.equal(skipMandatory.code, 1);
+  assert.match(skipMandatory.out, /qa is mandatory and cannot be skipped/);
+  const skipped = await fx.cli("stage", "start", "implementation");
+  assert.equal(skipped.code, 1);
+  assert.match(skipped.out, /lld/);
+  assert.equal((await fx.cli("approve", "BRD-000001")).code, 2);
+});
+
+interface Started { attempt: string; inputs: Array<{ ref: string; sha256: string }> }
+
+test("a small-tier run through the CLI: lld, implementation, security-review, qa with real checks", async () => {
+  const fx = await initialised();
+  await confirm(fx);
+  must(await fx.cli("tasks", "add", "add a greeting endpoint"));
+  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
+  const view = must(await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md"));
+  const planHash = view.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await fx.cli("approve", "plan", "T-0001", "--hash", planHash));
+  const start = must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  assert.match(start, /Run run-T-0001 started for T-0001 on the small tier with 4 stages/);
+
+  let n = 0;
+  const submit = async (stage: string, over: Record<string, unknown>): Promise<string> => {
+    const s = await fx.json<Started & { ok: boolean }>("stage", "start", stage);
+    assert.ok(s.ok, stage);
+    const rec = {
+      schema: 1, attempt: s.attempt, inputs: s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), changed_paths: [], outcome: "done",
+      findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [], ...over,
+    };
+    const rel = `agent-out/h${++n}.json`;
+    fx.write(rel, JSON.stringify(rec));
+    return must(await fx.cli("handoff", "check", rel));
+  };
+
+  // lld: a document the user must approve before implementation
+  fx.write("docs/lld/LLD-000001.md", doc("LLD-000001", "## Scope\n\n### In scope\n\n- greeting\n\n## Decisions\n\n- none\n\n## Risks\n\n- none\n\n## Open questions\n\n- none\n"));
+  const lld = await submit("lld", { changed_paths: ["docs/lld/LLD-000001.md"], produced: [{ kind: "lld", path: "docs/lld/LLD-000001.md" }] });
+  assert.match(lld, /awaiting approval: docs\/lld\/LLD-000001\.md/);
+  const blocked = await fx.cli("stage", "start", "implementation");
+  assert.equal(blocked.code, 1);
+  assert.match(blocked.out, /not approved/);
+  const lldView = must(await fx.cli("approval-view", "LLD-000001"));
+  assert.match(lldView, /Approval view: LLD-000001/);
+  const lldHash = lldView.match(/Body hash \(sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await fx.cli("approve", "LLD-000001", "--hash", lldHash));
+  assert.match(readFileSync(join(fx.dir, "docs/lld/LLD-000001.md"), "utf8"), /"approved"/);
+
+  // implementation
+  fx.write("docs/impl/IMPL-000001.md", doc("IMPL-000001", "# Implementation\n"));
+  await submit("implementation", { changed_paths: ["src/index.js", "docs/impl/IMPL-000001.md"], produced: [{ kind: "impl-status", path: "docs/impl/IMPL-000001.md" }] });
+
+  // security-review and qa cite real `smsai check` runs of confirmed commands
+  const c1 = await fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
+  assert.equal(c1.code, 0, c1.out + c1.err);
+  await submit("security-review", { outcome: "pass", check_runs: ["sec-1"] });
+  const c2 = await fx.cli("check", "--id", "qa-1", "--", "npm", "run", "test");
+  assert.equal(c2.code, 0, c2.out + c2.err);
+  const qa = await submit("qa", { outcome: "pass", check_runs: ["qa-1"] });
+  assert.match(qa, /qa: passed/);
+  const st = must(await fx.cli("status"));
+  assert.match(st, /4 of 4 rows finished/);
+  assert.match(must(await fx.cli("log", "--verify")), /chain intact/);
+  assert.match(must(await fx.cli("doctor")), /doctor: ok/);
+});
+
+test("a handoff that cites a check that was never run is refused with the catalog text", async () => {
+  const fx = await initialised();
+  await confirm(fx);
+  must(await fx.cli("tasks", "add", "x"));
+  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  fx.write("plan.md", "plan\n");
+  const h = (await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await fx.cli("approve", "plan", "T-0001", "--hash", h));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  const s = await fx.json<Started>("stage", "start", "lld");
+  writeFileSync(join(fx.dir, "bad.json"), JSON.stringify({ schema: 1, attempt: s.attempt, inputs: [], changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [] }));
+  const r = await fx.cli("handoff", "check", "bad.json");
+  assert.equal(r.code, 1);
+  assert.ok(r.out.length > 0);
+});
+
+test("question add, reindex, approval-view of a document and pr-doc", async () => {
+  const fx = await initialised();
+  const q = await fx.cli("question", "add", "Which auth library?", "--priority", "blocker", "--blocks", "lld");
+  assert.equal(q.code, 0, q.out + q.err);
+  assert.match(q.out, /Q-001 added/);
+  fx.write("docs/brd/BRD-000001.md", doc("BRD-000001", "## Scope\n\n- x\n"));
+  must(await fx.cli("reindex"));
+  assert.match(readFileSync(join(fx.dir, "docs/brd/index.md"), "utf8"), /BRD-000001/);
+  const pr = await fx.cli("pr-doc", "--title", "Add greeting", "--summary", "s", "--test", "npm test", "--base", "main", "--output", "pr.md");
+  assert.equal(pr.code, 0, pr.out + pr.err);
+});
+
+test("usage reports not available when Claude Code left no records", async () => {
+  const fx = await initialised();
+  const r = await fx.cli("usage", "--records-root", join(fx.dir, "none"));
+  assert.equal(r.code, 0);
+  assert.match(r.out, /not available/);
+});

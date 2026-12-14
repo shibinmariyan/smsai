@@ -1,0 +1,220 @@
+// Shared plumbing of the CLI commands: argument parsing, output, the runner context and the approval store.
+// Exit codes: 0 done, 1 refused (a gate or check said no), 2 usage or unreadable input (plan section 2).
+import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { loadTeamConfig, loadSmsaiConfig, DEFAULT_DOCS_DIR, type TeamConfig } from "../config/index.ts";
+import { readJson, writeJsonAtomic } from "../core/json-file.ts";
+import { parseDocument } from "../docs/frontmatter.ts";
+import { FACTS_PATH } from "../init/facts.ts";
+import { loadDocuments, readQuestions, QUESTIONS_FILE } from "../documents/index.ts";
+import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
+
+export interface Io {
+  out(line: string): void;
+  err(line: string): void;
+  env: NodeJS.ProcessEnv;
+}
+
+export type Handler = (args: string[], io: Io) => number | Promise<number>;
+
+/** A bad command line: exit 2, one line on stderr. */
+export class UsageError extends Error {}
+
+export const BASE_OPTIONS = {
+  project: { type: "string" },
+  json: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
+} as const satisfies ParseArgsOptionsConfig;
+
+export function parse<O extends ParseArgsOptionsConfig>(args: string[], options: O): ReturnType<typeof parseArgs<{ options: O & typeof BASE_OPTIONS; allowPositionals: true; strict: true; args: string[] }>> {
+  try {
+    return parseArgs({ args, options: { ...BASE_OPTIONS, ...options }, allowPositionals: true, strict: true });
+  } catch (e) {
+    throw new UsageError((e as Error).message);
+  }
+}
+
+export const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** The installed version, read from package.json when the command runs (never baked in). */
+export function packageVersion(): string {
+  return (JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")) as { version: string }).version;
+}
+
+export const sha256 = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
+export const FULL_HASH = /^[0-9a-f]{64}$/;
+
+export function projectDirOf(values: { project?: string | undefined }): string {
+  return resolve(values.project ?? ".");
+}
+
+/** `~/.smsai`, or `$SMSAI_HOME` (tests and unusual machines). */
+export function smsaiHome(io: Io): string {
+  return io.env["SMSAI_HOME"] ? resolve(io.env["SMSAI_HOME"]) : join(homedir(), ".smsai");
+}
+
+export function userName(io: Io): string {
+  return io.env["SMSAI_USER"] || userInfo().username;
+}
+
+export function requireArg(v: string | undefined, name: string): string {
+  if (v === undefined || v === "") throw new UsageError(`missing ${name}`);
+  return v;
+}
+
+// ---- output --------------------------------------------------------------------------------------------------
+
+export interface Outcome {
+  ok: boolean;
+  message: RunnerMessage;
+  problems?: Problem[];
+}
+
+/** Print a runner result: the catalog text, then problems, one per line; `--json` prints the whole object. */
+export function print(io: Io, json: boolean | undefined, r: Outcome, extra: string[] = []): number {
+  if (json) {
+    io.out(JSON.stringify(r, null, 2));
+    return r.ok ? 0 : 1;
+  }
+  io.out(r.message.text);
+  if (!r.ok) for (const p of r.problems ?? []) io.out(`  ${p.at ? `${p.at}: ` : ""}${p.message}`);
+  else for (const l of extra) io.out(l);
+  return r.ok ? 0 : 1;
+}
+
+export const cliMessage = (id: string, text: string): RunnerMessage => ({ id, text, params: {} });
+export const refusal = (id: string, text: string, problems: Problem[] = []): Outcome => ({ ok: false, message: cliMessage(id, text), problems });
+
+// ---- project state -------------------------------------------------------------------------------------------
+
+export const CONFIRMED_PATH = ".smsai/facts-confirmed.json";
+
+interface Confirmed { schema: 1; facts_sha256: string; by: string; at: string }
+
+export function factsHash(projectDir: string): string | null {
+  const p = join(projectDir, FACTS_PATH);
+  return existsSync(p) ? sha256(readFileSync(p)) : null;
+}
+
+/** Facts are confirmed when the user's record names the exact bytes of the current `facts.json`. */
+export function factsConfirmed(projectDir: string): boolean {
+  const h = factsHash(projectDir);
+  const f = join(projectDir, CONFIRMED_PATH);
+  if (!h || !existsSync(f)) return false;
+  try {
+    return (readJson(f) as Confirmed).facts_sha256 === h;
+  } catch {
+    return false;
+  }
+}
+
+export function docsDirOf(projectDir: string): string {
+  const f = join(projectDir, ".smsai", "smsai.json");
+  return join(projectDir, existsSync(f) ? loadSmsaiConfig(f).docs : DEFAULT_DOCS_DIR);
+}
+
+export function loadTeam(projectDir: string): TeamConfig {
+  const dir = join(projectDir, ".smsai");
+  if (!existsSync(join(dir, "agents.json"))) throw new UsageError(`${join(dir, "agents.json")} not found: run \`smsai setup\` first`);
+  return loadTeamConfig(dir);
+}
+
+// ---- approval records ----------------------------------------------------------------------------------------
+
+interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; by: string; at: string }
+interface ShownRecord { subject: string; ref: string; sha256: string; at: string }
+interface ApprovalsFile { schema: 1; approvals: ApprovalRecord[]; shown: ShownRecord[] }
+
+/** Plan section 8, item 11: `~/.smsai/approvals/<project>.json`, written only by `smsai approve` and `approval-view`. */
+export function approvalsPath(io: Io, projectDir: string): string {
+  return join(smsaiHome(io), "approvals", `${defaultProjectId(projectDir)}.json`);
+}
+
+function readApprovals(file: string): ApprovalsFile {
+  if (!existsSync(file)) return { schema: 1, approvals: [], shown: [] };
+  const v = readJson(file) as ApprovalsFile;
+  if (!v || v.schema !== 1 || !Array.isArray(v.approvals) || !Array.isArray(v.shown)) throw new Error(`${file}: not a schema 1 approvals file`);
+  return v;
+}
+
+export function recordShown(io: Io, projectDir: string, rec: Omit<ShownRecord, "at">, at: Date): void {
+  const file = approvalsPath(io, projectDir);
+  const f = readApprovals(file);
+  f.shown.push({ ...rec, at: at.toISOString() });
+  writeJsonAtomic(file, f);
+}
+
+export function wasShownRecord(io: Io, projectDir: string, subject: string, ref: string, hash: string): boolean {
+  return readApprovals(approvalsPath(io, projectDir)).shown.some((s) => s.subject === subject && s.ref === ref && s.sha256 === hash);
+}
+
+export function addApprovalRecord(io: Io, projectDir: string, rec: Omit<ApprovalRecord, "by" | "at">, at: Date): void {
+  const file = approvalsPath(io, projectDir);
+  const f = readApprovals(file);
+  f.approvals.push({ ...rec, by: userName(io), at: at.toISOString() });
+  writeJsonAtomic(file, f);
+}
+
+/**
+ * The store the run engine asks. A plan or a flag set counts when `smsai approve` recorded that subject, ref and hash;
+ * a document counts when its own front matter carries an approval whose hash is its current body hash (R32).
+ */
+export function approvalStore(io: Io, projectDir: string): ApprovalStore {
+  return {
+    isApproved(q: ApprovalQuery): boolean {
+      if (q.subject === "document") {
+        const p = join(projectDir, q.ref);
+        if (!existsSync(p)) return false;
+        try {
+          const a = parseDocument(readFileSync(p, "utf8"), q.ref).meta["approved"] as { hash?: string } | undefined;
+          return a?.hash === q.sha256;
+        } catch {
+          return false;
+        }
+      }
+      const file = approvalsPath(io, projectDir);
+      return readApprovals(file).approvals.some((a) => a.subject === q.subject && a.ref === q.ref && a.sha256 === q.sha256);
+    },
+  };
+}
+
+const KNOWN_ID = /\b(?:BR-[A-Z][A-Z0-9]*-\d{3,}(?:\.AC\d+)?|FEAT-\d+|Q-\d{3,}|(?:BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG)-\d{6})\b/g;
+
+/** An id is known when a document carries it (as its own id or in its text) or the open-questions register lists it. Read once, on first use. */
+function knownIdFn(projectDir: string): (id: string) => boolean {
+  let ids: Set<string> | null = null;
+  return (id) => {
+    if (!ids) {
+      ids = new Set();
+      const docsDir = docsDirOf(projectDir);
+      for (const d of loadDocuments(docsDir).docs) {
+        ids.add(d.id);
+        for (const m of d.body.matchAll(KNOWN_ID)) {
+          ids.add(m[0]);
+          ids.add(m[0].replace(/\.AC\d+$/, ""));
+        }
+      }
+      for (const q of readQuestions(join(docsDir, QUESTIONS_FILE))) ids.add(q.id);
+    }
+    return ids.has(id);
+  };
+}
+
+/** The runner context every runner command uses. */
+export function runnerContext(io: Io, projectDir: string, command: string): RunnerContext {
+  const real = realpathSync(projectDir);
+  return createRunnerContext({
+    projectDir,
+    config: loadTeam(projectDir),
+    approvals: approvalStore(io, projectDir),
+    externalRoot: join(smsaiHome(io), "projects"),
+    projectId: defaultProjectId(real),
+    initialised: () => factsConfirmed(projectDir),
+    knownId: knownIdFn(projectDir),
+    command,
+  });
+}

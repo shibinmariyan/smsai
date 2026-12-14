@@ -1,0 +1,161 @@
+// Runner commands (plan section 2 and section 8 item 9; names match `RUNNER_ALLOW` in src/hosts/claude-code/settings.ts).
+// Each prints the catalog message and exits 1 on a refusal, listing the problems.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { verifyLog, logDir } from "../core/audit-log.ts";
+import { parseJson } from "../core/json-file.ts";
+import {
+  abortTask, acceptHandoff, addTask, getStatus, loadTasks, resumeRun, reportBlocker, runStart, stageStart, taskEventCommand,
+  type PlanProfile, type TaskEvent,
+} from "../run/index.ts";
+import { parse, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
+
+const NO_PROFILE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
+/** Events a model may report through `smsai task`; accept, abort and the commit's own events are not among them. */
+export const TASK_EVENTS: readonly TaskEvent[] = ["plan-presented", "plan-changed", "wait-for-user", "user-answered", "pr-conflict", "conflict-resolved", "merged"];
+
+function activeRun(project: string, given: string | undefined): string {
+  if (given) return given;
+  const t = loadTasks(join(project, ".smsai")).tasks.find((x) => x.run !== undefined && ["running", "waiting for user", "waiting for acceptance"].includes(x.status));
+  if (!t?.run) throw new UsageError("no active run; pass --run <id>");
+  return t.run;
+}
+export { activeRun };
+
+export const status: Handler = (args, io) => {
+  const { values } = parse(args, {});
+  const project = projectDirOf(values);
+  const s = getStatus(runnerContext(io, project, "smsai status"));
+  if (values.json) {
+    io.out(JSON.stringify(s, null, 2));
+    return s.integrity.ok ? 0 : 1;
+  }
+  io.out(s.message.text);
+  for (const p of s.integrity.problems) io.out(`  ${p.at ? `${p.at}: ` : ""}${p.message}`);
+  if (s.activeRun) io.out(s.activeRun.tracker.trimEnd());
+  for (const t of [...s.waiting, ...s.queued]) io.out(`  ${t.id}: ${t.status}: ${t.request.slice(0, 80)}`);
+  return s.integrity.ok ? 0 : 1;
+};
+
+export const tasks: Handler = (args, io) => {
+  const { values, positionals } = parse(args, {});
+  const project = projectDirOf(values);
+  if (positionals[0] === "add") {
+    const text = positionals.slice(1).join(" ");
+    const r = addTask(runnerContext(io, project, "smsai tasks add"), text);
+    return print(io, values.json, r, r.ok ? [`task: ${r.task.id}`] : []);
+  }
+  if (positionals.length > 0) throw new UsageError("usage: smsai tasks [add <request>]");
+  const list = loadTasks(join(project, ".smsai")).tasks;
+  if (values.json) io.out(JSON.stringify(list, null, 2));
+  else if (list.length === 0) io.out("no tasks");
+  else for (const t of list) io.out(`${t.id}  ${t.status}${t.tier ? `  ${t.tier}` : ""}  ${t.request.slice(0, 80)}`);
+  return 0;
+};
+
+export const task: Handler = (args, io) => {
+  const { values, positionals } = parse(args, { event: { type: "string" }, merged: { type: "boolean" } });
+  const id = requireArg(positionals[0], "task id");
+  const event = values.merged ? "merged" : values.event;
+  if (!event) {
+    const t = loadTasks(join(projectDirOf(values), ".smsai")).tasks.find((x) => x.id === id);
+    if (!t) return print(io, values.json, refusal("task.unknown", `There is no task ${id}.`));
+    io.out(values.json ? JSON.stringify(t, null, 2) : `${t.id}  ${t.status}${t.run ? `  run ${t.run}` : ""}\n  ${t.request}`);
+    return 0;
+  }
+  if (!(TASK_EVENTS as readonly string[]).includes(event)) throw new UsageError(`--event must be one of ${TASK_EVENTS.join(", ")}`);
+  const r = taskEventCommand(runnerContext(io, projectDirOf(values), "smsai task"), id, event as TaskEvent);
+  return print(io, values.json, r);
+};
+
+export const runCmd: Handler = (args, io) => {
+  const sub = args[0];
+  const rest = args.slice(1);
+  if (sub === "start") {
+    const { values } = parse(rest, { task: { type: "string" }, tier: { type: "string" }, plan: { type: "string" }, profile: { type: "string" } });
+    const project = projectDirOf(values);
+    const planFile = resolve(project, requireArg(values.plan, "--plan <file>"));
+    if (!existsSync(planFile)) throw new UsageError(`${values.plan}: no such file`);
+    let profile = NO_PROFILE;
+    if (values.profile) profile = parseJson(values.profile, "--profile") as PlanProfile;
+    const r = runStart(runnerContext(io, project, "smsai run start"), {
+      task: requireArg(values.task, "--task"), tier: requireArg(values.tier, "--tier"), planHash: sha256(readFileSync(planFile)), profile,
+    });
+    return print(io, values.json, r, r.ok ? [r.tracker.trimEnd(), ...r.omitted.map((o) => `  omitted ${o.stage}: ${o.reason}`)] : []);
+  }
+  if (sub === "resume") {
+    const { values } = parse(rest, {});
+    const r = resumeRun(runnerContext(io, projectDirOf(values), "smsai run resume"));
+    return print(io, values.json, r);
+  }
+  throw new UsageError("usage: smsai run start --task <id> --tier <tier> --plan <file> [--profile <json>] | run resume");
+};
+
+export const stage: Handler = (args, io) => {
+  const sub = args[0];
+  const { values, positionals } = parse(args.slice(1), { run: { type: "string" }, agent: { type: "string" }, reason: { type: "string" } });
+  const project = projectDirOf(values);
+  const name = requireArg(positionals[0], "stage name");
+  const ctx = runnerContext(io, project, `smsai stage ${sub}`);
+  if (sub === "start") {
+    const r = stageStart(ctx, activeRun(project, values.run), name, values.agent ? { agent: values.agent } : {});
+    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`)] : []);
+  }
+  if (sub === "block") {
+    return print(io, values.json, reportBlocker(ctx, activeRun(project, values.run), name, requireArg(values.reason, "--reason")));
+  }
+  throw new UsageError("usage: smsai stage start <stage> [--run <id>] [--agent <id>] | stage block <stage> --reason <text>");
+};
+
+export const handoff: Handler = (args, io) => {
+  if (args[0] !== "check") throw new UsageError("usage: smsai handoff check <record.json> [--run <id>] [--tokens <n>]");
+  const { values, positionals } = parse(args.slice(1), { run: { type: "string" }, tokens: { type: "string" } });
+  const project = projectDirOf(values);
+  const tokens = values.tokens === undefined ? undefined : Number(values.tokens);
+  if (tokens !== undefined && !Number.isInteger(tokens)) throw new UsageError("--tokens must be an integer");
+  const r = acceptHandoff(runnerContext(io, project, "smsai handoff check"), activeRun(project, values.run), requireArg(positionals[0], "record path"), tokens === undefined ? {} : { tokens });
+  const extra = r.ok
+    ? [
+        `outcome: ${r.outcome}`,
+        ...r.awaitingApproval.map((d) => `  awaiting approval: ${d}`),
+        ...r.routed.map((x) => `  finding ${x.finding} goes to ${x.owner} (${x.stage})`),
+        ...(r.reopened.length ? [`  reopened: ${r.reopened.join(", ")}`] : []),
+      ]
+    : [];
+  return print(io, values.json, r, extra);
+};
+
+export const abort: Handler = (args, io) => {
+  const { values, positionals } = parse(args, {});
+  return print(io, values.json, abortTask(runnerContext(io, projectDirOf(values), "smsai abort"), requireArg(positionals[0], "task id")));
+};
+
+export const log: Handler = (args, io) => {
+  const { values } = parse(args, { verify: { type: "boolean" }, "smsai-dir": { type: "string" }, tail: { type: "string" } });
+  const smsaiDir = resolve(values["smsai-dir"] ?? join(projectDirOf(values), ".smsai"));
+  if (values.verify) {
+    const r = verifyLog(smsaiDir);
+    if (values.json) io.out(JSON.stringify(r, null, 2));
+    else if (r.ok) io.out(`log verify: ${r.entries} entries, chain intact (head ${r.head.slice(0, 12)})`);
+    else {
+      io.out(`log verify: ${r.problems.length} problem(s) in ${r.entries} entries`);
+      for (const p of r.problems) io.out(`  ${p.file}:${p.line}: ${p.problem}`);
+    }
+    return r.ok ? 0 : 1;
+  }
+  const dir = logDir(smsaiDir);
+  const lines = existsSync(dir)
+    ? readdirSync(dir).filter((f) => f.endsWith(".jsonl")).sort().flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n").filter(Boolean))
+    : [];
+  const n = Number(values.tail ?? 20);
+  if (!Number.isInteger(n) || n < 1) throw new UsageError("--tail must be a positive integer");
+  for (const l of lines.slice(-n)) {
+    if (values.json) io.out(l);
+    else {
+      const e = JSON.parse(l) as { seq: number; at: string; event: string; run?: string; stage?: string; task?: string; outcome?: string };
+      io.out(`${e.seq} ${e.at} ${e.event}${e.task ? ` ${e.task}` : ""}${e.stage ? ` ${e.stage}` : ""}${e.outcome ? ` ${e.outcome}` : ""}`);
+    }
+  }
+  return 0;
+};
+

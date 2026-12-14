@@ -1,0 +1,172 @@
+// `check`, `reindex`, `approval-view`, `question add`, `pr-doc`, `usage`.
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { withLock } from "../core/lock.ts";
+import { readJson } from "../core/json-file.ts";
+import { runCheck, CheckError } from "../gates/check.ts";
+import { writePrDescription } from "../gates/pr-description.ts";
+import {
+  addQuestion, approvalView, lastShownBody, loadDocuments, recordView, reindex as reindexDocs, renderApprovalView, QUESTIONS_FILE,
+} from "../documents/index.ts";
+const QUESTION_PRIORITIES_LIST = ["blocker", "high", "normal"] as const;
+import type { InitFacts } from "../init/scan.ts";
+import { estimateCost, loadPricing, readClaudeCodeUsage, tokensByModel, sumTokens, type UsageRequest } from "../usage/index.ts";
+import { flagsHash, type ControlRecord } from "../run/index.ts";
+import { checkControlShape } from "../run/handoff.ts";
+import { activeRun } from "./run.ts";
+import {
+  docsDirOf, factsConfirmed, parse, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
+  type Handler,
+} from "./common.ts";
+
+export const check: Handler = async (args, io) => {
+  const dd = args.indexOf("--");
+  const own = dd >= 0 ? args.slice(0, dd) : args;
+  const command = dd >= 0 ? args.slice(dd + 1) : [];
+  const { values } = parse(own, { run: { type: "string" }, id: { type: "string" }, "timeout-ms": { type: "string" } });
+  if (command.length === 0) throw new UsageError("usage: smsai check [--run <id>] [--id <check id>] -- <command> [args...]");
+  const project = projectDirOf(values);
+  if (!factsConfirmed(project)) return print(io, values.json, refusal("check.not-initialised", "The project facts are not confirmed, so there is no confirmed command to run. Run `smsai init`."));
+  const facts = readJson(join(project, ".smsai", "facts.json")) as InitFacts;
+  const line = command.join(" ");
+  const known = facts.commands.find((c) => c.value.command === line);
+  if (!known) {
+    return print(io, values.json, refusal("check.unconfirmed", `"${line}" is not a confirmed project command (facts.json commands).`, facts.commands.map((c) => ({ code: "confirmed", message: c.value.command }))));
+  }
+  const run = activeRun(project, values.run);
+  const ctx = runnerContext(io, project, "smsai check");
+  const runDir = join(project, ".smsai", "runs", run);
+  if (!existsSync(runDir)) return print(io, values.json, refusal("check.no-run", `There is no run ${run}.`));
+  const checksDir = join(runDir, "checks");
+  mkdirSync(checksDir, { recursive: true });
+  const n = existsSync(checksDir) ? readdirSync(checksDir).filter((f) => f.endsWith(".json")).length + 1 : 1;
+  const id = values.id ?? `chk-${String(n).padStart(3, "0")}`;
+  const home = join(smsaiHome(io), "projects", ctx.projectId, "check-home");
+  mkdirSync(home, { recursive: true });
+  try {
+    const r = await runCheck({
+      projectDir: known.value.cwd ? join(project, known.value.cwd) : project, runDir, id, command, home,
+      ...(values["timeout-ms"] ? { timeoutMs: Number(values["timeout-ms"]) } : {}),
+    });
+    const rec = r.record;
+    const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
+    if (values.json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
+    else {
+      io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}`}`);
+      if (r.tail) io.out(r.tail);
+    }
+    return result.ok ? 0 : 1;
+  } catch (e) {
+    if (e instanceof CheckError) {
+      io.err(`error: ${e.message}`);
+      return 1;
+    }
+    throw e;
+  }
+};
+
+export const reindex: Handler = (args, io) => {
+  const { values } = parse(args, {});
+  const project = projectDirOf(values);
+  const r = withLock(join(project, ".smsai"), { command: "smsai reindex" }, () => reindexDocs(docsDirOf(project)));
+  if (values.json) io.out(JSON.stringify(r, null, 2));
+  else {
+    for (const f of r.written) io.out(`wrote ${f}`);
+    for (const u of r.unreadable) io.out(`unreadable: ${u.path}: ${u.error}`);
+    if (r.written.length === 0) io.out("no documents to index");
+  }
+  return r.unreadable.length === 0 ? 0 : 1;
+};
+
+export const approvalViewCmd: Handler = (args, io) => {
+  const { values, positionals } = parse(args, { file: { type: "string" }, record: { type: "string" } });
+  const project = projectDirOf(values);
+  const smsaiDir = join(project, ".smsai");
+  const first = requireArg(positionals[0], "document id, path, `plan <task> --file <f>` or `flags <attempt> --record <f>`");
+  const now = new Date();
+  if (first === "plan") {
+    const task = requireArg(positionals[1], "task id");
+    const text = readFileSync(resolve(project, requireArg(values.file, "--file <plan file>")), "utf8");
+    const h = sha256(text);
+    withLock(smsaiDir, { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "plan", ref: task, sha256: h }, now));
+    io.out(`Approval view: plan of ${task}\nPlan hash (sha256): ${h}\n\n${text.trimEnd()}\n`);
+    return 0;
+  }
+  if (first === "flags") {
+    const attempt = requireArg(positionals[1], "attempt id");
+    const rec = readJson(resolve(project, requireArg(values.record, "--record <handoff record>"))) as ControlRecord;
+    if (checkControlShape(rec).length > 0 || rec.attempt !== attempt) throw new UsageError(`the record is not a handoff record of attempt ${attempt}`);
+    const h = flagsHash(rec.injection_flags);
+    withLock(smsaiDir, { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "flags", ref: attempt, sha256: h }, now));
+    io.out(`Approval view: injection flags of ${attempt}\nFlags hash (sha256): ${h}\n`);
+    for (const f of rec.injection_flags) io.out(`  ${f.file}:${f.line}: ${f.summary}`);
+    return 0;
+  }
+  const docsDir = docsDirOf(project);
+  const doc = loadDocuments(docsDir).docs.find((d) => d.id === first);
+  const path = doc?.path ?? resolve(project, first);
+  if (!existsSync(path)) return print(io, values.json, refusal("view.unknown", `There is no document ${first}.`));
+  const out = withLock(smsaiDir, { command: "smsai approval-view" }, () => {
+    const view = approvalView(path, doc ? lastShownBody(smsaiDir, doc.id) : undefined);
+    recordView(smsaiDir, view, now.toISOString());
+    return view;
+  });
+  io.out(values.json ? JSON.stringify(out, null, 2) : renderApprovalView(out).trimEnd());
+  return 0;
+};
+
+export const question: Handler = (args, io) => {
+  if (args[0] !== "add") throw new UsageError("usage: smsai question add <text> [--priority blocker|high|normal] [--blocks a,b] [--by <agent>]");
+  const { values, positionals } = parse(args.slice(1), { priority: { type: "string" }, blocks: { type: "string" }, by: { type: "string" } });
+  const project = projectDirOf(values);
+  const priority = (values.priority ?? "normal") as (typeof QUESTION_PRIORITIES_LIST)[number];
+  if (!QUESTION_PRIORITIES_LIST.includes(priority)) throw new UsageError(`--priority must be one of ${QUESTION_PRIORITIES_LIST.join(", ")}`);
+  const q = withLock(join(project, ".smsai"), { command: "smsai question add" }, () =>
+    addQuestion(join(docsDirOf(project), QUESTIONS_FILE), {
+      text: positionals.join(" "), priority, ...(values.blocks ? { blocks: values.blocks.split(",").filter(Boolean) } : {}), ...(values.by ? { raisedBy: values.by } : {}),
+    }));
+  io.out(values.json ? JSON.stringify(q, null, 2) : `${q.id} added (${q.priority})`);
+  return 0;
+};
+
+export const prDoc: Handler = (args, io) => {
+  const { values } = parse(args, {
+    title: { type: "string" }, summary: { type: "string" }, test: { type: "string" }, base: { type: "string" }, ticket: { type: "string" },
+    notes: { type: "string" }, type: { type: "string", multiple: true }, output: { type: "string" },
+  });
+  const project = projectDirOf(values);
+  const r = writePrDescription({
+    repo: project, title: requireArg(values.title, "--title"), summary: requireArg(values.summary, "--summary"), howToTest: requireArg(values.test, "--test"),
+    base: requireArg(values.base, "--base <branch>"),
+    ...(values.ticket ? { ticket: values.ticket } : {}), ...(values.notes ? { notes: values.notes } : {}),
+    ...(values.type ? { typeOfChange: values.type } : {}), ...(values.output ? { outputPath: values.output } : {}),
+  });
+  io.out(values.json ? JSON.stringify(r, null, 2) : `wrote ${r.path} (${r.fileCount} file(s); template: ${r.templateUsed ?? "default"})`);
+  for (const w of r.warnings) io.out(`  warning: ${w}`);
+  return 0;
+};
+
+export const usage: Handler = (args, io) => {
+  const { values } = parse(args, { session: { type: "string" }, "records-root": { type: "string" } });
+  const project = projectDirOf(values);
+  const r = readClaudeCodeUsage(project, { ...(values.session ? { sessionId: values.session } : {}), ...(values["records-root"] ? { recordsRoot: values["records-root"] } : {}) });
+  if (!r.available) {
+    io.out(values.json ? JSON.stringify(r, null, 2) : `usage: not available: ${r.reason}`);
+    return 0;
+  }
+  const reqs: UsageRequest[] = r.sessions.flatMap((s) => [...(s.main ? [s.main] : []), ...s.subAgents].flatMap((a) => a.requests));
+  const cost = estimateCost(tokensByModel(reqs), loadPricing());
+  if (values.json) {
+    io.out(JSON.stringify({ ...r, cost }, null, 2));
+    return 0;
+  }
+  const show = (t: { input: number | null; output: number | null }): string => `input ${t.input ?? "unknown"}, output ${t.output ?? "unknown"}`;
+  for (const s of r.sessions) {
+    io.out(`session ${s.sessionId}: ${show(s.tokens)}`);
+    for (const a of s.subAgents) io.out(`  sub-agent ${a.agentId}: ${show(a.tokens)}`);
+  }
+  io.out(`total: ${show(sumTokens(r.sessions.map((s) => s.tokens)))}`);
+  io.out(`cost (estimate only${cost.complete ? "" : ", incomplete"}): ${cost.total === null ? "not available" : `${cost.total} ${cost.currency}`}`);
+  for (const p of r.problems) io.out(`  note: ${p.kind}: ${p.file}`);
+  return 0;
+};
