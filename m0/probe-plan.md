@@ -135,3 +135,25 @@ Anything else the spike needs (for example the stage flow) stays a test script u
 3. Claude Code rows, then the Claude Code spike.
 4. Codex, OpenCode and Cursor rows, in that order.
 5. Update the plan's table; review.
+
+## 7. How to run
+
+**Scripted checks (Claude Code, batch 1: H-01 to H-10, H-19, H-22, H-26, plus H-05 and H-28 read from those runs).** Run them in your own terminal, from the repo root:
+
+```sh
+export SMSAI_PROBE_ANTHROPIC_API_KEY=...   # recommended: a separate key with a spend limit
+node m0/probes/claude-code.mjs             # or --use-login, which copies your login into the throwaway home and deletes it afterwards
+```
+
+- **What the script does:** each check runs in its own throwaway project with a fake home folder, and only the login gets through to it. Your key or login token is blanked out in any saved output; if it appears there, that check fails.
+- **Results:** they go to `m0/results/claude-code/<date>-<os>/`.
+- **Options:**
+  - `--only H-01,H-06` to rerun some checks;
+  - `--model` (default `haiku`) and `--budget` (USD per check, default 0.50);
+  - `--keep` to keep the throwaway folders for inspection.
+
+**Hands-on checks (H-11 to H-13, H-20, H-21, H-27):** follow `m0/probes/claude-code-manual.md`.
+
+**Batch 2 (H-14 to H-18, H-23 to H-25, H-29)** follows once batch 1 has confirmed which settings keys Claude Code actually reads.
+
+**OpenCode** is probed with the free models it is used with, so it needs no key. Weaker tool use means more inconclusive steps, which are rerun, never counted as passes.
