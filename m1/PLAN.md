@@ -67,6 +67,6 @@ anything that changes behaviour the user sees goes to `plan.md` section 13 as a 
 | B3 | `denyWrite` is `./.smsai`, plus the absolute path in local mode only | M0 X5 tested both forms together; an absolute path must not be committed |
 | B3 | A shared JSON file is rewritten with its detected indent, key order and final newline; a file not in `JSON.stringify` layout is normalised, so uninstall is not byte-identical for it | Known limit (untested). Storing the original text could copy secrets into the lock |
 | B3 | `settings.local.json` is not added to the exclude block | M0 H-26 saw git status stay clean; that Claude Code ignores it itself is not verified |
-| B3 | The core modules `json-merge`, `blocks` and `lock` are tested only through the adapter tests | Gap: unit tests to add in C1 |
+| B3 | The core modules `json-merge`, `blocks` and `lock` have unit tests (`src/setup/core.test.ts`, added in review) | Closes the gap the B3 report named |
 Packaging: `templates/` ships in the npm package (`package.json` `files`, done), so the default config and the
 pricing table resolve once installed.
