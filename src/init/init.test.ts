@@ -136,6 +136,15 @@ test("R24: a file the scan cannot parse is recorded as present, not read; the st
   assert.ok(find(facts.stacks, (s) => s.id === "python"));
 });
 
+test("R24: a manifest that is not valid UTF-8 is present, not read, never decoded with replacement characters", () => {
+  const root = project({ "package.json": "{}" });
+  writeFileSync(join(root, "pyproject.toml"), Buffer.from([0x5b, 0x70, 0x5d, 0x0a, 0x61, 0x3d, 0x22, 0xed, 0xa0, 0x80, 0x22, 0x0a])); // [p]\na="<U+D800 as UTF-8>"
+  const facts = scanProject({ root });
+  const bad = Object.fromEntries(facts.notRead.map((f) => [f.source, f]));
+  assert.equal(bad["pyproject.toml"]?.status, "present, not read");
+  assert.match(bad["pyproject.toml"]?.note ?? "", /not valid UTF-8/);
+});
+
 test("R24: a file over the size limit is present, not read", () => {
   const root = project({ "package.json": JSON.stringify({ name: "x", scripts: { test: "t" }, pad: "x".repeat(2000) }) });
   const facts = scanProject({ root, limits: { maxFileBytes: 500 } });

@@ -101,7 +101,13 @@ export const nodeIO: ScanIO = {
         if (n === 0) break;
         off += n;
       }
-      return buf.toString("utf8", 0, off);
+      // Strict: a file that is not valid UTF-8 is reported as unreadable ("present, not read"), never decoded with
+      // replacement characters, which would hide the damage (and is invalid TOML).
+      try {
+        return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buf.subarray(0, off));
+      } catch {
+        throw new Error("not valid UTF-8");
+      }
     } finally {
       closeSync(fd);
     }

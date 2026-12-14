@@ -23,7 +23,7 @@ export class TomlError extends Error {
 }
 
 const BARE_KEY = /[A-Za-z0-9_-]/;
-const DATETIME = /(\d{4})-(\d\d)-(\d\d)(?:[Tt ](\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:[Zz]|[+-]\d\d:\d\d)?)?/y;
+const DATETIME = /(\d{4})-(\d\d)-(\d\d)(?:[Tt ](\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:[Zz]|[+-](\d\d):(\d\d))?)?/y;
 const LOCAL_TIME = /(\d\d):(\d\d):(\d\d)(?:\.\d+)?/y;
 const DEC_INT = /^[+-]?(?:0|[1-9](?:_?\d)*)$/;
 const FLOAT = /^[+-]?(?:0|[1-9](?:_?\d)*)(?:\.\d(?:_?\d)*)?(?:[eE][+-]?\d(?:_?\d)*)?$/;
@@ -428,6 +428,7 @@ class Parser {
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
     if (mo < 1 || mo > 12 || d < 1 || d > days!) this.fail("invalid date", at);
     if (m[4] !== undefined && (+m[4] > 23 || +m[5]! > 59 || +m[6]! > 60)) this.fail("invalid time", at);
+    if (m[7] !== undefined && (+m[7] > 23 || +m[8]! > 59)) this.fail("invalid time offset", at);
   }
 }
 
@@ -435,8 +436,23 @@ function isTable(v: unknown): v is TomlTable {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+/** Decode bytes as UTF-8, refusing invalid sequences (TOML files must be valid UTF-8; a lenient decode would hide them). */
+export function decodeUtf8Strict(bytes: Uint8Array, file = "<toml>"): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new TomlError(file, 1, 1, "not valid UTF-8");
+  }
+}
+
+/** Parse a TOML file's raw bytes: strict UTF-8, then parseToml. */
+export function parseTomlBytes(bytes: Uint8Array, file = "<toml>"): TomlTable {
+  return parseToml(decodeUtf8Strict(bytes, file), file);
+}
+
 /** Parse TOML text. `file` is only used in error messages. Throws TomlError with line and column. */
 export function parseToml(text: string, file = "<toml>"): TomlTable {
+  // The parser skips one byte-order mark at the very start; any other is an error it reports.
   return plain(new Parser(text, file).parse()) as TomlTable;
 }
 
