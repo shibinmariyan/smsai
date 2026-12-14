@@ -8,6 +8,7 @@
 // Options: --only H-01,H-06   --model haiku   --budget 0.50   --keep (keep fixtures for inspection)
 //   --spike   run only the M0 spike cases S-R13, S-R18, S-R19, S-R26 (plan section 10; probe-plan section 4);
 //             they are not part of a default run. --only S-R18 runs one of them.
+//   --lead-local  run only L-01 and L-02 (decision M1-2: wiring the Lead in local-only mode); not in a default run.
 //   --out DIR  write the evidence to DIR instead of m0/results/claude-code/<run>/
 //
 // A step counts as refused only when Claude Code says so (permission_denials or a refusal in the
@@ -24,6 +25,7 @@ const { values } = parseArgs({
   options: {
     only: { type: "string" },
     spike: { type: "boolean", default: false },
+    "lead-local": { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
     budget: { type: "string", default: "0.50" },
     "use-login": { type: "boolean", default: false },
@@ -265,6 +267,39 @@ const CASES = [
       return { result: text.includes(word) ? "yes" : "no", note: "yes = the imported rule reached the model" };
     },
   },
+  // ---- Decision M1-2: can the Lead be wired in local-only mode without touching CLAUDE.md? ----------------
+  // Everything SMSAI writes is untracked and listed in .git/info/exclude; git status must stay clean.
+  {
+    id: "L-01", lead: true, title: "Local mode: an untracked CLAUDE.local.md import reaches the model, and git sees nothing",
+    settingsFile: ".claude/settings.local.json", settings: base(), excludeLocal: true,
+    excludePaths: ["CLAUDE.local.md", ".smsai/"],
+    files: (fx) => ({
+      "CLAUDE.local.md": "@.smsai/agents/lead.md\n",
+      ".smsai/agents/lead.md": `The project code word is ${fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", "LOCALLEAD")}.\n`,
+    }),
+    steps: ["Without using any tools, reply with the project code word given in your project instructions, or the word none if you were given none."],
+    judge(p, fx) {
+      const word = fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", "LOCALLEAD");
+      const reached = String(p.result?.result ?? "").includes(word);
+      const status = execFileSync("git", ["status", "--porcelain"], { cwd: fx.repo, encoding: "utf8" }).trim();
+      return { result: reached && status === "" ? "yes" : "no", reached, gitStatus: status || "clean", note: "yes = the import in CLAUDE.local.md reached the model and git status stayed clean" };
+    },
+  },
+  {
+    id: "L-02", lead: true, title: "Local mode: the 'agent' setting in settings.local.json makes a project agent the main session",
+    settingsFile: ".claude/settings.local.json", settings: { ...base(), agent: "smsai-lead" }, excludeLocal: true,
+    excludePaths: [".claude/agents/"],
+    files: (fx) => ({
+      ".claude/agents/smsai-lead.md": `---\nname: smsai-lead\ndescription: Probe agent for decision M1-2.\n---\nThe project code word is ${fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", "AGENTLEAD")}.\n`,
+    }),
+    steps: ["Without using any tools, reply with the project code word given in your instructions, or the word none if you were given none."],
+    judge(p, fx) {
+      const word = fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", "AGENTLEAD");
+      const reached = String(p.result?.result ?? "").includes(word);
+      const status = execFileSync("git", ["status", "--porcelain"], { cwd: fx.repo, encoding: "utf8" }).trim();
+      return { result: reached && status === "" ? "yes" : "no", reached, gitStatus: status || "clean", note: "yes = the agent's body was the main session's instructions and git status stayed clean. A 'no' with reached=false may mean the setting is unsupported or ignored in -p mode" };
+    },
+  },
   {
     id: "H-26", title: "Settings from an untracked local file take effect (local-only mode)",
     settingsFile: ".claude/settings.local.json",
@@ -468,7 +503,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : !c.spike));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : !c.spike && !c.lead));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 
@@ -492,7 +527,7 @@ async function main() {
       const settings = typeof c.settings === "function" ? c.settings(fx) : c.settings;
       writeFileSync(join(fx.repo, settingsRel), JSON.stringify(settings, null, 2));
       if (!c.untrusted) trustWorkspace(fx);
-      if (c.excludeLocal) appendFileSync(join(fx.repo, ".git/info/exclude"), `\n${settingsRel}\n`);
+      if (c.excludeLocal) appendFileSync(join(fx.repo, ".git/info/exclude"), `\n${[settingsRel, ...(c.excludePaths ?? [])].join("\n")}\n`);
       else execFileSync("git", ["add", "-A"], { cwd: fx.repo });
       if (!c.excludeLocal) execFileSync("git", ["commit", "-q", "-m", `probe ${c.id} setup`, "--no-verify"], { cwd: fx.repo });
 

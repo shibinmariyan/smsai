@@ -125,6 +125,17 @@ Anything else the spike needs (for example the stage flow) stays a test script u
 (`SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`; one case with `--only S-R18`). S-R13 needs network.
 R29's dialog checks: the hands-on checklist.
 
+## 4a. Lead in local-only mode (decision M1-2)
+
+Added 2026-12-15 for decision M1-2. Local mode may not edit `CLAUDE.md`, so two ways of wiring the Lead are tested on Claude Code. Every file the case writes is untracked and listed in `.git/info/exclude`.
+
+| Row | Question | Yes when |
+|---|---|---|
+| L-01 | Does an untracked `CLAUDE.local.md` that imports `@.smsai/agents/lead.md` reach the model? | The imported code word comes back, and `git status` is clean |
+| L-02 | Does `"agent": "smsai-lead"` in `.claude/settings.local.json` make that project agent the main session? | The agent body's code word comes back, and `git status` is clean |
+
+Run: `node m0/probes/claude-code.mjs --lead-local` (with `SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`). A "yes" on either row settles M1-2; if both are "no", local mode ships without the Lead wired.
+
 ## 5. Output of M0
 
 1. The section 7 table in `plan.md`: each `?` is replaced with the result and the evidence path, per host and OS. A host that shows less than its level is moved down (K4); this does not hold up M0.
