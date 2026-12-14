@@ -48,5 +48,10 @@ anything that changes behaviour the user sees goes to `plan.md` section 13 as a 
 | A3 | The secret scan is heuristic: placeholder words (`example`, `your-`, `xxxx`) are not findings; a multi-line key is caught at its BEGIN line | Known limits, to be measured against a seeded set before 2.0.0 |
 | A4 | The pricing table holds no prices (`null`, `verified: false`) | No price is entered without a source; real prices are filled in from the provider's published list in M3 |
 
-Packaging: `templates/` must ship in the npm package (`package.json` `files`), or the default config and pricing
-table will not resolve once installed. C1 (integrator).
+| A2 | The scan never enters `node_modules`, `.git`, `dist`, `build`, `out`, `target`, `vendor`, `generated`, `__generated__` | Choice (plan: "skips vendored, generated, cache and P1 paths"); a real source folder with one of these names is missed. To be confirmed at `init --confirm` |
+| A2 | Default limits: 20,000 files, depth 10, 1 MiB per file, 16 MiB read in total, 5,000 mapped source files | Choice (the plan asks for limits, not values); every limit hit is recorded in the facts |
+| A2 | The base branch is "unknown" when `origin/HEAD` is missing and no local main, master, develop or trunk exists | The user confirms the base branch at `init --confirm` (plan section 7); nothing is guessed |
+| A2 | **Gap, release gate:** the TOML reader is tested only against cases written here, not the official toml-test suite the plan requires (section 6) | Needs the suite downloaded; open before 2.0.0 |
+| A2 | Not built yet: `init --refresh` / `--rebuild` (facts carry source hashes for it); workspace-package and path-alias imports are listed as unresolved | Later in M1 or M2 |
+Packaging: `templates/` ships in the npm package (`package.json` `files`, done), so the default config and the
+pricing table resolve once installed.
