@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDocument, serializeDocument } from "../docs/frontmatter.ts";
+import { MESSAGES } from "../run/messages.ts";
 import { DOC_FOLDERS, DOC_TYPES, approvalView, traceGate } from "../documents/index.ts";
 
 /** Document types whose template is approved by the user (plan section 3, task tiers: BRD, TDD, LLDs with the test spec). */
@@ -56,6 +57,24 @@ function checkCards(root: string, problems: ContentProblem[]): void {
       problems.push({ file, message: (err as Error).message });
     }
   }
+}
+
+/** The Lead card's `## Runner messages` section must have an entry for every catalog id and name no other id. */
+function checkLeadMessages(root: string, problems: ContentProblem[]): void {
+  const file = join(root, "templates", "agents", "lead.md");
+  if (!existsSync(file)) return;
+  const body = readFileSync(file, "utf8");
+  const at = body.indexOf("## Runner messages");
+  if (at === -1) {
+    problems.push({ file, message: 'the Lead card has no "## Runner messages" section' });
+    return;
+  }
+  const next = body.indexOf("\n## ", at + 1);
+  const section = body.slice(at, next === -1 ? undefined : next);
+  const named = new Set([...section.matchAll(/`([a-z][a-z-]*(?:\.[a-z-]+)+)`/g)].map((m) => m[1]!));
+  const catalog = new Set(MESSAGES.map((m) => m.id));
+  for (const id of catalog) if (!named.has(id)) problems.push({ file, message: `catalog message ${id} has no instruction in the Lead card` });
+  for (const id of named) if (!catalog.has(id)) problems.push({ file, message: `the Lead card names ${id}, which is not in the message catalog` });
 }
 
 function checkTemplates(root: string, problems: ContentProblem[]): void {
@@ -138,6 +157,7 @@ function checkLldTests(file: string, problems: ContentProblem[]): void {
 export function checkContent(rootDir: string): ContentProblem[] {
   const problems: ContentProblem[] = [];
   checkCards(rootDir, problems);
+  checkLeadMessages(rootDir, problems);
   checkTemplates(rootDir, problems);
   return problems;
 }

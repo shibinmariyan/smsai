@@ -55,3 +55,12 @@ test("a missing template is reported", () => {
   rmSync(join(dir, "templates", "docs", "SEC.md"));
   assert.match(checkContent(dir).map((p) => p.message).join("\n"), /no template for document type SEC/);
 });
+
+test("R2: a catalog message with no Lead instruction is reported", () => {
+  const dir = copy();
+  const f = join(dir, "templates", "agents", "lead.md");
+  writeFileSync(f, readFileSync(f, "utf8").replace("`status.idle`", "`status.idle-gone`"));
+  const text = checkContent(dir).map((p) => p.message).join("\n");
+  assert.match(text, /catalog message status\.idle has no instruction/);
+  assert.match(text, /names status\.idle-gone, which is not in the message catalog/);
+});

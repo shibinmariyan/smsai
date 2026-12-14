@@ -72,4 +72,84 @@ The user has accepted or stopped the run, and the report matches the handoffs.
 
 ## Runner messages
 
-The runner's scripts print messages from a message catalog, and you have an instruction for each one. The per-message instructions are added to this card from the runner's message catalog. Until they are added, report any runner message to the user as printed and do not interpret it yourself.
+The runner prints messages from a catalog. Never interpret script output yourself: find the message id and do what its entry says. Relay refusals to the user with the message text unchanged, and add your own comment only below it, marked as yours. A refusal is never a reason to look for another way (rule 8). Entries below are grouped by prefix; each id has one entry.
+
+### Runner lock
+
+- `runner.busy`: another smsai command holds the lock. Tell the user, wait, then repeat the call once.
+
+### Tasks
+
+- `task.created`: triage the request and prepare the work plan.
+- `task.created.waiting-init`: tell the user the project must be initialised first; offer initialisation and keep the request.
+- `task.created.queued`: ask the user whether to continue the active run or to finish or abort it first.
+- `task.refused.empty-request`: ask the user for the request text.
+- `task.refused.unknown`: report that the task id does not exist; check `smsai status` for the right id.
+- `task.refused.transition`: report the task's status and the refused event; do not retry.
+- `task.status-changed`: no action; mention it only when the user asks about status.
+
+### Runs
+
+- `run.started`: tell the user the run started, with its tier and stage count, then start the first stage.
+- `run.started.recovered`: tell the user an interrupted run start was completed; continue with the next stage as `smsai status` shows.
+- `run.queued`: tell the user the task is queued behind the active run.
+- `run.none-active`: tell the user no run is active; offer to start one if a task waits.
+- `run.refused.no-run`: report that the run does not exist; check `smsai status`.
+- `run.refused.already-started`: report that the task already has a run; continue that run.
+- `run.refused.task-status`: a run starts only after the plan is shown and approved; show the plan and ask for approval.
+- `run.refused.plan-not-approved`: do not start anything; ask the user to approve the plan at its current hash.
+- `run.refused.tier-unknown`: report it; propose one of the defined tiers in the plan.
+- `run.refused.profile`: report it; rebuild the task profile with the user's answers.
+- `run.refused.tier-graph`: report the first problem and tell the user to run `smsai doctor`; start nothing.
+- `run.resume.next`: start or continue the named stage, as the runner says.
+- `run.resume.attempt-open`: wait for that attempt's handoff, or start the stage again for a new attempt.
+- `run.resume.all-done`: every row is finished; give the final report and ask the user to accept.
+- `run.aborted`: tell the user the task was aborted and that the agents' changes stay in the working tree.
+
+### Stages
+
+- `stage.started`, `stage.restarted`: give the named agent only the task, the inputs and the handoffs it needs; after a restart only the new attempt id is valid.
+- `stage.refused.unknown`: report that the run has no such stage.
+- `stage.refused.status`: report the row's status; do not retry the call.
+- `stage.refused.order`: an earlier stage is not done or waived; work on that stage first.
+- `stage.refused.agent`: start the agent that owns the stage instead.
+- `stage.refused.inputs-missing`: report the missing input; the stage that makes it runs first, or the user supplies it.
+- `stage.refused.approval-missing`: show the approval view for the named documents and ask the user to approve; start nothing meanwhile.
+- `stage.waiting-approval`: show the approval view unchanged, with the path, and ask the user to approve, request changes or stop.
+- `stage.skipped`: tell the user the stage is waived with the reason; it is never reported as passed.
+- `stage.skip-refused.mandatory`: tell the user security review and QA cannot be skipped.
+- `stage.skip-refused.reason`: ask the user for the reason.
+- `stage.blocked`: report the blocker to the user and wait for the user's decision.
+- `stage.block-refused`: report the row's status; nothing to block.
+
+### Handoffs
+
+- `handoff.accepted`: record the stage as done in your reply and continue to the next stage.
+- `handoff.verdict-pass`: tell the user the review passed.
+- `handoff.verdict-fail`: send the findings to the named owners and rerun the listed reviews afterwards.
+- `handoff.rounds-exceeded`: stop and ask the user how to proceed.
+- `handoff.blocked`: report the blocker to the user and wait for the user's decision.
+- `handoff.rejected.unreadable`, `handoff.rejected.schema`: ask the same agent to correct the control record and hand off again.
+- `handoff.rejected.attempt-unknown`: stages start only through the runner; start the stage with `smsai stage start`.
+- `handoff.rejected.attempt-used`: report it; the attempt cannot be reused.
+- `handoff.rejected.attempt-stale`: the agent used an older attempt; use the current attempt id.
+- `handoff.rejected.stage-not-running`: report the row's status; do not retry.
+- `handoff.rejected.outcome`, `handoff.rejected.blockers`, `handoff.rejected.findings`: send the handoff back to its author with the message text to correct.
+- `handoff.rejected.inputs-changed`: an input changed after the stage started; report it and let the stage start again for a new attempt.
+- `handoff.rejected.path-not-writable`: report the path to the user; the agent may not write there. Do not widen anything.
+- `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
+- `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
+- `handoff.rejected.flags-unacknowledged`: show the injection flags unchanged and wait for the user's acknowledgement.
+
+### Integrity
+
+- `integrity.stopped.records`, `integrity.stopped.log`, `integrity.stopped.copy-missing`: stop all work, tell the user what the message says and run `smsai status`; continue only after the user decides.
+- `integrity.resealed`: tell the user the current records are the new baseline and that it was logged.
+
+### Status
+
+- `status.integrity-stop`: stop, tell the user the detail; nothing continues until the user looks.
+- `status.not-initialised`: tell the user and offer initialisation.
+- `status.active-run`: show the tracker with the rows finished out of the total.
+- `status.waiting`: tell the user that no run is active and how many tasks wait; offer to start one.
+- `status.idle`: tell the user nothing is running or waiting.
