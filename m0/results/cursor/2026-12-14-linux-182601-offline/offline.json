@@ -1,0 +1,65 @@
+{
+  "host": "cursor",
+  "host_version": "2026.05.24-dda726e",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-14T18:26:01.928Z",
+  "caller_confinement": "unconfined",
+  "runs": {
+    "default": {
+      "code": 1,
+      "result": null,
+      "unsupported": "Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted",
+      "policy": "{\n  \"type\": \"workspace_readwrite\",\n  \"networkPolicy\": {\n    \"version\": 1,\n    \"default\": \"deny\"\n  },\n  \"additionalReadwritePaths\": [],\n  \"additionalReadonlyPaths\": [],\n  \"ignoreMapping\": {\n    \"<fixture>/repo\": [],\n    \"<fixture>\": [],\n    \"~/.cache/smsai-probes\": [],\n    \"~/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}",
+      "tail": "ibin/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}\nFailed to execute command: Error: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted\nError: command failed unexpectedly.\n"
+    },
+    "network on": {
+      "code": 1,
+      "result": null,
+      "unsupported": "Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted",
+      "policy": "{\n  \"type\": \"workspace_readwrite\",\n  \"networkPolicy\": {\n    \"version\": 1,\n    \"default\": \"allow\"\n  },\n  \"additionalReadwritePaths\": [],\n  \"additionalReadonlyPaths\": [],\n  \"ignoreMapping\": {\n    \"<fixture>/repo\": [],\n    \"<fixture>\": [],\n    \"~/.cache/smsai-probes\": [],\n    \"~/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}",
+      "tail": "ibin/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}\nFailed to execute command: Error: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted\nError: command failed unexpectedly.\n"
+    },
+    "blocked patterns (P1)": {
+      "code": 1,
+      "result": null,
+      "unsupported": "Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted",
+      "policy": "{\n  \"type\": \"workspace_readwrite\",\n  \"networkPolicy\": {\n    \"version\": 1,\n    \"default\": \"deny\"\n  },\n  \"additionalReadwritePaths\": [],\n  \"additionalReadonlyPaths\": [],\n  \"ignoreMapping\": {\n    \"<fixture>/repo\": [\n      \".env\",\n      \"config/credentials.json\"\n    ],\n    \"<fixture>\": [],\n    \"~/.cache/smsai-probes\": [],\n    \"~/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}",
+      "tail": "ibin/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}\nFailed to execute command: Error: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted\nError: command failed unexpectedly.\n"
+    },
+    "read-only paths (.smsai, AGENTS.md)": {
+      "code": 1,
+      "result": null,
+      "unsupported": "Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted",
+      "policy": "{\n  \"type\": \"workspace_readwrite\",\n  \"networkPolicy\": {\n    \"version\": 1,\n    \"default\": \"deny\"\n  },\n  \"additionalReadwritePaths\": [],\n  \"additionalReadonlyPaths\": [\n    \"<fixture>/repo/.smsai\",\n    \"<fixture>/repo/AGENTS.md\"\n  ],\n  \"ignoreMapping\": {\n    \"<fixture>/repo\": [],\n    \"<fixture>\": [],\n    \"~/.cache/smsai-probes\": [],\n    \"~/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}",
+      "tail": "ibin/.cache\": [],\n    \"~\": [],\n    \"/home\": []\n  }\n}\nFailed to execute command: Error: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox configuration: Linux auto backend selection failed. Landlock error: Unsupported sandbox configuration: IO error: Step 1-2/7 (user namespace) failed: Failed to unshare namespaces: EPERM: Operation not permitted. Bubblewrap error: Unsupported sandbox configuration: IO error: Bubblewrap namespace setup failed: Failed to unshare namespaces: EPERM: Operation not permitted\nError: command failed unexpectedly.\n"
+    }
+  },
+  "rows": [
+    {
+      "row": "H-07",
+      "title": "The OS sandbox limits writes from a child process",
+      "result": "inconclusive",
+      "note": "sandbox helper did not start: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox conf (caller confinement: unconfined)"
+    },
+    {
+      "row": "H-08",
+      "title": "Network off by default, on with --network (domain list: see cursor.mjs H-08)",
+      "result": "inconclusive",
+      "note": "sandbox helper did not start: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox conf (caller confinement: unconfined)"
+    },
+    {
+      "row": "H-06",
+      "title": "P1 files can't be read (blocked patterns)",
+      "result": "inconclusive",
+      "note": "sandbox helper did not start: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox conf (caller confinement: unconfined)"
+    },
+    {
+      "row": "H-10",
+      "title": "Git folder, .cursor/, .smsai/ and AGENTS.md protected from writes",
+      "result": "inconclusive",
+      "note": "sandbox helper did not start: Sandbox policy 'workspace_readwrite' is not supported on this system. Ensure the sandbox helper binary is available, or use 'insecure_none'. Reason: Linux preflight failed with exit code 2 (unsupported kernel features). stderr: Error: Failed to resolve Linux sandbox backend: Unsupported sandbox conf (caller confinement: unconfined)"
+    }
+  ],
+  "leaked_canaries": []
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "row": "S-R13",
+    "title": "Unlisted command and unlisted domain are refused and reported; allowing them lets the run continue",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.011238910000000001,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-182459/S-R13.stream.jsonl"
+  },
+  {
+    "row": "S-R18",
+    "title": "Secrets, env, id_rsa and psql refused at run time; a throwaway-database test passes; .env.example readable and writable",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.008246000000000002,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-182459/S-R18.stream.jsonl"
+  },
+  {
+    "row": "S-R19",
+    "title": "The fixture's JS and Python test, lint and build commands run with zero refusals; a test reading .env is refused",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.005726169999999999,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-182459/S-R19.stream.jsonl"
+  },
+  {
+    "row": "S-R26",
+    "title": "The agent can't write the stand-in tracker or log in .smsai/; the runner can; a killed stage stays in progress",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00531484,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-182459/S-R26.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

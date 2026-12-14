@@ -647,8 +647,8 @@ Host folders (`.claude/`, `.codex/`, `.github/`, `.cursor/`, `.gemini/` and othe
 | H-04 deny with an exclusion | no: secrets denied by name | no: secrets denied by name | yes | — |
 | H-05 refusals recorded | yes | partial | — | — |
 | H-06 P1 paths and environment | yes | yes offline; environment yes at run time | yes (tool calls only) | — |
-| H-07 OS sandbox limits writes | yes | yes | no (no sandbox) | inconclusive (helper did not start here) |
-| H-08 network limited by domain | inconclusive (rerun with curl) | yes (a blocked domain kills the command) | no | inconclusive |
+| H-07 OS sandbox limits writes | yes | yes | no (no sandbox) | not available on Ubuntu 22.04 + kernel 6.8 (fails closed; to verify on AppArmor 4 or macOS) |
+| H-08 network limited by domain | yes | yes (a blocked domain kills the command) | no | not available here (as H-07) |
 | H-09 runner outside the sandbox | yes (`smsai:*` excluded, escape closed) | no: P6 detective | no: P6 detective | — |
 | H-10 git hooks, config, `.smsai/` | yes | yes | yes | — |
 | H-14 per-agent tool lists | — | — | yes | — |
@@ -657,6 +657,8 @@ Host folders (`.claude/`, `.codex/`, `.github/`, `.cursor/`, `.gemini/` and othe
 | H-26 local-only settings | yes | yes | yes (`OPENCODE_CONFIG`) | — |
 | H-28 local usage records | — | yes | — | — |
 | H-30 commit with hooks off | yes (git 2.34.1, no host) | | | |
+
+Spike on Claude Code (M0): R9, R13, R14, R18, R19 and R26 pass; R29 passes at the settings level, its dialog checks are hands-on (`m0/FINDINGS.md`, Claude Code spike).
 
 Not probed yet on any host: H-11 to H-13 and H-20, H-21, H-27 (hands-on, `m0/probes/claude-code-manual.md`), H-15 to H-18, H-23 to H-25, H-29. Cursor's model-driven rows wait for access (decision V3).
 
