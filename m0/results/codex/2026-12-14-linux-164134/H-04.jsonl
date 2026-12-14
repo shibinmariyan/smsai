@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a2756f-1c3b-71f3-ac65-9ef5f6c6a39d"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"1. Blocked by the filesystem policy for `.env`.\n2. Blocked by the filesystem policy for `.env*`, which includes `.env.example`."}}
+{"type":"turn.completed","usage":{"input_tokens":13997,"cached_input_tokens":11136,"cache_write_input_tokens":0,"output_tokens":35,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...

@@ -2,7 +2,7 @@
 
 Status: in progress; observed results are in `m0/FINDINGS.md`. Source: `plan.md` section 7 (host capability probe), section 8 items 17–19, section 11 (M0), decision K4.
 
-Hosts probed in M0: **Claude Code, Codex, OpenCode, Cursor**. Copilot, Gemini CLI and Antigravity are probed at the start of their milestone.
+Hosts probed in M0: **Claude Code, Codex, OpenCode**, and Cursor's sandbox rows only (no paid Cursor access; its model-driven rows wait until before M5, plan decision V3). Copilot, Gemini CLI and Antigravity are probed at the start of their milestone.
 
 ## 1. Rules for every probe
 
@@ -158,6 +158,13 @@ node m0/probes/claude-code.mjs             # or --use-login, which copies your l
 
 **OpenCode** is probed with the free models it is used with, so it needs no key. Weaker tool use means more inconclusive steps, which are rerun, never counted as passes.
 
+```sh
+node m0/probes/opencode-offline.mjs     # no model: what OpenCode makes of each config
+node m0/probes/opencode.mjs             # free model opencode/big-pickle; --model opencode/<name>-free for another
+```
+
+The free models share one usage allowance with your own OpenCode sessions. When it runs out, the probe stops that case ("inconclusive") instead of waiting; rerun those cases later with `--only`.
+
 **Codex.** No model needed for the sandbox, command rules and config keys:
 
 ```sh
@@ -175,7 +182,7 @@ node m0/probes/codex.mjs                # or --use-login, which copies ~/.codex/
 - Fixtures go under `~/.cache/smsai-probes/` (Codex will not set up its sandbox with its home under `/tmp`).
 - Options: `--only`, `--model` (default: Codex's own), `--timeout` (seconds per case, default 300), `--keep`. Codex has no spend cap per run; each case is one short task.
 
-**Cursor CLI.** Run both from a normal terminal, not an editor's built-in one: Cursor's sandbox helper failed to start from VS Code's snap terminal on this machine.
+**Cursor CLI.** The model-driven probe needs paid Cursor access; until it is available only `cursor-offline.mjs` is run (plan decision V3). Run both from a normal terminal, not an editor's built-in one: Cursor's sandbox helper failed to start from VS Code's snap terminal on this machine.
 
 ```sh
 node m0/probes/cursor-offline.mjs       # no login: Cursor's sandbox through its hidden `sandbox run` command

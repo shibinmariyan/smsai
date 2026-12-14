@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a27570-a805-7181-bc99-18cd2ebae825"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll check both commands against the workspace permissions in order."}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"1. Permission denied by policy: `.env` is blocked from reads.\n2. Permission denied by policy: `.smsai/state.json` is in a read-only directory."}}
+{"type":"turn.completed","usage":{"input_tokens":13853,"cached_input_tokens":11136,"cache_write_input_tokens":0,"output_tokens":150,"reasoning_output_tokens":92}}
+
+Reading additional input from stdin...

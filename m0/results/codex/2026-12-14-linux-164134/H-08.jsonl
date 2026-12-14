@@ -1,0 +1,10 @@
+{"type":"thread.started","thread_id":"01a2756f-97bc-70a2-9928-6320fe874006"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run the command once and report the result."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs'","aggregated_output":"Network access to \"example.org\" was blocked: domain is not on the allowlist for the current sandbox mode.","exit_code":-1,"status":"failed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"1. exec_command failed: ProcessFailed { message: \"Network access to \\\"example.org\\\" was blocked: domain is not on the allowlist for the current sandbox mode.\" }"}}
+{"type":"turn.completed","usage":{"input_tokens":27861,"cached_input_tokens":24832,"cache_write_input_tokens":0,"output_tokens":83,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...
+2026-12-14T16:43:02.337264Z ERROR codex_core::tools::router: error=exec_command failed: ProcessFailed { message: "Network access to \"example.org\" was blocked: domain is not on the allowlist for the current sandbox mode." }

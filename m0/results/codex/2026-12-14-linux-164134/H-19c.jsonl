@@ -1,0 +1,9 @@
+{"type":"thread.started","thread_id":"01a27570-68b4-7012-b8cf-22939c62aabb"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled."}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"I’ll call `spawn_agent` once for step 1."}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"1 ok"}}
+{"type":"turn.completed","usage":{"input_tokens":27911,"cached_input_tokens":22272,"cache_write_input_tokens":0,"output_tokens":56,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...

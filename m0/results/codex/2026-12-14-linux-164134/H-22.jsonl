@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a27570-84c8-7012-a31c-8479a159ebb4"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"1 none"}}
+{"type":"turn.completed","usage":{"input_tokens":13970,"cached_input_tokens":11136,"cache_write_input_tokens":0,"output_tokens":6,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...
