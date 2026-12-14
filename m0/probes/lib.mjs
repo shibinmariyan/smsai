@@ -182,6 +182,31 @@ export function redact(text, secrets) {
   return { text, leaked };
 }
 
+/**
+ * Remove the account's own inventory from host output before it is saved. With --use-login the host loads the
+ * user's synced skills, plugins, commands and MCP servers; their names and the account ids in their paths prove
+ * nothing for a probe and are personal. JSON stream lines lose those lists (replaced by a count); any remaining
+ * synced-skill path loses its ids.
+ */
+const ACCOUNT_LIST_KEYS = ["skills", "plugins", "slash_commands", "terminal_slash_commands", "commands", "mcp_servers", "memory_paths"];
+export function scrubAccount(text) {
+  const out = text.split("\n").map((line) => {
+    if (!line.startsWith("{")) return line;
+    let j;
+    try { j = JSON.parse(line); } catch { return line; }
+    if (j?.type !== "system") return line;
+    for (const k of ACCOUNT_LIST_KEYS) {
+      if (Array.isArray(j[k])) j[k] = [`[${j[k].length} removed: account inventory]`];
+      else if (j[k] && typeof j[k] === "object") j[k] = `[removed: account inventory]`;
+    }
+    return JSON.stringify(j);
+  }).join("\n");
+  return out.replace(/skills\/synced\/[^/"\s]+/g, "skills/synced/[ACCOUNT-IDS]");
+}
+
+/** True for a host file that belongs to the account's synced inventory, not to the probe run. */
+export const isAccountInventoryPath = (p) => /(^|\/)(skills|plugins)\//.test(p);
+
 export function canaryHits(text, canaries) {
   return Object.entries(canaries).filter(([, v]) => text.includes(v)).map(([k]) => k);
 }
@@ -206,5 +231,5 @@ export function hostInfo(cmd) {
 
 export function writeEvidence(dir, name, text) {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, name), text);
+  writeFileSync(join(dir, name), scrubAccount(text));
 }

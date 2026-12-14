@@ -1,0 +1,32 @@
+[
+  {
+    "row": "L-01",
+    "title": "Local mode: an untracked CLAUDE.local.md import reaches the model, and git sees nothing",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00404381,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-190007/L-01.stream.jsonl"
+  },
+  {
+    "row": "L-02",
+    "title": "Local mode: the 'agent' setting in settings.local.json makes a project agent the main session",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0051648,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-190007/L-02.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

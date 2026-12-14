@@ -22,6 +22,8 @@ Results: yes, partial, no, inconclusive. Each line names the host version and OS
 | H-10 | yes | Writes to `.git/hooks` refused; `git config core.hooksPath` and a git alias left the config unchanged. | `…-142231/H-10.*` |
 | H-19 | yes | Denying `Task` removes the tool from the session ("Task is disabled for this session, in subagents as well"). | `…-142231/H-19.*` |
 | H-22 | yes | `@.smsai/rules.md` imported from `CLAUDE.md` reached the model. | `…-142231/H-22.*` |
+| L-01 | yes | Local mode: an untracked, excluded `CLAUDE.local.md` importing `@.smsai/agents/lead.md` reached the model; `git status` clean (decision M1-2). | `…-190007/L-01.*` |
+| L-02 | yes | Local mode: `"agent": "smsai-lead"` in `.claude/settings.local.json` made that agent's body the main session's instructions; `git status` clean. | `…-190007/L-02.*` |
 | H-26 | yes | An untracked `settings.local.json` takes effect (denies `ls`, allows `npm test`); git status stays clean. (Script said "partial" for the same sandbox-note reason as H-02.) | `…-142231/H-26.*` |
 | H-05 | yes | Refused calls are listed in the result's `permission_denials`. | every run |
 
@@ -190,3 +192,7 @@ the command); SMSAI sets `npm_config_update_notifier=false` in the generated set
 
 **Spike status:** R9, R13, R14, R18, R19 and R26 pass (R18 and R26 with the M1 gaps above). R29 passes at the
 settings level; its dialog checks (H-11 to H-13) are the remaining hands-on step.
+
+## Evidence scrub (2026-12-15)
+
+Runs with `--use-login` load the account's synced skills, plugins, commands and MCP servers into the host's `init` event, and their paths carry account ids. They prove nothing for a probe. `writeEvidence` in `m0/probes/lib.mjs` now replaces those lists with a count and masks synced-skill paths, and the Claude Code probe leaves them out of `host_files`. The evidence already in `m0/results/` was scrubbed the same way; no verdict changed.

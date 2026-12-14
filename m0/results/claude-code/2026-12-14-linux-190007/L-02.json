@@ -1,0 +1,62 @@
+{
+  "row": "L-02",
+  "title": "Local mode: the 'agent' setting in settings.local.json makes a project agent the main session",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-14T19:00:07.115Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "reached": true,
+    "gitStatus": "clean",
+    "note": "yes = the agent's body was the main session's instructions and git status stayed clean. A 'no' with reached=false may mean the setting is unsupported or ignored in -p mode"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.0051648,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.local.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    },
+    "agent": "smsai-lead"
+  },
+  "host_files": [
+    "backups/.claude.json.backup.1797274812798",
+    "projects/-tmp-smsai-probe-l-02-1797274812545-d8b47d-repo/3c7a6c81-f5bf-461f-9863-d99b03ac1148.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-14-linux-190007/L-02.stream.jsonl"
+}
