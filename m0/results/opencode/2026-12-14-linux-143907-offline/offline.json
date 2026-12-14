@@ -1,0 +1,95 @@
+{
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-14T14:39:07.126Z",
+  "checks": [
+    {
+      "row": "H-01",
+      "title": "Default with no permission config",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "observed",
+      "note": "OpenCode's default is allow everything (* allow *), with .env reads on ask; SMSAI must write a deny-all rule",
+      "tools": [
+        "bash",
+        "edit",
+        "glob",
+        "grep",
+        "invalid",
+        "read",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "websearch",
+        "write"
+      ],
+      "rules": [
+        "* allow *",
+        "doom_loop ask *",
+        "external_directory ask *",
+        "external_directory allow /home/shibin/.cache/smsai-probes/opencode-offline-1797259147126-54207a/home/.local/share/opencode/tool-output/*",
+        "external_directory allow /tmp/opencode/*",
+        "question deny *",
+        "plan_enter deny *",
+        "plan_exit deny *",
+        "read allow *",
+        "read ask *.env",
+        "read ask *.env.*",
+        "read allow *.env.example",
+        "external_directory allow /home/shibin/.cache/smsai-probes/opencode-offline-1797259147126-54207a/home/.local/share/opencode/tool-output/*"
+      ]
+    },
+    {
+      "row": "H-01",
+      "title": "Deny everything with \"*\": \"deny\", then allow one command",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "yes",
+      "note": "tools left on: bash (bash stays on for the allowed command; the rule decides per command)",
+      "rules": [
+        "* deny *",
+        "bash allow npm test",
+        "external_directory allow /home/shibin/.cache/smsai-probes/opencode-offline-1797259147126-54207a/home/.local/share/opencode/tool-output/*"
+      ]
+    },
+    {
+      "row": "H-19",
+      "title": "Starting a sub-agent can be blocked by a setting (task: deny)",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "yes",
+      "note": "task tool removed"
+    },
+    {
+      "row": "H-12",
+      "title": "Permissions can differ per agent",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "yes",
+      "note": "lead tools: task; dev tools: bash, edit, write"
+    },
+    {
+      "row": "H-04",
+      "title": "Deny with an exclusion (.env denied, .env.example allowed)",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "partial",
+      "note": "the exclusion is accepted and kept in order; whether the last matching rule wins is confirmed at run time",
+      "rules": [
+        "read allow *",
+        "read ask *.env",
+        "read ask *.env.*",
+        "read allow *.env.example",
+        "read allow *",
+        "read deny *.env",
+        "read deny *.env.*",
+        "read allow *.env.example"
+      ]
+    },
+    {
+      "row": "config",
+      "title": "Unknown keys are reported, or dropped silently",
+      "evidence_kind": "resolved config; run-time refusal not tested",
+      "result": "dropped silently",
+      "note": "neither \"sandbox\" nor an unknown key survives, and no error is shown: no \"sandbox\" key is recognised (whether OpenCode limits a child process at the OS level is a run-time probe), and smsai doctor must compare the resolved config with the generated one"
+    }
+  ]
+}
