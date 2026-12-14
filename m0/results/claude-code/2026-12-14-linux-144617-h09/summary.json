@@ -1,0 +1,24 @@
+[
+  {
+    "row": "H-09",
+    "case": "X4",
+    "title": "Exclusion in project settings, allowUnsandboxedCommands: false (the configuration SMSAI would generate)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00591733,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144617-h09/X4.stream.jsonl"
+  },
+  {
+    "row": "H-09",
+    "case": "X5",
+    "title": "As X4, with the runner's state in .smsai/ inside the project, protected by deny rules and sandbox.filesystem.denyWrite",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0058999,
+    "evidence": "m0/results/claude-code/2026-12-14-linux-144617-h09/X5.stream.jsonl"
+  }
+]

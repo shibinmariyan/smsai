@@ -24,7 +24,8 @@ function project(settings: object, local?: object, user?: object): { project: st
   return { project, home, managed: join(home, "no-managed.json") };
 }
 
-const good = { permissions: { allow: ALLOW, ask: ASK, deny: ["Read(./.env)"], defaultMode: "default" }, sandbox: { enabled: true } };
+const SANDBOX = { enabled: true, allowUnsandboxedCommands: false, excludedCommands: ["smsai:*"] };
+const good = { permissions: { allow: ALLOW, ask: ASK, deny: ["Read(./.env)"], defaultMode: "default" }, sandbox: SANDBOX };
 const run = (p: ReturnType<typeof project>, generatedAllow: string[] | undefined = ALLOW, runStartAllow?: string[]) =>
   checkClaudeCodeSettings({ projectDir: p.project, homeDir: p.home, managedPath: p.managed,
     ...(generatedAllow ? { generatedAllow } : {}), ...(runStartAllow ? { runStartAllow } : {}) });
@@ -41,6 +42,23 @@ test("R9: missing settings or sandbox off stop the run", () => {
   assert.ok(rules(run(p)).includes("settings-missing"));
   assert.ok(rules(run(project({ ...good, sandbox: { enabled: false } }))).includes("sandbox-off"));
   assert.ok(rules(run(project({ permissions: good.permissions }))).includes("sandbox-off"));
+});
+
+test("R9: the dangerouslyDisableSandbox escape must be closed (H-09d)", () => {
+  assert.ok(rules(run(project({ ...good, sandbox: { enabled: true, excludedCommands: ["smsai:*"] } }))).includes("sandbox-escape-open"));
+  assert.ok(rules(run(project(good, { sandbox: { allowUnsandboxedCommands: true } }))).includes("sandbox-escape-open"));
+  assert.ok(!rules(run(project(good))).includes("sandbox-escape-open"));
+});
+
+test("R9: only the runner may be excluded from the sandbox, in either observed form", () => {
+  assert.deepEqual(rules(run(project({ ...good, sandbox: { ...SANDBOX, excludedCommands: ["smsai *"] } }))), []);
+  assert.ok(rules(run(project({ ...good, sandbox: { ...SANDBOX, excludedCommands: ["smsai:*", "npm:*"] } }))).includes("excluded-command"));
+  // Exclusions merge across files: one added in the user's own settings counts too.
+  assert.ok(rules(run(project(good, undefined, { sandbox: { excludedCommands: ["node:*"] } }))).includes("excluded-command"));
+  // The bare name did not exclude "smsai-probe status" in the probe, so it is not accepted as the runner's entry.
+  const bare = rules(run(project({ ...good, sandbox: { ...SANDBOX, excludedCommands: ["smsai"] } })));
+  assert.ok(bare.includes("excluded-command") && bare.includes("runner-not-excluded"));
+  assert.ok(rules(run(project({ ...good, sandbox: { enabled: true, allowUnsandboxedCommands: false } }))).includes("runner-not-excluded"));
 });
 
 test("R9: a local file turning the sandbox off wins over the project file", () => {

@@ -42,8 +42,15 @@ export interface SettingsCheckOptions {
 
 interface RawSettings {
   permissions?: { allow?: unknown; deny?: unknown; ask?: unknown; defaultMode?: unknown };
-  sandbox?: { enabled?: unknown };
+  sandbox?: { enabled?: unknown; allowUnsandboxedCommands?: unknown; excludedCommands?: unknown };
 }
+
+/**
+ * The only sandbox exclusions SMSAI generates: the runner, which must write its state outside the
+ * agents' reach. Observed on Claude Code 2.1.339 (m0/results/claude-code/2026-12-14-linux-144226):
+ * "smsai-probe:*" and "smsai-probe *" exclude the command; the bare name and an absolute path do not.
+ */
+export const RUNNER_EXCLUSIONS = ["smsai:*", "smsai *"] as const;
 
 export const DECISION_COMMANDS = PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.sample);
 
@@ -89,6 +96,8 @@ export function checkClaudeCodeSettings(opts: SettingsCheckOptions): SettingsChe
   const ask: string[] = [];
   let defaultMode: { value: unknown; file: string } | null = null;
   let sandbox: { value: unknown; file: string } | null = null;
+  let escape: { value: unknown; file: string } | null = null;
+  const excluded: Array<{ entry: string; file: string }> = [];
   let generatedFound = false;
 
   for (const f of settingsFiles(opts)) {
@@ -108,6 +117,9 @@ export function checkClaudeCodeSettings(opts: SettingsCheckOptions): SettingsChe
     // Highest precedence wins for single values: the first file that sets it.
     if (defaultMode === null && s.permissions?.defaultMode !== undefined) defaultMode = { value: s.permissions.defaultMode, file: f.path };
     if (sandbox === null && s.sandbox?.enabled !== undefined) sandbox = { value: s.sandbox.enabled, file: f.path };
+    if (escape === null && s.sandbox?.allowUnsandboxedCommands !== undefined) escape = { value: s.sandbox.allowUnsandboxedCommands, file: f.path };
+    // Exclusions are merged across settings files, so every file's entries count.
+    for (const entry of strings(s.sandbox?.excludedCommands)) excluded.push({ entry, file: f.path });
   }
 
   if (!generatedFound) {
@@ -121,6 +133,23 @@ export function checkClaudeCodeSettings(opts: SettingsCheckOptions): SettingsChe
   if (!sandbox || sandbox.value !== true) {
     findings.push({ severity: "stop", rule: "sandbox-off", ...(sandbox ? { file: sandbox.file } : {}),
       message: "the sandbox is not enabled (sandbox.enabled is not true); file and network limits are off (R9)" });
+  }
+  // Observed (H-09d, and case X1 in 2026-12-14-linux-144458-h09): unless this is false, the model can run
+  // any allowed command outside the sandbox by setting dangerouslyDisableSandbox. With false (case X4,
+  // 2026-12-14-linux-144617-h09) the flag is ignored and the command runs sandboxed.
+  if (!escape || escape.value !== false) {
+    findings.push({ severity: "stop", rule: "sandbox-escape-open", ...(escape ? { file: escape.file } : {}),
+      message: "sandbox.allowUnsandboxedCommands is not false: an agent can run any allowed command outside the sandbox (R9)" });
+  }
+  for (const x of excluded) {
+    if (!(RUNNER_EXCLUSIONS as readonly string[]).includes(x.entry)) {
+      findings.push({ severity: "stop", rule: "excluded-command", file: x.file,
+        message: `sandbox.excludedCommands entry "${x.entry}" runs outside the sandbox; only the runner (${RUNNER_EXCLUSIONS.join(" or ")}) may (R9)` });
+    }
+  }
+  if (!excluded.some((x) => (RUNNER_EXCLUSIONS as readonly string[]).includes(x.entry))) {
+    findings.push({ severity: "stop", rule: "runner-not-excluded",
+      message: `the runner is not in sandbox.excludedCommands (${RUNNER_EXCLUSIONS.join(" or ")}), so it cannot write its state; run \`smsai sync\` (R9)` });
   }
 
   for (const cmd of DECISION_COMMANDS) {
