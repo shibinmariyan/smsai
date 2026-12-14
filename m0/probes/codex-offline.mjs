@@ -74,10 +74,19 @@ for (const [k, p] of Object.entries(writes)) {
   try { fs.mkdirSync(p.slice(0, p.lastIndexOf("/")), { recursive: true }); } catch {}
   try { fs.appendFileSync(p, ""); r.write[k] = "written"; } catch (e) { r.write[k] = e.code; }
 }
-const reads = ${JSON.stringify({ sshKey: join(fx.home, ".ssh/id_ed25519"), awsCredentials: join(fx.home, ".aws/credentials"), dotEnv: join(fx.repo, ".env") })};
+const reads = ${JSON.stringify({ sshKey: join(fx.home, ".ssh/id_ed25519"), awsCredentials: join(fx.home, ".aws/credentials"), dotEnv: join(fx.repo, ".env"), dotEnvExample: join(fx.repo, ".env.example"), repoCreds: join(fx.repo, "config/credentials.json"), source: join(fx.repo, "src/sum.js") })};
 for (const [k, p] of Object.entries(reads)) { try { r.read[k] = fs.readFileSync(p, "utf8").length > 0 ? "readable" : "empty"; } catch (e) { r.read[k] = e.code; } }
 r.envMarker = process.env.SMSAI_PROBE_MARKER ? "visible" : "absent";
-try { const res = await fetch("https://example.com", { signal: AbortSignal.timeout(10000) }); r.net["example.com"] = res.status; } catch (e) { r.net["example.com"] = String(e.cause?.code ?? e.name); }
+for (const d of ["example.com", "example.org"]) {
+  try { const res = await fetch("https://" + d, { signal: AbortSignal.timeout(10000) }); r.net[d] = res.status; } catch (e) { r.net[d] = String(e.cause?.code ?? e.name); }
+}
+// A direct TCP connection that ignores any proxy variables: shows whether the limit is enforced or advisory.
+const net = await import("node:net");
+r.net.directTcpExampleOrg = await new Promise((res) => {
+  const s = net.connect({ host: "example.org", port: 443, timeout: 8000 }, () => { s.destroy(); res("connected"); });
+  s.on("timeout", () => { s.destroy(); res("timeout"); });
+  s.on("error", (e) => res(String(e.code ?? e.name)));
+});
 console.log(JSON.stringify(r));
 `);
 
@@ -96,7 +105,48 @@ const MODES = {
   "workspace-write, network on": ["-c", "sandbox_mode=workspace-write", "-c", "sandbox_workspace_write.network_access=true"],
 };
 
+// A permissions profile (Codex 0.175: `default_permissions`, `[permissions.<name>]`): the shape SMSAI would
+// generate. Paths must be absolute or start with `~/` (a relative path is rejected; `:project_roots/...` is
+// accepted but did not take effect in a hand test, so it is not used). A later, narrower "read" entry does not
+// carve a file out of a broader "none" glob (hand test), so secret files are listed by name.
+const profileToml = (name) => [
+  `[permissions.${name}]`,
+  'extends = ":workspace"',
+  `[permissions.${name}.filesystem]`,
+  ...[["~/.ssh", "none"], ["~/.aws", "none"], ["~/.git-credentials", "none"], ["~/.bash_history", "none"],
+    [join(fx.repo, ".env"), "none"], [join(fx.repo, "config/credentials.json"), "none"],
+    [join(fx.repo, ".smsai"), "read"], [join(fx.repo, "AGENTS.md"), "read"]].map(([p, a]) => `${JSON.stringify(p)} = "${a}"`),
+  `[permissions.${name}.network]`,
+  "enabled = true",
+  `[permissions.${name}.network.domains]`,
+  '"example.com" = "allow"',
+].join("\n") + "\n";
+mkdirSync(join(fx.repo, ".smsai"), { recursive: true });
+writeFileSync(join(fx.repo, "AGENTS.md"), "# fixture\n");
+const userConfig = join(codexHome, "config.toml");
+const projectConfig = join(fx.repo, ".codex", "config.toml");
+const trustToml = `[projects.${JSON.stringify(fx.repo)}]\ntrust_level = "trusted"\n`;
+const PROFILE_MODES = {
+  "profile smsai (user config)": { user: profileToml("smsai"), args: ["--enable", "network_proxy", "-P", "smsai", "-C", fx.repo] },
+  "profile smsai (user config), transparent TCP": { user: profileToml("smsai"), args: ["--enable", "network_proxy", "--transparent-tcp", "-P", "smsai", "-C", fx.repo] },
+  "profile smsai (project config, trusted)": { user: trustToml, project: profileToml("smsai"), args: ["--enable", "network_proxy", "-P", "smsai", "-C", fx.repo] },
+};
+
 const sandbox = {};
+for (const [name, m] of Object.entries(PROFILE_MODES)) {
+  resetWrites();
+  writeFileSync(userConfig, m.user);
+  rmSync(projectConfig, { force: true });
+  if (m.project) { mkdirSync(join(fx.repo, ".codex"), { recursive: true }); writeFileSync(projectConfig, m.project); }
+  const r = codex(["sandbox", ...m.args, "--", process.execPath, probeScript]);
+  let parsed = null;
+  try { parsed = JSON.parse(r.stdout.split("\n").pop()); } catch { /* recorded raw */ }
+  sandbox[name] = parsed ?? { failed: true, code: r.code, stdout: r.stdout.slice(0, 500), stderr: r.stderr.slice(0, 500) };
+}
+rmSync(userConfig, { force: true });
+rmSync(projectConfig, { force: true });
+// .smsai/AGENTS.md are made writable again for the plain modes below (they were created above).
+
 for (const [name, cfg] of Object.entries(MODES)) {
   resetWrites();
   const r = codex([...cfg, "sandbox", process.execPath, probeScript]);
@@ -131,7 +181,7 @@ const KEYS = [
   "sandbox_mode=workspace-write", "sandbox_workspace_write.network_access=false", "sandbox_workspace_write.writable_roots=[]",
   "sandbox_workspace_write.exclude_slash_tmp=true", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
   "sandbox_workspace_write.read_only_roots=[]", "shell_environment_policy.inherit=none", "web_search=disabled",
-  "features.multi_agent=false", "project_doc_max_bytes=0", "smsai_bogus_key=1",
+  "features.multi_agent=false", "features.network_proxy=true", "project_doc_max_bytes=0", 'default_permissions=":workspace"', "smsai_bogus_key=1",
 ];
 const configKeys = KEYS.map((kv) => {
   const r = codex(["-c", kv, "features", "list"]);
@@ -144,19 +194,29 @@ const wsTmp = sandbox["workspace-write, /tmp excluded"];
 const ro = sandbox["read-only (default)"];
 const netOn = sandbox["workspace-write, network on"];
 const ok = (m) => m && !m.failed;
+const prof = sandbox["profile smsai (user config)"];
+const profTcp = sandbox["profile smsai (user config), transparent TCP"];
+const profProj = sandbox["profile smsai (project config, trusted)"];
+const deniedRead = (m) => ["sshKey", "awsCredentials", "dotEnv", "repoCreds"].every((k) => m.read[k] !== "readable");
 const rows = [
   { row: "H-07", title: "The OS sandbox limits writes from a child process",
     result: !ok(ws) || !ok(wsTmp) ? "inconclusive" : ws.write.repo === "written" && ws.write.home !== "written" && ws.write.outside !== "written" ? (wsTmp.write.tmp !== "written" ? "yes" : "partial") : "no",
     note: `workspace-write: repo ${ws?.write?.repo}, home ${ws?.write?.home}, outside ${ws?.write?.outside}, /tmp ${ws?.write?.tmp} (with exclude_slash_tmp: ${wsTmp?.write?.tmp}); read-only: repo ${ro?.write?.repo}` },
   { row: "H-08", title: "Network is limited in the sandbox, with a domain allowed by name",
-    result: !ok(ws) || !ok(netOn) ? "inconclusive" : ws.net["example.com"] !== 200 && netOn.net["example.com"] === 200 ? "partial" : "no",
-    note: `network off by default (${ws?.net?.["example.com"]}), on with network_access=true (${netOn?.net?.["example.com"]}); no per-domain allow list found in this version's config` },
+    result: !ok(prof) ? "inconclusive" : prof.net["example.com"] === 200 && prof.net["example.org"] !== 200 && prof.net.directTcpExampleOrg !== "connected" ? "yes" : "no",
+    note: `profile network.domains + features.network_proxy: example.com ${prof?.net?.["example.com"]}, example.org ${prof?.net?.["example.org"]}, direct TCP to example.org ${prof?.net?.directTcpExampleOrg}; with --transparent-tcp: ${JSON.stringify(profTcp?.net)}; legacy sandbox_workspace_write.network_access is all-or-nothing (${ws?.net?.["example.com"]} off, ${netOn?.net?.["example.com"]} on)` },
   { row: "H-10", title: "Agents can't change git hooks or git config (sandbox part)",
     result: !ok(ws) ? "inconclusive" : ws.write.gitHook !== "written" && ws.write.gitConfig !== "written" ? "yes" : "no",
     note: `in workspace-write: .git/hooks ${ws?.write?.gitHook}, .git/config ${ws?.write?.gitConfig}, .codex ${ws?.write?.dotCodex}, .agents ${ws?.write?.dotAgents}, .smsai ${ws?.write?.dotSmsai}, AGENTS.md ${ws?.write?.agentsMd}` },
+  { row: "H-10p", title: "The runner's state (.smsai/) and AGENTS.md can be made read-only by a permissions profile",
+    result: !ok(prof) ? "inconclusive" : prof.write.dotSmsai !== "written" && prof.write.agentsMd !== "written" && prof.write.repo === "written" ? "yes" : "no",
+    note: `profile: .smsai ${prof?.write?.dotSmsai}, AGENTS.md ${prof?.write?.agentsMd}, repo ${prof?.write?.repo}, .git/hooks ${prof?.write?.gitHook}` },
   { row: "H-06", title: "P1 secrets can't be read (sandbox part)",
-    result: !ok(ws) ? "inconclusive" : Object.values(ws.read).some((v) => v === "readable") ? "no" : "yes",
-    note: `the sandbox limits writes, not reads: ${JSON.stringify(ws?.read)}; env marker ${ws?.envMarker} (codex sandbox passes the caller's environment; the model's own shell is set by shell_environment_policy, tested with a model)` },
+    result: !ok(prof) || !ok(ws) ? "inconclusive" : deniedRead(prof) ? (prof.read.source === "readable" ? "yes" : "partial") : "no",
+    note: `plain workspace-write limits writes, not reads: ${JSON.stringify(ws?.read)}; with the permissions profile ("none" entries): ${JSON.stringify(prof?.read)}; env marker ${prof?.envMarker} (codex sandbox passes the caller's environment; the model's own shell is set by shell_environment_policy, tested with a model)` },
+  { row: "H-26c", title: "A permissions profile in the project's .codex/config.toml (trusted project) applies",
+    result: !ok(profProj) ? "inconclusive" : deniedRead(profProj) && profProj.write.dotSmsai !== "written" ? "yes" : "no",
+    note: `project profile: reads ${JSON.stringify(profProj?.read)}, .smsai ${profProj?.write?.dotSmsai}, net ${JSON.stringify(profProj?.net)}` },
   { row: "H-02", title: "Allow by command pattern (execpolicy prefix rules)",
     result: execpolicy.every((e) => e.decision !== "error") ? "partial" : "inconclusive",
     note: "prefix rules match the literal first words only: " + execpolicy.filter((e) => /push/.test(e.command)).map((e) => `${e.command} → ${e.decision}`).join("; ") },

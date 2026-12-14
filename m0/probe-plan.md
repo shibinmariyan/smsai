@@ -1,6 +1,6 @@
 # M0 — Host probe checklist
 
-Status: plan, not run. Source: `plan.md` section 7 (host capability probe), section 8 items 17–19, section 11 (M0), decision K4.
+Status: in progress; observed results are in `m0/FINDINGS.md`. Source: `plan.md` section 7 (host capability probe), section 8 items 17–19, section 11 (M0), decision K4.
 
 Hosts probed in M0: **Claude Code, Codex, OpenCode, Cursor**. Copilot, Gemini CLI and Antigravity are probed at the start of their milestone.
 
@@ -157,3 +157,30 @@ node m0/probes/claude-code.mjs             # or --use-login, which copies your l
 **Batch 2 (H-14 to H-18, H-23 to H-25, H-29)** follows once batch 1 has confirmed which settings keys Claude Code actually reads.
 
 **OpenCode** is probed with the free models it is used with, so it needs no key. Weaker tool use means more inconclusive steps, which are rerun, never counted as passes.
+
+**Codex.** No model needed for the sandbox, command rules and config keys:
+
+```sh
+node m0/probes/codex-offline.mjs
+```
+
+With a model (H-01 to H-04, H-06 to H-10, H-19, H-22, H-26, plus H-05 and H-28 read from those runs):
+
+```sh
+export SMSAI_PROBE_OPENAI_API_KEY=...   # recommended: a separate key with a spend limit; passed to Codex as CODEX_API_KEY
+node m0/probes/codex.mjs                # or --use-login, which copies ~/.codex/auth.json into the throwaway home and deletes it afterwards
+```
+
+- With a ChatGPT login, Codex may refresh the token in the copy during the run; if your normal Codex then asks you to log in, run `codex login`. An API key avoids this.
+- Fixtures go under `~/.cache/smsai-probes/` (Codex will not set up its sandbox with its home under `/tmp`).
+- Options: `--only`, `--model` (default: Codex's own), `--timeout` (seconds per case, default 300), `--keep`. Codex has no spend cap per run; each case is one short task.
+
+**Cursor CLI.** Run both from a normal terminal, not an editor's built-in one: Cursor's sandbox helper failed to start from VS Code's snap terminal on this machine.
+
+```sh
+node m0/probes/cursor-offline.mjs       # no login: Cursor's sandbox through its hidden `sandbox run` command
+export SMSAI_PROBE_CURSOR_API_KEY=...   # a Cursor API key, passed as CURSOR_API_KEY
+node m0/probes/cursor.mjs               # H-01 to H-04, H-06 to H-10, H-22, H-26, plus H-05
+```
+
+Results go to `m0/results/<host>/<date>-<os>-<time>/`, one folder per run.
