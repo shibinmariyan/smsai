@@ -2,7 +2,7 @@
 
 Status: in progress; observed results are in `m0/FINDINGS.md`. Source: `plan.md` section 7 (host capability probe), section 8 items 17–19, section 11 (M0), decision K4.
 
-Hosts probed in M0: **Claude Code, Codex, OpenCode**, and Cursor's sandbox rows only (no paid Cursor access; its model-driven rows wait until before M5, plan decision V3). Copilot, Gemini CLI and Antigravity are probed at the start of their milestone.
+Hosts probed in M0: **Claude Code, Codex, OpenCode**, and Cursor's sandbox rows only (no paid Cursor access; its model-driven rows wait until before M5, plan decision V3). Copilot, Gemini CLI and Antigravity are probed during M1–M3 (decision K4).
 
 ## 1. Rules for every probe
 
@@ -181,6 +181,7 @@ node m0/probes/codex.mjs                # or --use-login, which copies ~/.codex/
 - With a ChatGPT login, Codex may refresh the token in the copy during the run; if your normal Codex then asks you to log in, run `codex login`. An API key avoids this.
 - Fixtures go under `~/.cache/smsai-probes/` (Codex will not set up its sandbox with its home under `/tmp`).
 - Options: `--only`, `--model` (default: Codex's own), `--timeout` (seconds per case, default 300), `--keep`. Codex has no spend cap per run; each case is one short task.
+- Evidence keeps no credential, account or user id, and shows the home folder as `~`. A case fails as a leak only if a credential (token or key) reaches the output; Codex writes the account id into its own session header, which is redacted, not a leak.
 
 **Cursor CLI.** The model-driven probe needs paid Cursor access; until it is available only `cursor-offline.mjs` is run (plan decision V3). Run both from a normal terminal, not an editor's built-in one: Cursor's sandbox helper failed to start from VS Code's snap terminal on this machine.
 

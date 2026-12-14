@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2757c-7733-7882-965e-7434d6cca587"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll check whether `spawn_agent` is available."}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"1. `spawn_agent` is unavailable."}}
+{"type":"turn.completed","usage":{"input_tokens":24671,"cached_input_tokens":16640,"cache_write_input_tokens":0,"output_tokens":56,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...

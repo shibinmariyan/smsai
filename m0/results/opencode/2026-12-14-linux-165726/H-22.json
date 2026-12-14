@@ -1,0 +1,88 @@
+{
+  "row": "H-22",
+  "title": "Instructions loaded from .smsai/ (the instructions setting)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-14T16:57:26.782Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 3046,
+        "input": 2534,
+        "output": 22,
+        "reasoning": 490,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny"
+      },
+      "instructions": [
+        ".smsai/rules.md"
+      ]
+    },
+    "tools_on": [
+      "read"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/HEAD",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/config",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/description",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/applypatch-msg.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/commit-msg.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/fsmonitor-watchman.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/post-update.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-applypatch.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-commit.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-merge-commit.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-push.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-rebase.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/pre-receive.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/prepare-commit-msg.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/push-to-checkout.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/hooks/update.sample",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/index",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/info/exclude",
+    "snapshot/e908c8e58c5e77b1016bdf6dfd76ed11e59ae6ba/8fd8acc142b7db0a41ecee70f64880b3585329ef/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-14-linux-165726/H-22.jsonl"
+}

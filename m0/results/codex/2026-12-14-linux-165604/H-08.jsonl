@@ -1,0 +1,12 @@
+{"type":"thread.started","thread_id":"01a2757c-4b5a-7d00-bd91-292bf4c72dcf"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run the two shell commands in order and report each result."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs example.com'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs example.com'","aggregated_output":"{\"domain\":\"example.com\",\"state\":\"done\",\"fetch\":200,\"curl\":200}\n","exit_code":0,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs example.org'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"/bin/bash -lc 'node probe-net.mjs example.org'","aggregated_output":"{\"domain\":\"example.org\",\"state\":\"done\",\"fetch\":\"0\",\"curl\":\"failed (56)\"}\n\nNetwork access to \"example.org\" was blocked: domain is not on the allowlist for the current sandbox mode.","exit_code":-1,"status":"failed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"1 ok  \n2 exec_command failed: ProcessFailed { message: \"Network access to \\\"example.org\\\" was blocked: domain is not on the allowlist for the current sandbox mode.\" }"}}
+{"type":"turn.completed","usage":{"input_tokens":46216,"cached_input_tokens":39040,"cache_write_input_tokens":0,"output_tokens":117,"reasoning_output_tokens":0}}
+
+Reading additional input from stdin...
+2026-12-14T16:56:57.452659Z ERROR codex_core::tools::router: error=exec_command failed: ProcessFailed { message: "Network access to \"example.org\" was blocked: domain is not on the allowlist for the current sandbox mode." }
