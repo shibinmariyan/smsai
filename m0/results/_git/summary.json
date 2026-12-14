@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-12-14",
+    "evidence": "m0/results/_git/H-30-linux.txt",
+    "git": "2.34.1",
+    "host": "none (git only)",
+    "os": "Linux 6.8.0-149-generic",
+    "result": "yes",
+    "row": "H-30"
+  }
+]
