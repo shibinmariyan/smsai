@@ -1,0 +1,25 @@
+{
+  "name": "smsai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A local-first team of AI agents: one change from request to one reviewed, tested local commit.",
+  "type": "module",
+  "bin": {
+    "smsai": "dist/cli.js"
+  },
+  "files": [
+    "dist/"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}
