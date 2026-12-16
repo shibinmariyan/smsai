@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "../test-support/tmp.ts";
 import { projectSlug } from "../usage/index.ts";
-import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
@@ -21,12 +21,10 @@ async function started(tier = "small"): Promise<Fx> {
   must(await fx.cli("sync"));
   must(await fx.cli("tasks", "add", "add a greeting function"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write(".smsai/plan.md", "# Plan\n- a plan\n");
-  const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  const hash = await approvePlan(fx, "T-0001", "# Plan\n- a plan\n", tier);
   git(fx.dir, "add", "-A");
   git(fx.dir, "commit", "-q", "-m", "setup smsai");
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", tier, "--plan", ".smsai/plan.md"));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", tier, "--plan-hash", hash));
   return fx;
 }
 

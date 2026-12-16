@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic, writeFileAtomic } from "../core/json-file.ts";
+import { stampFor } from "./stamp.ts";
 
 export interface CheckRecord {
   id: string;
@@ -19,6 +20,21 @@ export interface CheckRecord {
   spawnError: string | null;
   totalBytes: number;
   omittedBytes: number;
+  /** Where the run came from (R61): the stage attempt that ran it. Absent when no attempt was open (the Lead's own run). */
+  origin?: CheckOrigin;
+  /** "command": a confirmed project command; "secret-scan": the runner's built-in secret scan (plan section 8 item 16). Absent: "command". */
+  checkKind?: "command" | "secret-scan";
+  /** The staged tree the check ran on (tree hash, plan section 3), when something was staged and nothing tracked was unstaged. */
+  treeHash?: string;
+}
+
+/** The attempt and stage that ran a check (plan section 8 item 20: reviewers' evidence must be their own). */
+export interface CheckOrigin {
+  attempt: string;
+  stage: string;
+  /** "review" for a verdict stage, "stage" for the others, as the tracker row says. */
+  stageKind: string;
+  agent: string;
 }
 
 export interface RunCheckOptions {
@@ -38,6 +54,9 @@ export interface RunCheckOptions {
   env?: Record<string, string>;
   /** Number of final lines returned for the agent's context. Default 40. */
   tailLines?: number;
+  /** Stamp the record with this origin and tree hash; default: found from the run folder (the open attempt) by `stampFor`. */
+  stamp?: { origin?: CheckOrigin; treeHash?: string };
+  checkKind?: "command" | "secret-scan";
 }
 
 export interface CheckResult {
@@ -126,11 +145,18 @@ function tailOf(text: string, lines: number): string {
   return all.slice(-lines).map((l) => (l.length > 500 ? `${l.slice(0, 500)}...` : l)).join("\n");
 }
 
+/** The origin, kind and tree hash a new record carries: given by the caller, else read from the run folder. */
+export function stampFields(opts: { projectDir: string; runDir: string; stamp?: RunCheckOptions["stamp"]; checkKind?: RunCheckOptions["checkKind"] }): Pick<CheckRecord, "origin" | "checkKind" | "treeHash"> {
+  const s = opts.stamp ?? stampFor(opts.projectDir, opts.runDir);
+  return { ...(s.origin ? { origin: s.origin } : {}), ...(s.treeHash ? { treeHash: s.treeHash } : {}), ...(opts.checkKind ? { checkKind: opts.checkKind } : {}) };
+}
+
 export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
   const argv = toArgv(opts.command);
   const paths = checkPaths(opts.runDir, opts.id);
   if (existsSync(paths.record)) throw new CheckError(`check id ${opts.id} already has a record; evidence is never overwritten`);
   const env = clearedEnv(opts.home, opts.env);
+  const stamp = stampFields(opts); // taken before the command runs: the tree it ran on
   const timeoutMs = opts.timeoutMs ?? 10 * 60_000;
   const out = new BoundedOutput(opts.maxOutputBytes ?? 64 * 1024);
   mkdirSync(join(opts.runDir, "checks"), { recursive: true });
@@ -189,6 +215,7 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
     spawnError: outcome.spawnError,
     totalBytes: out.total,
     omittedBytes: omitted,
+    ...stamp,
   };
   writeJsonAtomic(paths.record, record);
   return { record, recordPath: paths.record, tail: tailOf(text, opts.tailLines ?? 40) };

@@ -81,6 +81,16 @@ async function observed(fx: Fx, run: string, id: string, ok = true): Promise<str
   await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id, command: ok ? [process.execPath, "--version"] : [process.execPath, "--no-such-flag"], home: fx.ext });
   return id;
 }
+interface Chk { id: string; ok?: boolean; kind?: "command" | "secret-scan" }
+/** A stage whose check runs are run inside its own attempt (R61): start it, run the checks, hand off citing them. */
+async function runWithChecks(fx: Fx, run: string, stage: string, over: Partial<ControlRecord>, checks: Chk[], agent?: string): Promise<ReturnType<typeof acceptHandoff>> {
+  const s = must(stageStart(fx.ctx, run, stage, agent ? { agent } : {}));
+  for (const c of checks) {
+    await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id: c.id, command: c.ok === false ? [process.execPath, "--no-such-flag"] : [process.execPath, "--version"], home: fx.ext, ...(c.kind ? { checkKind: c.kind } : {}) });
+  }
+  return submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), { check_runs: checks.map((c) => c.id), ...over }));
+}
+const SEC: Chk[] = [{ id: "sec-scan", kind: "secret-scan" }];
 const doc = (id: string): string => serializeDocument({ id }, `# ${id}\nbody\n`);
 function lldDone(fx: Fx, run: string): string {
   fx.write("docs/lld/LLD-1.md", doc("LLD-1"));
@@ -287,10 +297,8 @@ test("R46, R47, R61: a pass with no observed evidence is rejected; a reported co
   approveDoc(fx, lld);
   implDone(fx, run);
   refused(runStage(fx, run, "security-review", { outcome: "pass" }), "handoff.rejected.no-evidence");
-  const failed = await observed(fx, run, "c-fail", false);
-  refused(runStage(fx, run, "security-review", { outcome: "pass", check_runs: [failed] }), "handoff.rejected.no-evidence");
-  const good = await observed(fx, run, "c-ok");
-  const r = must(runStage(fx, run, "security-review", { outcome: "pass", check_runs: [good] }));
+  refused(await runWithChecks(fx, run, "security-review", { outcome: "pass" }, [{ id: "c-fail", ok: false, kind: "secret-scan" }]), "handoff.rejected.no-evidence");
+  const r = must(await runWithChecks(fx, run, "security-review", { outcome: "pass" }, [{ id: "c-ok", kind: "secret-scan" }]));
   assert.equal(r.message.id, "handoff.verdict-pass");
   assert.equal(r.item.verdict, "pass");
 });
@@ -379,18 +387,17 @@ test("R43: a handoff for a stage never started through the runner is rejected", 
 
 // ------------------------------------------------------------------------------------------ verdicts, blockers, skips
 
-async function toSecurity(fx: Fx, run: string): Promise<string> {
+async function toSecurity(fx: Fx, run: string): Promise<void> {
   const lld = lldDone(fx, run);
   approveDoc(fx, lld);
   implDone(fx, run);
-  return observed(fx, run, "ok-1");
 }
 
 test("verdict fail routes to the owner named in the finding and the reviews it invalidates run again", async () => {
   const fx = fixture();
   const { run } = startRun(fx);
-  const good = await toSecurity(fx, run);
-  must(runStage(fx, run, "security-review", { outcome: "pass", check_runs: [good] }));
+  await toSecurity(fx, run);
+  must(await runWithChecks(fx, run, "security-review", { outcome: "pass" }, SEC));
   const bad = runStage(fx, run, "qa", { outcome: "fail", findings: [{ id: "F1", summary: "total is wrong", owner: "dev-1" }] });
   const r = must(bad);
   assert.equal(r.message.id, "handoff.verdict-fail");
@@ -405,9 +412,9 @@ test("verdict fail routes to the owner named in the finding and the reviews it i
 test("a failed verdict needs findings with a valid owner other than the reviewer", async () => {
   const fx = fixture();
   const { run } = startRun(fx);
-  const good = await toSecurity(fx, run);
+  await toSecurity(fx, run);
   for (const findings of [[], [{ id: "F", summary: "s" }], [{ id: "F", summary: "s", owner: "security" }], [{ id: "F", summary: "s", owner: "ghost" }], [{ id: "F", summary: "s", owner: "infra" }]]) {
-    refused(runStage(fx, run, "security-review", { outcome: "fail", findings, check_runs: [good] }), "handoff.rejected.findings");
+    refused(runStage(fx, run, "security-review", { outcome: "fail", findings }), "handoff.rejected.findings");
   }
 });
 

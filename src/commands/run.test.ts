@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serializeDocument } from "../docs/frontmatter.ts";
-import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { createHash } from "node:crypto";
+import { approvePlan, fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
@@ -50,25 +52,31 @@ test("refusals print the catalog text and exit 1; usage errors exit 2", async ()
   const fx = await initialised();
   await confirm(fx);
   must(await fx.cli("tasks", "add", "change something"));
-  fx.write(".smsai/plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
-  // not presented, not approved
-  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md");
+  const PLAN = "# Plan\n- lld, implementation, security-review, qa\n";
+  const hash = sha256(PLAN);
+  // a plan the runner never stored is refused before anything else
+  const unstored = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
+  assert.equal(unstored.code, 1);
+  assert.match(unstored.out, /No plan is stored/);
+  // stored by the approval view (stdin), but not presented, not approved
+  must(await fx.cliIn(PLAN, "approval-view", "plan", "T-0001"));
+  assert.equal(readFileSync(join(fx.dir, ".smsai/plans", `${hash}.md`), "utf8"), PLAN);
+  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
   assert.equal(r1.code, 1);
   assert.match(r1.out, /a run starts only after the plan is shown and approved/);
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md");
+  const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
   assert.equal(r2.code, 1);
   assert.match(r2.out, /Nothing starts before approval/);
   // approve without a shown view is refused
-  const hash = (await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  const wrong = await fx.cli("approve", "plan", "T-0001", "--hash", "f".repeat(64));
+  const wrong = await fx.cli("approve", "plan", "T-0001", "--hash", "f".repeat(64), "--tier", "small");
   assert.equal(wrong.code, 1);
   assert.match(wrong.out, /never shown at this hash/);
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash, "--tier", "small"));
   // unconfirmed command for check, unknown stage, a decision command that is not ours
   assert.equal((await fx.cli("check", "--", "rm", "-rf", "x")).code, 1);
   commitAll(fx);
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash));
   const skipMandatory = await fx.cli("skip", "qa", "--reason", "no time");
   assert.equal(skipMandatory.code, 1);
   assert.match(skipMandatory.out, /qa is mandatory and cannot be skipped/);
@@ -85,23 +93,21 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   await confirm(fx);
   must(await fx.cli("tasks", "add", "add a greeting endpoint"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write(".smsai/plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
-  const view = must(await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md"));
-  const planHash = view.match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", planHash));
+  const hash = await approvePlan(fx, "T-0001", "# Plan\n- lld, implementation, security-review, qa\n");
   commitAll(fx);
-  const start = must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
+  const start = must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash));
   assert.match(start, /Run run-T-0001 started for T-0001 on the small tier with 4 stages/);
   assert.match(start, /branch: smsai\/T-0001-add-a-greeting-endpoint \(from main\)/);
   assert.equal(git(fx.dir, "branch", "--show-current").trim(), "smsai/T-0001-add-a-greeting-endpoint");
 
   let n = 0;
-  const submit = async (stage: string, over: Record<string, unknown>): Promise<string> => {
+  const submit = async (stage: string, over: Record<string, unknown>, prep?: () => Promise<string[]>): Promise<string> => {
     const s = await fx.json<Started & { ok: boolean }>("stage", "start", stage);
     assert.ok(s.ok, stage);
+    const checks = prep ? await prep() : []; // check runs are made inside the attempt (R61)
     const rec = {
       schema: 1, attempt: s.attempt, inputs: s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), changed_paths: [], outcome: "done",
-      findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [], ...over,
+      findings: [], blockers: [], injection_flags: [], citations: [], check_runs: checks, ...over,
     };
     const rel = `agent-out/h${++n}.json`;
     fx.write(rel, JSON.stringify(rec));
@@ -130,12 +136,20 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   git(fx.dir, "add", "src/index.js");
 
   // security-review and qa cite real `smsai check` runs of confirmed commands
-  const c1 = await fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
-  assert.equal(c1.code, 0, c1.out + c1.err);
-  await submit("security-review", { outcome: "pass", check_runs: ["sec-1"] });
-  const c2 = await fx.cli("check", "--id", "qa-1", "--", "npm", "run", "test");
-  assert.equal(c2.code, 0, c2.out + c2.err);
-  const qa = await submit("qa", { outcome: "pass", check_runs: ["qa-1"] });
+  await submit("security-review", { outcome: "pass" }, async () => {
+    const c1 = await fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
+    assert.equal(c1.code, 0, c1.out + c1.err);
+    const scan = await fx.cli("check", "--secret-scan", "--id", "sec-scan");
+    assert.equal(scan.code, 0, scan.out + scan.err);
+    assert.match(scan.out, /check sec-scan: passed/);
+    assert.equal((await fx.cli("check", "--secret-scan", "--", "npm", "test")).code, 2, "the scan runs no command");
+    return ["sec-1", "sec-scan"];
+  });
+  const qa = await submit("qa", { outcome: "pass" }, async () => {
+    const c2 = await fx.cli("check", "--id", "qa-1", "--", "npm", "run", "test");
+    assert.equal(c2.code, 0, c2.out + c2.err);
+    return ["qa-1"];
+  });
   assert.match(qa, /qa: passed/);
   assert.match(qa, /Clearance recorded for tree/);
   assert.match(must(await fx.cli("tasks")), /waiting for acceptance/);
@@ -150,11 +164,9 @@ test("a handoff that cites a check that was never run is refused with the catalo
   await confirm(fx);
   must(await fx.cli("tasks", "add", "x"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write(".smsai/plan.md", "plan\n");
-  const h = (await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", h));
+  const hash = await approvePlan(fx, "T-0001", "plan\n");
   commitAll(fx);
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash));
   const s = await fx.json<Started>("stage", "start", "lld");
   writeFileSync(join(fx.dir, "bad.json"), JSON.stringify({ schema: 1, attempt: s.attempt, inputs: [], changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [] }));
   const r = await fx.cli("handoff", "check", "bad.json");

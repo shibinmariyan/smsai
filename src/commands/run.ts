@@ -8,7 +8,7 @@ import {
   abortTask, acceptHandoff, addTask, getStatus, loadTasks, resumeRun, reportBlocker, runStart, stageStart, taskEventCommand,
   type PlanProfile, type TaskEvent,
 } from "../run/index.ts";
-import { parse, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
+import { approvedPlanTier, FULL_HASH, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
 
 const NO_PROFILE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
 /** Events a model may report through `smsai task`; accept, abort and the commit's own events are not among them. */
@@ -72,14 +72,28 @@ export const runCmd: Handler = (args, io) => {
   const sub = args[0];
   const rest = args.slice(1);
   if (sub === "start") {
-    const { values } = parse(rest, { task: { type: "string" }, tier: { type: "string" }, plan: { type: "string" }, profile: { type: "string" } });
+    const { values } = parse(rest, { task: { type: "string" }, tier: { type: "string" }, "plan-hash": { type: "string" }, profile: { type: "string" } });
     const project = projectDirOf(values);
-    const planFile = resolve(project, requireArg(values.plan, "--plan <file>"));
-    if (!existsSync(planFile)) throw new UsageError(`${values.plan}: no such file`);
+    const planHash = requireArg(values["plan-hash"], "--plan-hash <sha256 printed by approval-view plan>");
+    if (!FULL_HASH.test(planHash)) throw new UsageError("--plan-hash must be a full SHA-256 in hex");
+    const task = requireArg(values.task, "--task");
+    const tier = requireArg(values.tier, "--tier");
+    // The plan is the text the runner stored when it showed the plan; a hash it never stored is refused.
+    const stored = planPath(project, planHash);
+    if (!existsSync(stored) || sha256(readFileSync(stored)) !== planHash) {
+      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task}\` (plan text on stdin); the runner stores what it shows.`));
+    }
+    // The tier is part of what the user approved (plan section 3, K3): a run cannot use another one, and only an approval that names `trivial` allows it.
+    const approvedTier = approvedPlanTier(io, project, task, planHash);
+    if (approvedTier !== null && approvedTier !== tier) {
+      return print(io, values.json, refusal("run.tier-not-approved", approvedTier === undefined
+        ? `The plan of ${task} was approved without a tier; the user approves it again with its tier (\`smsai approve plan ${task} --hash <h> --tier <tier>\`).`
+        : `The plan of ${task} was approved for the ${approvedTier} tier, not ${tier}.`));
+    }
     let profile = NO_PROFILE;
     if (values.profile) profile = parseJson(values.profile, "--profile") as PlanProfile;
     const r = runStart(runnerContext(io, project, "smsai run start"), {
-      task: requireArg(values.task, "--task"), tier: requireArg(values.tier, "--tier"), planHash: sha256(readFileSync(planFile)), profile,
+      task, tier, planHash, profile,
     });
     return print(io, values.json, r, r.ok ? [...(r.branch ? [`branch: ${r.branch.name} (from ${r.branch.base}${r.branch.created ? "" : "; HEAD was already on it"})`] : []), r.tracker.trimEnd(), ...r.omitted.map((o) => `  omitted ${o.stage}: ${o.reason}`)] : []);
   }
@@ -88,7 +102,7 @@ export const runCmd: Handler = (args, io) => {
     const r = resumeRun(runnerContext(io, projectDirOf(values), "smsai run resume"));
     return print(io, values.json, r);
   }
-  throw new UsageError("usage: smsai run start --task <id> --tier <tier> --plan <file> [--profile <json>] | run resume");
+  throw new UsageError("usage: smsai run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>] | run resume");
 };
 
 export const stage: Handler = (args, io) => {

@@ -39,6 +39,7 @@ Independently review every code and infrastructure change before QA, and stop an
 - Check for injection, broken authentication or authorization, secrets, unsafe dependencies, insecure defaults, missing validation, data exposure and infrastructure misconfiguration, plus safety-relevant quality (error and resource handling).
 - Rate each finding with file, line, impact and fix. Verdict *pass* or *fail*.
 - A secret written in code, configuration, tests, templates or infrastructure files is rated High at least and always fails the verdict. Report its file, line and kind, never its value.
+- Run the secret scan yourself on the staged change (`smsai check --secret-scan`) and cite its id in the handoff with your other check runs. The runner refuses a pass without a scan from your own attempt at the current staged tree.
 - Name the owner of each finding; the runner routes it.
 - File an out-of-scope security issue as a bug (status *new*) without fixing it.
 - For large tasks, check the TDD for security before the user approves it.

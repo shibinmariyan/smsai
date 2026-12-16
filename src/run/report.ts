@@ -101,6 +101,7 @@ export function renderReport(i: ReportInput): string {
     ...(i.outcome === "accepted" && !commit ? ["accepted with no commit recorded by the runner"] : []),
     ...(commit ? ['the PR description leaves "Tested locally" unticked for the user'] : []),
     ...records.filter((r) => r.rec.outcome === "pass" && r.rec.findings.length > 0).flatMap(({ a, rec }) => rec.findings.map((f) => `${a.stage} passed with finding ${f.id}: ${f.summary}`)),
+    ...records.filter((r) => r.rec.outcome === "done" && r.a.stage === "implementation" && r.rec.check_runs.length === 0).map(({ a }) => `${a.stage} (${a.agent}, attempt ${a.id}) cited no check run: anything it says about tests passing is reported, not observed`),
     ...records.flatMap(({ a, rec }) => rec.blockers.map((b) => `${a.stage} reported a blocker: ${b.summary}`)),
     ...records.filter((r) => r.rec.injection_flags.length > 0).map(({ a, rec }) => `${a.stage} flagged ${rec.injection_flags.length} possible injection(s) (shown to the user before acceptance)`),
     ...state.items.filter((x) => x.status === "blocked").map((x) => `${x.name} is blocked: ${x.reason ?? ""}`),

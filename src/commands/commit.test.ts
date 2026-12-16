@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan, secretScanRun } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
@@ -15,7 +15,7 @@ const GOOD = "export const hello = () => 'hello';\nexport const greet = (n) => `
 const LLD = (id: string): string => `---json\n{"id":"${id}","title":"${id}"}\n---\n## Scope\n\n### In scope\n\n- greeting\n\n## Decisions\n\n- none\n\n## Risks\n\n- none\n\n## Open questions\n\n- none\n`;
 
 interface Started { attempt: string; inputs: Array<{ ref: string; sha256: string }> }
-interface Run { fx: Fx; submit(stage: string, over: Record<string, unknown>): Promise<{ code: number; out: string; err: string }> }
+interface Run { fx: Fx; submit(stage: string, over: Record<string, unknown>, prep?: () => Promise<string[]>): Promise<{ code: number; out: string; err: string }> }
 
 /** A small-tier run up to (not including) the security review, with the change staged on a task branch. */
 async function toReviews(stageChange = true): Promise<Run> {
@@ -25,17 +25,16 @@ async function toReviews(stageChange = true): Promise<Run> {
   must(await fx.cli("init", "--confirm", "--hash", (await fx.json<{ sha256: string }>("init", "--scan")).sha256));
   must(await fx.cli("tasks", "add", "add a greeting function"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
-  const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  const hash = await approvePlan(fx, "T-0001", "# Plan\n- lld, implementation, security-review, qa\n");
   // The runner creates the task branch from a clean tree: the generated host files are the user's to commit first.
   git(fx.dir, "add", "-A");
   git(fx.dir, "commit", "-q", "-m", "setup smsai");
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash));
   let n = 0;
-  const submit: Run["submit"] = async (stage, over) => {
+  const submit: Run["submit"] = async (stage, over, prep) => {
     const s = await fx.json<Started>("stage", "start", stage);
-    const rec = { schema: 1, attempt: s.attempt, inputs: s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [], ...over };
+    const checks = prep ? await prep() : undefined; // check runs are made inside the attempt (R61)
+    const rec = { schema: 1, attempt: s.attempt, inputs: s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: checks ?? [], ...over };
     fx.write(`agent-out/h${++n}.json`, JSON.stringify(rec));
     return fx.cli("handoff", "check", `agent-out/h${n}.json`);
   };
@@ -51,9 +50,11 @@ async function toReviews(stageChange = true): Promise<Run> {
 }
 
 async function review(run: Run, stage: "security-review" | "qa", id: string): Promise<{ code: number; out: string; err: string }> {
-  const c = await run.fx.cli("check", "--id", id, "--", "npm", "run", stage === "qa" ? "test" : "lint");
-  assert.equal(c.code, 0, c.out + c.err);
-  return run.submit(stage, { outcome: "pass", check_runs: [id] });
+  return run.submit(stage, { outcome: "pass" }, async () => {
+    const c = await run.fx.cli("check", "--id", id, "--", "npm", "run", stage === "qa" ? "test" : "lint");
+    assert.equal(c.code, 0, c.out + c.err);
+    return stage === "qa" ? [id] : [id, secretScanRun(run.fx, `${id}-scan`)];
+  });
 }
 
 async function cleared(): Promise<Run> {
@@ -131,15 +132,23 @@ test("one branch per task: the commit is refused on the base branch and on any b
 });
 
 test("no clearance: a commit before the QA pass is refused, and a QA pass with nothing staged is rejected", async () => {
-  const run = await toReviews(false);
+  const run = await toReviews();
   const early = await run.fx.cli(...COMMIT);
   assert.equal(early.code, 1);
   assert.match(early.out, /There is nothing to commit: task T-0001 is running/);
+  // the secret scan of the security review needs something staged (R61): it fails closed on an empty index
+  git(run.fx.dir, "reset", "-q");
+  const none = await review(run, "security-review", "sec-0");
+  assert.equal(none.code, 1);
+  assert.match(none.out, /no passing smsai check run|no-evidence|check run/);
+  git(run.fx.dir, "add", "src/index.js");
   must(await review(run, "security-review", "sec-1"));
+  git(run.fx.dir, "reset", "-q");
   const qa = await review(run, "qa", "qa-1");
   assert.equal(qa.code, 1);
   assert.match(qa.out, /cannot clear the change: nothing is staged/);
-  // staging after the security review means the tree differs from the one it passed on
+  // staging a different tree after the security review means it differs from the one it passed on
+  writeFileSync(join(run.fx.dir, "src/index.js"), GOOD + "export const bye = () => 'bye';\n");
   git(run.fx.dir, "add", "src/index.js");
   const qa2 = await review(run, "qa", "qa-2");
   assert.equal(qa2.code, 1);
@@ -175,18 +184,25 @@ test("R1: an unstaged edit to a tracked file after the clearance refuses the com
 });
 
 test("R22: a planted secret is refused with file, line and kind but never its value", async () => {
-  const fx0 = await toReviews(false);
+  // A secret in a staged file fails the security review's own secret-scan run (R61), so it can only reach the commit through a
+  // file outside the cleared tree: the SEC report, written after the review (plan section 3, "What is cleared").
+  const run = await cleared();
   const fake = ["AKIA", "IOSFODNN7EXAMPLQ"].join("");
-  fx0.fx.write("src/index.js", `${GOOD}export const key = "${fake}";\n`);
-  git(fx0.fx.dir, "add", "src/index.js");
-  must(await review(fx0, "security-review", "sec-1"));
-  must(await review(fx0, "qa", "qa-1"));
-  const r = await fx0.fx.cli(...COMMIT);
+  run.fx.write("docs/security/SEC-000001.md", `# Security review\n\nkey = "${fake}"\n`);
+  git(run.fx.dir, "add", "docs/security/SEC-000001.md");
+  const r = await run.fx.cli(...COMMIT);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /secret finding/);
-  assert.match(r.out, /src\/index\.js:\d+/);
+  assert.match(r.out, /SEC-000001\.md:\d+/);
   assert.ok(!r.out.includes(fake) && !r.err.includes(fake));
-  assert.equal(git(fx0.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+  assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+  // and the scan itself catches it before the review when it is in the tree
+  const early = await toReviews();
+  early.fx.write("src/index.js", `${GOOD}export const key = "${fake}";\n`);
+  git(early.fx.dir, "add", "src/index.js");
+  const sec = await review(early, "security-review", "sec-1");
+  assert.equal(sec.code, 1);
+  assert.ok(!sec.out.includes(fake));
 });
 
 test("debug code on an added line is refused", async () => {

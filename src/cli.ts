@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // smsai command line. Each command group lives in src/commands/; this file only dispatches.
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JsonFileError } from "./core/json-file.ts";
@@ -19,16 +20,17 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   sync [--dry-run]            uninstall [--dry-run]            doctor [--host claude-code]
   init [--scan]               init --confirm --hash <sha256 of facts.json>
   status                      tasks [add <request>]            task <id> [--event <e> | --merged]
-  run start --task <id> --tier <tier> --plan <file> [--profile <json>]    run resume
+  run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>]    run resume
   stage start <stage> [--run <id>] [--agent <id>]              stage block <stage> --reason <text>
   handoff check <record.json> [--run <id>] [--tokens <n>]
-  check [--run <id>] [--id <id>] -- <confirmed command>
-  approval-view <doc id|path> | plan <task> --file <f> | flags <attempt> --record <f>
-  approve <doc id> --hash <sha256> | plan <task> --hash <sha256> | flags <attempt> --hash <sha256>
+  check [--run <id>] [--id <id>] -- <confirmed command>      check --secret-scan [--run <id>] [--id <id>]
+  approval-view <doc id|path> | plan <task> (plan text on stdin) | flags <attempt> --record <f>
+  approve <doc id> --hash <sha256> | plan <task> --hash <sha256> [--tier <t>] | flags <attempt> --hash <sha256>
   skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task>
   commit --title <line> --summary <text> --test <text> [--base <branch>] [--ticket <id>] [--notes <text>] [--type <t>]
   question add <text> [--priority p] [--blocks a,b]      reindex      pr-doc --title .. --summary .. --test .. --base <branch>
   usage [--session <id>]      log [--verify] [--tail n]      policy check [--file <policy.json>]
+  doctor --verify-approvals   (documents only: approvals and what is stale downstream)
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
   --version`;
@@ -38,8 +40,13 @@ const COMMANDS: Record<string, Handler> = {
   approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage, log, policy, commit, skill,
 };
 
-export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env): Promise<number> {
-  const io: Io = { out, err, env };
+function readStdin(): string {
+  if (process.stdin.isTTY) throw new UsageError("this command reads its text from standard input (pipe or heredoc it in)");
+  return readFileSync(0, "utf8");
+}
+
+export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env, stdin: () => string = readStdin): Promise<number> {
+  const io: Io = { out, err, env, stdin };
   const [cmd, ...rest] = argv;
   try {
     if (cmd === "--version" || argv.includes("--version")) {

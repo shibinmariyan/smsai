@@ -1,9 +1,10 @@
 // `check`, `reindex`, `approval-view`, `question add`, `pr-doc`, `usage`.
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { withLock } from "../core/lock.ts";
 import { readJson } from "../core/json-file.ts";
-import { runCheck, CheckError } from "../gates/check.ts";
+import { runCheck, CheckError, type CheckResult } from "../gates/check.ts";
+import { runSecretScanCheck } from "../gates/secret-scan-run.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
 import {
   addQuestion, approvalView, lastShownBody, loadDocuments, recordView, reindex as reindexDocs, renderApprovalView, QUESTIONS_FILE,
@@ -15,16 +16,27 @@ import { flagsHash, type ControlRecord } from "../run/index.ts";
 import { checkControlShape } from "../run/handoff.ts";
 import { activeRun } from "./run.ts";
 import {
-  docsDirOf, factsConfirmed, parse, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
-  type Handler,
+  docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
+  type Handler, type Io,
 } from "./common.ts";
 
 export const check: Handler = async (args, io) => {
   const dd = args.indexOf("--");
   const own = dd >= 0 ? args.slice(0, dd) : args;
   const command = dd >= 0 ? args.slice(dd + 1) : [];
-  const { values } = parse(own, { run: { type: "string" }, id: { type: "string" }, "timeout-ms": { type: "string" } });
-  if (command.length === 0) throw new UsageError("usage: smsai check [--run <id>] [--id <check id>] -- <command> [args...]");
+  const { values } = parse(own, { run: { type: "string" }, id: { type: "string" }, "timeout-ms": { type: "string" }, "secret-scan": { type: "boolean" } });
+  if (values["secret-scan"]) {
+    // The security review's own secret scan (plan section 8 item 20, R61): scans the staged files and is recorded as a
+    // `secret-scan` check run of the current attempt. It runs no command, so nothing follows `--`.
+    if (command.length > 0 || values["timeout-ms"]) throw new UsageError("usage: smsai check --secret-scan [--run <id>] [--id <check id>]");
+    const project = projectDirOf(values);
+    const run = activeRun(project, values.run);
+    const runDir = join(project, ".smsai", "runs", run);
+    if (!existsSync(runDir)) return print(io, values.json, refusal("check.no-run", `There is no run ${run}.`));
+    const id = values.id ?? nextCheckId(runDir);
+    return withCheckErrors(io, () => printCheck(io, values.json, id, runSecretScanCheck({ projectDir: project, runDir, id })));
+  }
+  if (command.length === 0) throw new UsageError("usage: smsai check [--run <id>] [--id <check id>] -- <command> [args...] | check --secret-scan [--run <id>] [--id <check id>]");
   const project = projectDirOf(values);
   if (!factsConfirmed(project)) return print(io, values.json, refusal("check.not-initialised", "The project facts are not confirmed, so there is no confirmed command to run. Run `smsai init`."));
   const facts = readJson(join(project, ".smsai", "facts.json")) as InitFacts;
@@ -37,25 +49,36 @@ export const check: Handler = async (args, io) => {
   const ctx = runnerContext(io, project, "smsai check");
   const runDir = join(project, ".smsai", "runs", run);
   if (!existsSync(runDir)) return print(io, values.json, refusal("check.no-run", `There is no run ${run}.`));
-  const checksDir = join(runDir, "checks");
-  mkdirSync(checksDir, { recursive: true });
-  const n = existsSync(checksDir) ? readdirSync(checksDir).filter((f) => f.endsWith(".json")).length + 1 : 1;
-  const id = values.id ?? `chk-${String(n).padStart(3, "0")}`;
+  const id = values.id ?? nextCheckId(runDir);
   const home = join(smsaiHome(io), "projects", ctx.projectId, "check-home");
   mkdirSync(home, { recursive: true });
+  return withCheckErrors(io, async () => printCheck(io, values.json, id, await runCheck({
+    projectDir: known.value.cwd ? join(project, known.value.cwd) : project, runDir, id, command, home,
+    ...(values["timeout-ms"] ? { timeoutMs: Number(values["timeout-ms"]) } : {}),
+  })));
+};
+
+function nextCheckId(runDir: string): string {
+  const checksDir = join(runDir, "checks");
+  mkdirSync(checksDir, { recursive: true });
+  const n = readdirSync(checksDir).filter((f) => f.endsWith(".json")).length + 1;
+  return `chk-${String(n).padStart(3, "0")}`;
+}
+
+function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult): number {
+  const rec = r.record;
+  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
+  if (json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
+  else {
+    io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}`}`);
+    if (r.tail) io.out(r.tail);
+  }
+  return result.ok ? 0 : 1;
+}
+
+async function withCheckErrors(io: Io, f: () => number | Promise<number>): Promise<number> {
   try {
-    const r = await runCheck({
-      projectDir: known.value.cwd ? join(project, known.value.cwd) : project, runDir, id, command, home,
-      ...(values["timeout-ms"] ? { timeoutMs: Number(values["timeout-ms"]) } : {}),
-    });
-    const rec = r.record;
-    const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
-    if (values.json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
-    else {
-      io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}`}`);
-      if (r.tail) io.out(r.tail);
-    }
-    return result.ok ? 0 : 1;
+    return await f();
   } catch (e) {
     if (e instanceof CheckError) {
       io.err(`error: ${e.message}`);
@@ -63,7 +86,7 @@ export const check: Handler = async (args, io) => {
     }
     throw e;
   }
-};
+}
 
 export const reindex: Handler = (args, io) => {
   const { values } = parse(args, {});
@@ -79,16 +102,22 @@ export const reindex: Handler = (args, io) => {
 };
 
 export const approvalViewCmd: Handler = (args, io) => {
-  const { values, positionals } = parse(args, { file: { type: "string" }, record: { type: "string" } });
+  const { values, positionals } = parse(args, { record: { type: "string" } });
   const project = projectDirOf(values);
   const smsaiDir = join(project, ".smsai");
-  const first = requireArg(positionals[0], "document id, path, `plan <task> --file <f>` or `flags <attempt> --record <f>`");
+  const first = requireArg(positionals[0], "document id, path, `plan <task>` (text on stdin) or `flags <attempt> --record <f>`");
   const now = new Date();
   if (first === "plan") {
     const task = requireArg(positionals[1], "task id");
-    const text = readFileSync(resolve(project, requireArg(values.file, "--file <plan file>")), "utf8");
+    const text = io.stdin ? io.stdin() : "";
+    if (text.trim() === "") throw new UsageError("the plan text is read from standard input and was empty");
     const h = sha256(text);
-    withLock(smsaiDir, { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "plan", ref: task, sha256: h }, now));
+    // The runner keeps the plan it shows, named by its hash: agents cannot write `.smsai/`, and a file elsewhere dirties the tree.
+    withLock(smsaiDir, { command: "smsai approval-view" }, () => {
+      mkdirSync(join(project, PLANS_DIR), { recursive: true });
+      writeFileSync(planPath(project, h), text);
+      recordShown(io, project, { subject: "plan", ref: task, sha256: h }, now);
+    });
     io.out(`Approval view: plan of ${task}\nPlan hash (sha256): ${h}\n\n${text.trimEnd()}\n`);
     return 0;
   }

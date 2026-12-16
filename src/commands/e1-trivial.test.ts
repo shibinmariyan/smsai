@@ -1,9 +1,9 @@
 // The trivial tier's clearance is the runner's own gates (plan section 3, "The trivial tier (decision K3)"), through the real CLI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
@@ -24,12 +24,10 @@ async function trivialRun(): Promise<Trivial> {
   must(await fx.cli("sync"));
   must(await fx.cli("tasks", "add", "fix the greeting punctuation"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write(".smsai/plan.md", "# Plan\n- implementation only, then the runner gates (tier chosen by the user)\n");
-  const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  const hash = await approvePlan(fx, "T-0001", "# Plan\n- implementation only, then the runner gates (tier chosen by the user)\n", "trivial");
   git(fx.dir, "add", "-A");
   git(fx.dir, "commit", "-q", "-m", "setup smsai");
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "trivial", "--plan", ".smsai/plan.md"));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "trivial", "--plan-hash", hash));
   fx.write("docs/impl/IMPL-000001.md", "---json\n{\"id\":\"IMPL-000001\",\"title\":\"IMPL-000001\"}\n---\n# Implementation\n");
   let n = 0;
   return {
@@ -80,7 +78,7 @@ test("trivial: the runner gates pass, the commit is made, and the report says th
   assert.ok(!existsSync(join(fx.dir, ".smsai/runs/run-T-0001")));
 });
 
-test("trivial: a handoff that fails a gate is rejected and the attempt stays open; each reason is named", async () => {
+test("R61: trivial: a handoff that fails a gate is rejected and the attempt stays open; each reason is named", async () => {
   const { fx, submit, check } = await trivialRun();
   // too many files, a dependency manifest, an authentication path, debug code and a secret
   const fake = ["AKIA", "IOSFODNN7EXAMPLQ"].join("");
@@ -114,14 +112,13 @@ test("trivial: a handoff that fails a gate is rejected and the attempt stays ope
   assert.equal(partial.code, 1);
   assert.match(partial.out, /full suite: no passing smsai check run of `npm run test` is cited/);
   assert.doesNotMatch(partial.out, /lint: no passing/);
-  // a run that finished before the staged file last changed is not evidence for this tree
+  // R61: a run is evidence for the staged tree it ran on (tree hash in the record), not for a tree that changed after it
   await check("test-1", "test");
-  await sleep(30);
-  const later = new Date();
-  utimesSync(join(fx.dir, "src/index.js"), later, later);
+  fx.write("src/index.js", GOOD + "// reworded\n");
+  git(fx.dir, "add", "src/index.js");
   const stale = await submit(["lint-1", "test-1"]);
   assert.equal(stale.code, 1);
-  assert.match(stale.out, /check run lint-1 finished before a staged file last changed/);
+  assert.match(stale.out, /check run lint-1 did not run on the staged tree \(the tree changed after it\)/);
   // checks run again after the last edit pass the gates
   await check("lint-2", "lint");
   await check("test-2", "test");

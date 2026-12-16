@@ -18,6 +18,7 @@ import { withRunner, type RunnerContext, type Runtime } from "./context.ts";
 import { loadRun, type Loaded } from "./engine.ts";
 import { msg } from "./messages.ts";
 import { activeRunTask, applyTaskEvent, loadTasks } from "./tasks.ts";
+import { staleDependencies } from "./gating.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 
 export interface CommitInput {
@@ -167,6 +168,9 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
         const small = checkSmall(repo, clearance.exclusions, rt.ctx.trivialMaxFiles);
         if (small.problems.length > 0) return refuse(msg("commit.refused.not-small", { first: oneLine(small.problems[0]!, 160) }), small.problems.map((m) => ({ code: "not-small", message: m })));
       }
+      // E3 (R32): a document the run depends on that is void or built on a superseded parent is not committed on.
+      const stale = staleDependencies(ctx, ledger0);
+      if (stale.length > 0) return refuse(msg("commit.refused.stale-documents", { first: oneLine(stale[0]!.message, 200) }), stale);
       const problems = sequenceProblems(loaded.state);
       if (problems.length > 0) return refuse(msg("commit.refused.sequence", { run: active.run, first: problems[0]! }), problems.map((m) => ({ code: "sequence", message: m })));
 

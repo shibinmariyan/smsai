@@ -3,6 +3,26 @@
 import { createHash } from "node:crypto";
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { git, gitBuffer, GitError } from "../git/git.ts";
+import { parseDocument, serializeDocument } from "../docs/frontmatter.ts";
+
+/** Front matter keys that hold the user's approval records; the runner writes them after review, so they stay out of the hash (plan section 3, "What is cleared"; R32, E3). */
+export const APPROVAL_RECORD_KEYS: readonly string[] = ["approved", "reapproved"];
+
+/**
+ * What of a file goes into the hash. A `---json` document is hashed as its front matter without the approval records
+ * plus its body (always normalised the same way, so approving a document does not change its hash); anything else is
+ * hashed as its bytes.
+ */
+export function clearedContent(path: string, content: Buffer): Buffer {
+  if (!path.endsWith(".md") || content.subarray(0, 7).toString("utf8") !== "---json") return content;
+  try {
+    const doc = parseDocument(content.toString("utf8"), path);
+    const meta = Object.fromEntries(Object.entries(doc.meta).filter(([k]) => !APPROVAL_RECORD_KEYS.includes(k)));
+    return Buffer.from(serializeDocument(meta, doc.body), "utf8");
+  } catch {
+    return content; // broken front matter: hashed as written
+  }
+}
 
 export interface TreeEntry {
   mode: string;
@@ -71,7 +91,7 @@ export function hashEntries(repo: string, entries: readonly TreeEntry[], exclusi
   const h = createHash("sha256");
   for (const e of kept) {
     const content = e.mode === "160000" ? Buffer.from(e.sha) : contents.get(e.sha)!;
-    const fileHash = createHash("sha256").update(content).digest("hex");
+    const fileHash = createHash("sha256").update(e.mode === "160000" ? content : clearedContent(e.path, content)).digest("hex");
     h.update(`${e.mode}\0${e.path}\0${fileHash}\n`);
   }
   return { hash: h.digest("hex"), files: kept.length };

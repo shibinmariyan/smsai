@@ -184,3 +184,40 @@ export function recordTransition(smsaiDir: string, lock: Lock, runDir: string, t
   }, now);
   return after;
 }
+
+export interface NewRow {
+  name: string;
+  agent: string;
+  /** Why the row waits, shown in the tracker (e.g. "after T1"). */
+  reason?: string;
+}
+
+/**
+ * Add task rows (kind "task", status planned) right after the row named `after`, as the plan says for implementation
+ * tasks after the LLD stage (section 3, Tracker). Rows are numbered again from 1; the map says where each old number went,
+ * so callers that hold row numbers (the attempt ledger) can follow. A name that already exists as a task row is not added twice.
+ */
+export function insertTaskRows(smsaiDir: string, lock: Lock, runDir: string, after: string, rows: readonly NewRow[], now = new Date()): { state: RunState; renumber: Map<number, number>; added: string[] } {
+  const before = loadRunState(runDir);
+  const at = before.items.findIndex((i) => i.name === after);
+  if (at < 0) throw new TrackerError(`no work item named ${after}`);
+  const fresh = rows.filter((r, i) => r.name.trim() && !before.items.some((x) => x.kind === "task" && x.name === r.name) && rows.findIndex((y) => y.name === r.name) === i);
+  if (fresh.length === 0) return { state: before, renumber: new Map(before.items.map((i) => [i.n, i.n])), added: [] };
+  const tail = at + 1;
+  const items = [
+    ...before.items.slice(0, tail),
+    ...fresh.map((r): WorkItem => ({ n: 0, name: r.name, kind: "task", agent: r.agent, status: "planned", ...(r.reason ? { reason: r.reason } : {}) })),
+    ...before.items.slice(tail),
+  ];
+  const renumber = new Map<number, number>();
+  const numbered = items.map((it, i) => {
+    if (it.n !== 0) renumber.set(it.n, i + 1);
+    return { ...it, n: i + 1 };
+  });
+  const after2: RunState = { ...before, items: numbered };
+  save(runDir, after2);
+  for (const r of fresh) {
+    appendEvent(smsaiDir, lock, { event: "item.add", run: before.run, task: before.task, stage: r.name, agent: r.agent, outcome: "planned" }, now);
+  }
+  return { state: after2, renumber, added: fresh.map((r) => r.name) };
+}

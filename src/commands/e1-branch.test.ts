@@ -5,13 +5,14 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "../test-support/tmp.ts";
-import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
   return r.out;
 };
-const START = ["run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"];
+const PLAN = "# Plan\n- lld, implementation, security-review, qa\n";
+const START = ["run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", createHash("sha256").update(PLAN).digest("hex")];
 
 /** A confirmed project with an approved plan for T-0001 and everything setup wrote committed (the user's step). */
 async function ready(request = "add a greeting function", edit?: (facts: Record<string, any>) => void): Promise<Fx> {
@@ -30,9 +31,7 @@ async function ready(request = "add a greeting function", edit?: (facts: Record<
   must(await fx.cli("sync"));
   must(await fx.cli("tasks", "add", request));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write(".smsai/plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
-  const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
-  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  await approvePlan(fx, "T-0001", PLAN);
   git(fx.dir, "add", "-A");
   git(fx.dir, "commit", "-q", "-m", "setup smsai");
   return fx;

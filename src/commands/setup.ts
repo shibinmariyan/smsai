@@ -5,7 +5,7 @@ import { loadSmsaiConfig, type TeamConfig } from "../config/index.ts";
 import { readJson } from "../core/json-file.ts";
 import { verifyLog } from "../core/audit-log.ts";
 import { checkContent } from "../content/content.ts";
-import { verifyApprovals } from "../documents/index.ts";
+import { checkDownstream, verifyApprovals } from "../documents/index.ts";
 import { claudeCodeAdapter, CLAUDE_CODE, developerWrites } from "../hosts/claude-code/adapter.ts";
 import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
@@ -102,7 +102,7 @@ export const uninstall: Handler = (args, io) => {
 interface Finding { severity: "stop" | "warn" | "note"; source: string; message: string; file?: string }
 
 export const doctor: Handler = (args, io) => {
-  const { values } = parse(args, { host: { type: "string" }, generated: { type: "string" }, "smsai-dir": { type: "string" } });
+  const { values } = parse(args, { host: { type: "string" }, "verify-approvals": { type: "boolean" }, generated: { type: "string" }, "smsai-dir": { type: "string" } });
   const project = projectDirOf(values);
   const host = values.host ?? CLAUDE_CODE;
   if (host !== CLAUDE_CODE) {
@@ -155,6 +155,12 @@ export const doctor: Handler = (args, io) => {
     const v = verifyApprovals(docsDirOf(project));
     for (const p of v.problems) findings.push({ severity: "stop", source: "approvals", message: p.message, file: p.path });
     for (const u of v.unreadable) findings.push({ severity: "stop", source: "documents", message: u.error, file: u.path });
+    // E3 (R32): what is stale downstream of a superseded document. A void approval is already reported above.
+    const voidIds = new Set(v.problems.map((p) => p.id));
+    for (const s of checkDownstream(docsDirOf(project)).stale) {
+      if (s.kind === "approval-void" && voidIds.has(s.id)) continue;
+      findings.push({ severity: "stop", source: "downstream", message: `${s.reason} (${s.action})` });
+    }
   } catch (e) {
     findings.push({ severity: "stop", source: "documents", message: (e as Error).message });
   }
@@ -166,10 +172,12 @@ export const doctor: Handler = (args, io) => {
   // 5. The shipped pack: cards, Lead messages, templates.
   for (const c of checkContent(PACKAGE_ROOT)) findings.push({ severity: "stop", source: "content", message: c.message, file: c.file });
 
+  // `--verify-approvals`: only what the documents say (approvals, and what is stale downstream); no host, install or pack checks.
+  if (values["verify-approvals"]) findings.splice(0, findings.length, ...findings.filter((f) => ["approvals", "documents", "downstream"].includes(f.source)));
   const refused = findings.some((f) => f.severity === "stop");
   if (values.json) io.out(JSON.stringify({ ok: !refused, level: settings.level, findings }, null, 2));
   else {
-    io.out(`doctor (${host}): ${settings.level}`);
+    io.out(values["verify-approvals"] ? "doctor --verify-approvals" : `doctor (${host}): ${settings.level}`);
     for (const f of findings) io.out(`  ${f.severity}: [${f.source}] ${f.message}${f.file ? ` (${f.file})` : ""}`);
     if (!refused) io.out("doctor: ok");
   }

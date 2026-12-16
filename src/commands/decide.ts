@@ -2,7 +2,8 @@
 // allowed, and each carries the decision in its own arguments. An approval counts only for a hash whose view was shown first.
 import { join } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
-import { loadDocuments, parseId, wasShown, writeApproval } from "../documents/index.ts";
+import { TIER_NAMES } from "../config/team.ts";
+import { loadDocuments, parseId, staleApprovals, wasShown, writeApproval, writeReapproval } from "../documents/index.ts";
 import { acceptCurrentRecords, acceptTask, skipStage, withRunner, loadTasks } from "../run/index.ts";
 import {
   addApprovalRecord, cliMessage, docsDirOf, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName,
@@ -11,7 +12,7 @@ import {
 import { activeRun } from "./run.ts";
 
 export const approve: Handler = (args, io) => {
-  const { values, positionals } = parse(args, { hash: { type: "string" }, grant: { type: "string" } });
+  const { values, positionals } = parse(args, { hash: { type: "string" }, grant: { type: "string" }, tier: { type: "string" } });
   const project = projectDirOf(values);
   if (values.grant !== undefined) {
     io.err("approve: policy requests (`approve R-12 --grant ...`) are not built yet");
@@ -20,6 +21,10 @@ export const approve: Handler = (args, io) => {
   const hash = requireArg(values.hash, "--hash <full sha256>");
   if (!FULL_HASH.test(hash)) throw new UsageError("--hash must be a full SHA-256 in hex");
   const [first, second] = positionals;
+  if (values.tier !== undefined && first !== "plan") throw new UsageError("--tier belongs to `approve plan <task>`");
+  // The tier is part of what the user approves (plan section 3, K3): every plan approval names it.
+  if (first === "plan" && values.tier === undefined) throw new UsageError(`approve plan needs --tier <${TIER_NAMES.join("|")}>: the tier is part of what you approve`);
+  if (values.tier !== undefined && !(TIER_NAMES as readonly string[]).includes(values.tier)) throw new UsageError(`--tier must be one of ${TIER_NAMES.join(", ")}`);
   const ctx = runnerContext(io, project, "smsai approve");
   const notShown = (what: string): ReturnType<typeof refusal> =>
     refusal("approve.not-shown", `${what} was never shown at this hash. Run \`smsai approval-view\` first; an approval counts only for a view the runner printed.`);
@@ -29,9 +34,9 @@ export const approve: Handler = (args, io) => {
     if (!wasShownRecord(io, project, first, ref, hash)) return print(io, values.json, notShown(`The ${first} of ${ref}`));
     const r = withRunner(ctx, (rt) => {
       const task = first === "plan" ? ref : loadTasks(rt.smsaiDir).tasks.find((t) => t.run !== undefined && ["running", "waiting for user"].includes(t.status))?.id ?? "";
-      addApprovalRecord(io, project, { subject: first, ref, sha256: hash, task, ...(task ? { run: `run-${task}` } : {}) }, rt.now);
-      appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", ...(task ? { task } : {}), detail: { subject: first, ref, hash: hash.slice(0, 16), by: userName(io) } }, rt.now);
-      return { ok: true as const, message: cliMessage("approve.recorded", `Approved ${first} ${ref} at ${hash.slice(0, 12)}.`) };
+      addApprovalRecord(io, project, { subject: first, ref, sha256: hash, task, ...(first === "plan" && values.tier ? { tier: values.tier } : {}), ...(task ? { run: `run-${task}` } : {}) }, rt.now);
+      appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", ...(task ? { task } : {}), detail: { subject: first, ref, hash: hash.slice(0, 16), by: userName(io), ...(first === "plan" && values.tier ? { tier: values.tier } : {}) } }, rt.now);
+      return { ok: true as const, message: cliMessage("approve.recorded", `Approved ${first} ${ref} at ${hash.slice(0, 12)}${first === "plan" && values.tier ? ` for the ${values.tier} tier` : ""}.`) };
     });
     return print(io, values.json, r);
   }
@@ -42,6 +47,24 @@ export const approve: Handler = (args, io) => {
   if (!doc) return print(io, values.json, refusal("approve.unknown-doc", `There is no document ${id}.`));
   if (doc.bodyHash !== hash) return print(io, values.json, refusal("approve.hash-mismatch", `${id} now has hash ${doc.bodyHash}, not ${hash}; show it again.`, [{ code: "hash", at: doc.path, message: "the document changed" }]));
   if (!wasShown(join(project, ".smsai"), id, hash)) return print(io, values.json, notShown(id));
+  // An approved document that is stale because what it is built on was superseded: the user re-approves it at its own hash (E3, R32).
+  if (doc.approved && doc.approved.hash === doc.bodyHash) {
+    const stale = staleApprovals(loadDocuments(docsDirOf(project)).docs).filter((s) => s.id === id && s.kind === "parent-superseded");
+    if (stale.length > 0) {
+      const open = stale.filter((s) => s.action === "re-approve");
+      if (open.length === 0) return print(io, values.json, refusal("approve.not-reapprovable", `${id} is stale but is not approved work to re-approve.`, stale.map((s) => ({ code: s.action, at: doc.path, message: s.reason }))));
+      const rr = withRunner(ctx, (rt) => {
+        try {
+          for (const s of open) writeReapproval(doc.path, s.parent!, s.supersededBy!, { by: userName(io), at: rt.now.toISOString() }, hash);
+        } catch (e) {
+          return { ok: false as const, message: cliMessage("approve.refused", (e as Error).message), problems: [] };
+        }
+        appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", detail: { subject: "document-reapproval", ref: id, hash: hash.slice(0, 16), by: userName(io), parents: open.map((s) => s.parent).join(",") } }, rt.now);
+        return { ok: true as const, message: cliMessage("approve.reapproved", `Re-approved ${id} at ${hash.slice(0, 12)} against ${open.map((s) => `${s.supersededBy} (replacing ${s.parent})`).join(", ")}.`) };
+      });
+      return print(io, values.json, rr);
+    }
+  }
   const r = withRunner(ctx, (rt) => {
     try {
       writeApproval(doc.path, { by: userName(io), at: rt.now.toISOString() }, hash);

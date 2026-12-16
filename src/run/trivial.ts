@@ -2,8 +2,6 @@
 // stage, then the runner gates: secret scan, debug-code scan, lint, type check and the full suite. No review runs, so
 // the record is a `runner-gates` clearance bound to the staged tree and is never reported as a QA clearance.
 // The runner also refuses a change that touches what makes a task not small, or more files than the limit.
-import { statSync } from "node:fs";
-import { join } from "node:path";
 import { PROTECTED_AREAS } from "../policy/core-protections.ts";
 import { verifyCheckEvidence } from "../gates/check.ts";
 import { scanDebugCode } from "../gates/debug-scan.ts";
@@ -68,7 +66,7 @@ export type TrivialResult = { ok: true; clearance: Clearance } | { ok: false; re
 /**
  * Evaluate the trivial gates for the developer's handoff. `checkRuns` are the `smsai check` runs the handoff cites: for each
  * confirmed lint, type-check and test command one passing run of exactly that command must be cited, and it must have
- * finished after the newest staged file changed (check records carry no tree hash, so file times are the evidence of "on this tree").
+ * run on this staged tree: the record's tree hash (R61; replaces the earlier file-time comparison) equals the tree hash now.
  */
 export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRuns: readonly string[]; attempt: string; at: Date; maxFiles: number }): TrivialResult {
   const exclusions = clearanceExclusions(projectLayout(o.projectDir).docs);
@@ -88,13 +86,6 @@ export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRu
   const facts = confirmedFacts(o.projectDir);
   const wanted = GATE_KINDS.flatMap((k) => facts.commands.filter((c) => c.kind === k).map((c) => ({ kind: k, command: c.command })));
   if (wanted.length === 0) reasons.push("no confirmed lint, type-check or test command, so the runner has no gate to run (confirm commands at init)");
-  const newest = Math.max(0, ...small.files.map((f) => {
-    try {
-      return statSync(join(o.projectDir, f)).mtimeMs;
-    } catch {
-      return 0;
-    }
-  }));
   const passed: string[] = [];
   const used = new Set<string>();
   for (const w of wanted) {
@@ -107,8 +98,8 @@ export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRu
       continue;
     }
     const rec = verifyCheckEvidence(o.runDir, hit).record!;
-    if (Date.parse(rec.finishedAt) < newest) {
-      reasons.push(`${KIND_LABEL[w.kind]}: check run ${hit} finished before a staged file last changed; run it again`);
+    if (rec.treeHash !== tree.hash) {
+      reasons.push(`${KIND_LABEL[w.kind]}: check run ${hit} did not run on the staged tree (${rec.treeHash ? "the tree changed after it" : "nothing was staged and clean when it ran"}); stage the change and run it again`);
       continue;
     }
     used.add(hit);

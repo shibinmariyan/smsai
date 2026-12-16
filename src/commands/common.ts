@@ -17,6 +17,8 @@ export interface Io {
   out(line: string): void;
   err(line: string): void;
   env: NodeJS.ProcessEnv;
+  /** The whole of standard input (the plan text for `approval-view plan`). Absent when the host gives none. */
+  stdin?: () => string;
 }
 
 export type Handler = (args: string[], io: Io) => number | Promise<number>;
@@ -125,7 +127,7 @@ export function loadTeam(projectDir: string): TeamConfig {
 
 // ---- approval records ----------------------------------------------------------------------------------------
 
-interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; by: string; at: string }
+interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; tier?: string; by: string; at: string }
 interface ShownRecord { subject: string; ref: string; sha256: string; at: string }
 interface ApprovalsFile { schema: 1; approvals: ApprovalRecord[]; shown: ShownRecord[] }
 
@@ -151,6 +153,17 @@ export function recordShown(io: Io, projectDir: string, rec: Omit<ShownRecord, "
 export function wasShownRecord(io: Io, projectDir: string, subject: string, ref: string, hash: string): boolean {
   return readApprovals(approvalsPath(io, projectDir)).shown.some((s) => s.subject === subject && s.ref === ref && s.sha256 === hash);
 }
+
+/** The tier the user approved with a plan (`approve plan <task> --tier <t>`), `undefined` when the plan was approved without one; `null` when no approval exists. */
+export function approvedPlanTier(io: Io, projectDir: string, task: string, hash: string): string | undefined | null {
+  const a = readApprovals(approvalsPath(io, projectDir)).approvals.filter((x) => x.subject === "plan" && x.ref === task && x.sha256 === hash);
+  if (a.length === 0) return null;
+  return a[a.length - 1]!.tier;
+}
+
+/** Plans the runner stored from the approval view live here, named by their own hash (the Lead cannot write `.smsai/`). */
+export const PLANS_DIR = ".smsai/plans";
+export const planPath = (projectDir: string, hash: string): string => join(projectDir, PLANS_DIR, `${hash}.md`);
 
 export function addApprovalRecord(io: Io, projectDir: string, rec: Omit<ApprovalRecord, "by" | "at">, at: Date): void {
   const file = approvalsPath(io, projectDir);

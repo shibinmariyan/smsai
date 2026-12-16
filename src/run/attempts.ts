@@ -29,6 +29,8 @@ export interface Attempt {
   handoff?: string;
   /** Injection flags already written to the log for this attempt. */
   flags_logged?: boolean;
+  /** Implementation attempt for one task row of the tracker (number of the row); absent for a whole-stage attempt. */
+  task_row?: number;
 }
 
 export interface ProducedDoc {
@@ -93,6 +95,8 @@ export interface RunLedger {
   clearance?: Clearance;
   /** The branch the runner created or found at run start. */
   branch?: RunBranch;
+  /** R49: the run stopped because a change needed stages the plan lacks; nothing continues until the user re-plans. */
+  stopped?: { at: string; stage: string; missing: string[]; reasons: string[] };
 }
 
 export const ledgerPath = (runDir: string): string => join(runDir, "attempts.json");

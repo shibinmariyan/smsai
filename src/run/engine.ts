@@ -7,9 +7,9 @@ import { join, resolve } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts";
 import { pathGlobToRegExp } from "../core/glob.ts";
-import { createRun, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
+import { createRun, insertTaskRows, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
-import { verifyCheckEvidence } from "../gates/check.ts";
+import { verifyCheckEvidence, type CheckRecord } from "../gates/check.ts";
 import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type PinnedInput, type RunBranch, type RunLedger } from "./attempts.ts";
 import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from "./clearance.ts";
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
@@ -22,6 +22,8 @@ import { ensureTaskBranch } from "./branch.ts";
 import { evaluateTrivial } from "./trivial.ts";
 import { removeRunFolder, reportRel, writeFinalReport } from "./report.ts";
 import { collectReportExtras } from "./report-extras.ts";
+import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, worktreeChanges } from "./gating.ts";
+import { lldTasks } from "./lld-tasks.ts";
 
 /** Review stages whose pass must cite at least one check run (plan section 8 item 20: QA Engineer, Security Reviewer). */
 export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-review"];
@@ -50,6 +52,12 @@ const contractOf = (ctx: RunnerContext, stage: string): StageContract => {
   if (!c) throw new Error(`stage ${stage} has no contract`);
   return c;
 };
+
+/** The stage a task row is worked in: the first stage its owner may run that this run has. */
+function taskStageOf(ctx: RunnerContext, state: RunState, agent: string): string | undefined {
+  const def = ctx.config.agents.agents.find((a) => a.id === agent);
+  return def?.stages.find((st) => state.items.some((i) => i.kind !== "task" && i.name === st));
+}
 
 /** Run one tracker transition; the tracker's refusals become catalog refusals. */
 function transition(rt: Runtime, runDir: string, t: Transition): { state: RunState } | { error: string } {
@@ -202,6 +210,8 @@ function approvalGaps(ctx: RunnerContext, ledger: RunLedger, state: RunState, ta
 export interface StageStartOptions {
   /** Another agent of the stage (Developer 2 for implementation); default: the contract's agent. */
   agent?: string;
+  /** Implementation: the tracker task row to work on (its name); default: the first row not done. */
+  task?: string;
 }
 
 export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem }> | Refusal {
@@ -211,13 +221,18 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     const { runDir, state, ledger, task } = loaded;
     const item = state.items.find((i) => i.name === stage);
     if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
+    if (ledger.stopped) return refuse(msg("run.refused.stopped", { run, first: ledger.stopped.reasons[0] ?? "a change needs stages the plan lacks" }));
     if (item.status === "done" || item.status === "skipped") return refuse(msg("stage.refused.status", { stage, status: item.status }));
     const before = state.items.filter((i) => i.n < item.n && i.status !== "done" && i.status !== "skipped");
     if (before.length > 0) {
       return refuse(msg("stage.refused.order", { stage, before: before.map((i) => `${i.name} (${i.status})`).join(", ") }), before.map((i) => ({ code: "order", at: i.name, message: `${i.name} is ${i.status}` })));
     }
     const contract = contractOf(ctx, stage);
-    const agent = opts.agent ?? item.agent;
+    // One tracker row per implementation task (plan section 3): the stage works through them one at a time.
+    const taskRows = state.items.filter((i) => i.kind === "task" && i.status !== "done" && i.status !== "skipped" && taskStageOf(ctx, state, i.agent) === stage);
+    const taskRow = opts.task === undefined ? taskRows[0] : taskRows.find((i) => i.name === opts.task);
+    if (opts.task !== undefined && !taskRow) return refuse(msg("stage.refused.unknown", { stage: opts.task, run }));
+    const agent = opts.agent ?? taskRow?.agent ?? item.agent;
     const def = ctx.config.agents.agents.find((a) => a.id === agent);
     if (!def || !def.stages.includes(stage)) return refuse(msg("stage.refused.agent", { agent, stage }));
 
@@ -230,15 +245,35 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
       if (item.status === "planned") transition(rt, runDir, { type: "wait", n: item.n, reason: `approval pending: ${gaps.map((g) => g.at).join(", ")}`.slice(0, 280) });
       return refuse(msg("stage.refused.approval-missing", { stage, documents: gaps.map((g) => g.at).join(", ") }), gaps);
     }
+    // E3 (R32): approved inputs that are void or built on a superseded parent are not built on. R61: open assumptions and
+    // open blocker questions of the inputs wait for the user. Each parks the row as waiting, like a missing approval.
+    const docs = loadDocs(ctx);
+    const park = (reason: string): void => void (item.status === "planned" && transition(rt, runDir, { type: "wait", n: item.n, reason: reason.slice(0, 280) }));
+    const stale = documentGaps(ctx, pins, docs);
+    if (stale.length > 0) {
+      park(`document stale: ${stale.map((g) => g.at).join(", ")}`);
+      return refuse(msg("stage.refused.document-stale", { stage, first: stale[0]!.message }), stale);
+    }
+    const open = assumptionGaps(ctx, runDir, task.id, pins);
+    if (open.length > 0) {
+      park(`assumption open: ${open.map((g) => g.at).join(", ")}`);
+      return refuse(msg("stage.refused.assumption-open", { stage, count: open.length, first: open[0]!.message }), open);
+    }
+    const blockers = blockerGaps(ctx, stage, pins, docs);
+    if (blockers.length > 0) {
+      park(`blocker question open: ${blockers.map((g) => g.at).join(", ")}`);
+      return refuse(msg("stage.refused.blocker-open", { stage, questions: blockers.map((g) => g.at).join(", ") }), blockers);
+    }
 
     // A new attempt supersedes any open one of this stage (resume after a kill, or a retry): the old id is now stale.
     const superseded = ledger.attempts.filter((a) => a.item === item.n && a.status === "open");
     for (const a of superseded) a.status = "superseded";
-    const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins };
+    const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins, ...(taskRow ? { task_row: taskRow.n } : {}) };
     ledger.attempts.push(attempt);
     saveLedger(runDir, ledger);
     const t = transition(rt, runDir, { type: "start", n: item.n, agent });
     if ("error" in t) return refuse(msg("stage.refused.status", { stage, status: t.error }));
+    if (taskRow) transition(rt, runDir, { type: "start", n: taskRow.n, agent });
     appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length } }, rt.now);
     if (task.status === "waiting for user") taskEvent(rt, task.id, "user-answered");
     const started = t.state.items.find((i) => i.n === item.n)!;
@@ -265,6 +300,10 @@ export interface Accepted {
   reopened: string[];
   /** Documents of this stage that wait for the user's approval. */
   awaitingApproval: string[];
+  /** LLD stage: the tracker rows added, one per implementation task. */
+  tasksAdded: string[];
+  /** "observed": the handoff cites `smsai check` runs; "reported": it cites none, so what it says about tests is a claim (R61, R47). */
+  evidence: "observed" | "reported";
 }
 
 export const handoffFileName = (stage: string, task: string, attempt: string): string => `handoffs/${stage}-${task}-${attempt}.json`;
@@ -276,6 +315,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
     const { runDir, ledger, task } = loaded;
+    if (ledger.stopped) return refuse(msg("run.refused.stopped", { run, first: ledger.stopped.reasons[0] ?? "a change needs stages the plan lacks" }));
     let attempt: Attempt | undefined;
     const reject = (message: ReturnType<typeof msg>, problems: Problem[]): Refusal => {
       appendEvent(rt.smsaiDir, rt.lock, { event: "handoff.reject", run, task: task.id, ...(attempt ? { stage: attempt.stage, agent: attempt.agent } : {}), outcome: "rejected", detail: { reason: message.id } }, rt.now);
@@ -340,7 +380,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
         const owned = ctx.config.agents.agents.find((a) => a.id === f.owner);
         if (!owned || owned.id === "lead") return void findingProblems.push({ code: "findings", at, message: `${f.owner} is not an agent that can fix work` });
         if (f.owner === attempt!.agent) return void findingProblems.push({ code: "findings", at, message: "a reviewer cannot be the owner of its own finding" });
-        const target = [...loaded.state.items].reverse().find((x) => x.n < item.n && x.agent === f.owner && x.status === "done");
+        const target = [...loaded.state.items].reverse().find((x) => x.kind !== "task" && x.n < item.n && x.agent === f.owner && x.status === "done");
         if (!target) return void findingProblems.push({ code: "findings", at, message: `${f.owner} has no finished stage before ${attempt!.stage} in this run` });
         owners.set(f.id, target);
       });
@@ -376,6 +416,26 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     });
     if (pathProblems.length > 0) return reject(msg("handoff.rejected.path-not-writable", { stage: attempt.stage, first: pathProblems[0]!.at ?? "" }), pathProblems);
 
+    // 5b. R49: at every stage end the changed files are compared with the plan's stages. A change that needs stages the plan
+    // lacks stops the run (the handoff is not accepted); the user re-plans.
+    if (rec.outcome !== "blocked") {
+      const grown = outgrownPlan(ctx, ledger, loaded.state, [...rec.changed_paths.map((p) => safeRelative(p) ?? p), ...worktreeChanges(ctx)]);
+      if (grown.missing.length > 0) {
+        ledger.stopped = { at: rt.now.toISOString(), stage: attempt.stage, missing: grown.missing, reasons: grown.reasons };
+        saveLedger(runDir, ledger);
+        appendEvent(rt.smsaiDir, rt.lock, { event: "run.stop", run, task: task.id, stage: attempt.stage, agent: attempt.agent, outcome: "stopped", detail: { missing: grown.missing.join(","), first: oneLine(grown.reasons[0]!, 160) } }, rt.now);
+        taskEvent(rt, task.id, "wait-for-user");
+        return refuse(msg("run.stopped.outgrew-plan", { stage: attempt.stage, first: oneLine(grown.reasons[0]!, 200), missing: grown.missing.join(", ") }), grown.reasons.map((r) => ({ code: "outgrew-plan", message: r })));
+      }
+    }
+
+    // 5c. An LLD handoff names the implementation tasks: a task that cannot be read with its owner is sent back.
+    if (attempt.stage === "lld" && rec.outcome === "done") {
+      const probe: RunLedger = { ...ledger, produced: [...ledger.produced.filter((p) => !(p.stage === "lld" && (rec.produced ?? []).some((d) => d.path === p.path))), ...(rec.produced ?? []).map((d) => ({ kind: d.kind, path: safeRelative(d.path) ?? d.path, sha256: "", stage: "lld", attempt: attempt!.id }))] };
+      const t = lldTasks(ctx.projectDir, probe, ctx.config, loaded.state.items.find((i) => i.name === "implementation")?.agent ?? "dev-1");
+      if (!t.ok) return reject(msg("handoff.rejected.lld-tasks", { stage: attempt.stage, first: oneLine(t.problems[0]!, 200) }), t.problems.map((m) => ({ code: "lld-tasks", message: m })));
+    }
+
     // 6. Citations resolve (R59).
     const cites = checkCitations(rec, runDir, { projectDir: ctx.projectDir, knownId: ctx.knownId });
     if (cites.length > 0) return reject(msg("handoff.rejected.citation", { stage: attempt.stage, count: cites.length, first: `${cites[0]!.at}: ${cites[0]!.message}` }), cites);
@@ -392,6 +452,14 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
         if (!v.ok) evidence.push({ code: "evidence", at: `check_runs[${i}]`, message: `${id}: ${v.reason}` });
       });
       if (evidence.length > 0) return reject(msg("handoff.rejected.no-evidence", { stage: attempt.stage }), evidence);
+      // R61 (plan section 8 item 20): a reviewer's evidence is its own. Check runs of other attempts (the developer's) do not
+      // count, and a security pass includes its own secret-scan run. Runs count only on the staged tree the pass covers.
+      if (needsRun) {
+        const own = ownEvidence(ctx, runDir, rec.check_runs, attempt.id);
+        const why = own.length === 0 ? `none of its ${rec.check_runs.length} cited check run(s) was run by this attempt (runs of other attempts, such as the developer's, do not count, nor do runs on another staged tree)`
+          : attempt.stage === "security-review" && !own.some((r) => r.checkKind === "secret-scan") ? "it has no secret-scan run of its own (smsai check --secret-scan, on the staged tree)" : null;
+        if (why) return reject(msg("handoff.rejected.evidence-not-own", { stage: attempt.stage, reason: why }), [{ code: "evidence-not-own", at: "check_runs", message: why }]);
+      }
     }
 
     // 8. The user has seen the injection flags.
@@ -423,10 +491,33 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       rec.outcome === "blocked" ? { type: "block", n: item.n, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) }
       : rec.outcome === "done" ? { type: "handoff", n: item.n, handoff: rel, ...tokens }
       : { type: "verdict", n: item.n, handoff: rel, verdict: rec.outcome, ...tokens };
-    const moved = transition(rt, runDir, tr);
+    // An implementation attempt for one task row finishes that row; the stage row is done when no task row is left.
+    const taskRowN = attempt.task_row;
+    const siblings = taskRowN === undefined ? [] : loaded.state.items.filter((i) => i.kind === "task" && i.n !== taskRowN && i.status !== "done" && i.status !== "skipped" && taskStageOf(ctx, loaded.state, i.agent) === attempt!.stage);
+    let moved: { state: RunState } | { error: string };
+    if (taskRowN !== undefined && rec.outcome === "done") {
+      const rowDone = transition(rt, runDir, { type: "handoff", n: taskRowN, handoff: rel });
+      if ("error" in rowDone) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: rowDone.error }), []);
+      moved = siblings.length === 0 ? transition(rt, runDir, tr) : rowDone;
+    } else {
+      moved = transition(rt, runDir, tr);
+      if (taskRowN !== undefined && rec.outcome === "blocked" && !("error" in moved)) transition(rt, runDir, { type: "block", n: taskRowN, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) });
+    }
     if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
     const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
     return finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared);
+  });
+}
+
+/** Check runs of this attempt, passing, and on the staged tree now (when the tree can be hashed). */
+function ownEvidence(ctx: RunnerContext, runDir: string, ids: readonly string[], attempt: string): CheckRecord[] {
+  const tree = ctx.gitChecks ? currentTree(ctx.projectDir, clearanceExclusions(projectLayout(ctx.projectDir).docs)) : null;
+  return ids.flatMap((id) => {
+    const v = verifyCheckEvidence(runDir, id);
+    const r = v.record;
+    if (!v.ok || !r || r.origin?.attempt !== attempt) return [];
+    if (tree?.ok && r.treeHash !== tree.hash) return [];
+    return [r];
   });
 }
 
@@ -456,7 +547,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   const reopened: string[] = [];
   let state = loadRunState(runDir);
   if (rec.outcome === "fail") {
-    if (routed.length === 0) routed = rec.findings.filter((f) => f.owner).map((f) => ({ finding: f.id, owner: f.owner!, stage: [...state.items].reverse().find((x) => x.n < item.n && x.agent === f.owner)?.name ?? "" }));
+    if (routed.length === 0) routed = rec.findings.filter((f) => f.owner).map((f) => ({ finding: f.id, owner: f.owner!, stage: [...state.items].reverse().find((x) => x.kind !== "task" && x.n < item.n && x.agent === f.owner)?.name ?? "" }));
     let first = Infinity;
     for (const r of routed) {
       const target = state.items.find((i) => i.name === r.stage);
@@ -489,6 +580,29 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     if (ledger.clearance && !ledger.clearance.commit) delete ledger.clearance;
   }
   if (cleared) ledger.clearance = cleared;
+  // After the LLD stage each implementation task gets a tracker row with its owner (plan section 3, Tracker). The rows are
+  // numbered again, so the ledger's row numbers follow.
+  let taskRows: string[] = [];
+  if (attempt.stage === "lld" && rec.outcome === "done") {
+    const t = lldTasks(rt.ctx.projectDir, ledger, rt.ctx.config, state.items.find((i) => i.name === "implementation")?.agent ?? "dev-1");
+    if (t.ok && t.tasks.length > 0) {
+      const byStage = new Map<string, typeof t.tasks>();
+      for (const k of t.tasks) {
+        const st = taskStageOf(rt.ctx, state, k.agent) ?? "implementation";
+        byStage.set(st, [...(byStage.get(st) ?? []), k]);
+      }
+      for (const [st, list] of byStage) {
+        if (!state.items.some((i) => i.name === st)) continue;
+        const r = insertTaskRows(rt.smsaiDir, rt.lock, runDir, st, list.map((k) => ({ name: k.name, agent: k.agent })), rt.now);
+        for (const a of ledger.attempts) {
+          a.item = r.renumber.get(a.item) ?? a.item;
+          if (a.task_row !== undefined) a.task_row = r.renumber.get(a.task_row) ?? a.task_row;
+        }
+        taskRows = [...taskRows, ...r.added];
+        state = r.state;
+      }
+    }
+  }
   saveLedger(runDir, ledger);
   ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
@@ -496,7 +610,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
 
   const finalItem = state.items.find((i) => i.n === item.n)!;
   const awaiting = rec.outcome === "done" || rec.outcome === "pass" ? (rec.produced ?? []).filter((d) => APPROVAL_KINDS.includes(d.kind)).map((d) => safeRelative(d.path)!) : [];
-  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting };
+  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported" };
   const p = { stage: attempt.stage, agent: attempt.agent };
 
   if (rec.outcome === "blocked") {
@@ -526,6 +640,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     taskEvent(rt, task.id, "wait-for-user");
     return { ok: true, message: msg("stage.waiting-approval", { ...p, documents: awaiting.join(", ") }), ...base };
   }
+  if (rec.outcome === "done" && attempt.stage === "implementation" && rec.check_runs.length === 0) return { ok: true, message: msg("handoff.accepted-reported", p), ...base };
   return { ok: true, message: rec.outcome === "pass" ? msg("handoff.verdict-pass", p) : msg("handoff.accepted", p), ...base };
 }
 

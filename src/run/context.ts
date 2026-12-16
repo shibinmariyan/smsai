@@ -17,9 +17,12 @@ import { refuse, type Ok, type Refusal } from "./types.ts";
  * exist for exactly this subject and hash? A consumed one-time approval still counts as "approved".
  */
 export interface ApprovalQuery {
-  /** "plan": the work plan of a task; "document": a document by project-relative path; "flags": a handoff's injection flags. */
-  subject: "plan" | "document" | "flags";
-  /** Task id for a plan, project-relative path for a document, attempt id for flags. */
+  /**
+   * "plan": the work plan of a task; "document": a document by project-relative path; "flags": a handoff's injection flags;
+   * "assumption": one assumption of a document (R61), the user accepting it as stated.
+   */
+  subject: "plan" | "document" | "flags" | "assumption";
+  /** Task id for a plan, project-relative path for a document, attempt id for flags, `<path>#<A-nnn>` for an assumption. */
   ref: string;
   /** Full SHA-256 (hex) of what was approved. */
   sha256: string;

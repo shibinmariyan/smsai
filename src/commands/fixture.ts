@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "../test-support/tmp.ts";
+import { runSecretScanCheck } from "../gates/secret-scan-run.ts";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "cli.ts");
 
@@ -12,6 +13,8 @@ export interface Fx {
   dir: string;
   env: NodeJS.ProcessEnv;
   cli(...args: string[]): Promise<{ code: number; out: string; err: string }>;
+  /** Like `cli`, with `stdin` piped in (a heredoc in the host's Bash command). */
+  cliIn(stdin: string, ...args: string[]): Promise<{ code: number; out: string; err: string }>;
   write(rel: string, text: string): void;
   json<T = Record<string, unknown>>(...args: string[]): Promise<T>;
 }
@@ -40,17 +43,20 @@ export function fixture(files: Record<string, string> = {}): Fx {
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "initial");
   const env: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME: home, SMSAI_HOME: smsaiHome, SMSAI_USER: "sample-user" };
-  const cli = (...args: string[]): Promise<{ code: number; out: string; err: string }> =>
+  const run = (stdin: string, args: string[]): Promise<{ code: number; out: string; err: string }> =>
     new Promise((resolve) => {
       const p = spawn(process.execPath, [CLI, ...args, ...(args.includes("--project") || args[0] === "check" ? [] : ["--project", dir])].flatMap((a) => a), { env, cwd: dir });
+      p.stdin.end(stdin);
       let out = "";
       let err = "";
       p.stdout.on("data", (d) => (out += d));
       p.stderr.on("data", (d) => (err += d));
       p.on("close", (code) => resolve({ code: code ?? -1, out, err }));
     });
+  const cli = (...args: string[]): Promise<{ code: number; out: string; err: string }> => run("", args);
+  const cliIn = (stdin: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> => run(stdin, args);
   return {
-    dir, env, cli, write,
+    dir, env, cli, cliIn, write,
     async json<T>(...args: string[]): Promise<T> {
       const r = await cli(...args, "--json");
       return JSON.parse(r.out) as T;
@@ -84,3 +90,22 @@ export const SAMPLE_PROJECT: Record<string, string> = {
   "package.json": JSON.stringify({ name: "sample-app", version: "1.0.0", scripts: { test: "node -e \"process.exit(0)\"", lint: "node --version" } }, null, 2) + "\n",
   "src/index.js": "export const hello = () => 'hello';\n",
 };
+
+/** Show a plan the way the Lead does (text on stdin), approve it, and return its hash. `tier` is recorded with the approval when given. */
+export async function approvePlan(fx: Fx, task: string, text: string, tier = "small"): Promise<string> {
+  const v = await fx.cliIn(text, "approval-view", "plan", task);
+  if (v.code !== 0) throw new Error(`approval-view plan: ${v.out}${v.err}`);
+  const hash = v.out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  const a = await fx.cli("approve", "plan", task, "--hash", hash, "--tier", tier);
+  if (a.code !== 0) throw new Error(`approve plan: ${a.out}${a.err}`);
+  return hash;
+}
+
+/**
+ * The Security Reviewer's own secret-scan run (R61), made through the library: the CLI has no `check --secret-scan` yet
+ * (src/commands/misc.ts). It stamps the open attempt, so call it between `stage start security-review` and the handoff.
+ */
+export function secretScanRun(fx: Fx, id: string, run = "run-T-0001"): string {
+  runSecretScanCheck({ projectDir: fx.dir, runDir: join(fx.dir, ".smsai", "runs", run), id });
+  return id;
+}
