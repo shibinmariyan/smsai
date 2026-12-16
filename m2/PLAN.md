@@ -13,11 +13,11 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | Package | Scope | Owns | Status |
 |---|---|---|---|
 | S1 | Process skills, stack references for Python and JS/TS, infra and topic skills (content) | `templates/skills/` | Done (content); see open items |
-| S2 | Skill loader and validator: front matter, size targets, listed references exist, `handoff` the only always-on skill; doubles as the S3 CI token check | `src/skills/` | Not started |
+| S2 | Skill loader and validator: front matter, size targets, listed references exist, `handoff` the only always-on skill; doubles as the S3 CI token check | `src/skills/` | Done |
 | S3 | Install by detection from the facts (R40, R42): `detected_by` and `triggers.paths`, platform targets, "no stack skill for <stack>", older-major-version flag (rule 6) | `src/skills/` | Not started |
 | S4 | Per-host sync of skills and per-agent skill lists (Claude Code); the `smsai.json` `skills` schema | `src/hosts/claude-code/`, `src/config/` | Not started |
 | S5 | Release check (R38) and user skills from the chat (R51: `smsai skill add|remove`, on the ask list) | `src/skills/`, `src/commands/skill.ts` | Not started |
-| S6 | Content check: every skill named on an agent card exists | `src/content/` | Not started |
+| S6 | Content check: every skill named on an agent card exists | `src/content/` | Done |
 
 ## Choices
 
@@ -28,6 +28,9 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | S1 | `handoff` is the only always-on skill and records its cost | Section 5 |
 | S1 | 13 process skills, `stack-python` (5 references), `stack-js-ts` (9), `infra-containers` (3), `infra-iac` (4), `infra-ci-cd` (4), 12 topic skills with bodies only; all under the size targets by a characters/4 estimate (bodies 346–993, references 186–440 tokens) | Section 5 targets; estimate, not a tokenizer count |
 | Review | Every reference carries `"verified": false` with a note: its `written_for` framework versions were written from the model's knowledge and not checked against release notes | Section 5 rule 6; the no-guesswork rule. The release check (S5) should refuse unverified references |
+| S2 | Errors: missing or mistyped front matter, body over 2,000 or reference over 3,000 estimated tokens, unlisted or missing references, `always_on` on any skill but `handoff`, `handoff` body over its own stated 1,000-token cost, description not starting "Use". Warnings: description outside ~30–60 tokens, "Use at/before" instead of "Use when", unknown keys. Shipped skills: 0 errors, 10 warnings | Section 5 targets ("<" is a limit, "~" is a guide) |
+| S2 | The S5 release check will treat any `"verified": false` reference as a failure | The no-guesswork rule; section 5 rule 6 |
+| S6 | Skills named on agent cards (backticked names and patterns in `## Skills`) must exist; `PLANNED_SKILLS` lists the nine catalog skills not shipped yet, and a test fails when one ships so the list shrinks | Section 5 catalog. Cards' prose mentions ("every topic skill") are not checked |
 
 ## Open items (need a decision or verification before release)
 

@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDocument, serializeDocument } from "../docs/frontmatter.ts";
+import { pathGlobToRegExp } from "../core/glob.ts";
+import { loadSkills } from "../skills/index.ts";
 import { MESSAGES } from "../run/messages.ts";
 import { DOC_FOLDERS, DOC_TYPES, approvalView, traceGate } from "../documents/index.ts";
 
@@ -55,6 +57,49 @@ function checkCards(root: string, problems: ContentProblem[]): void {
       if (doc.body.trim() === "") problems.push({ file, message: "card body is empty" });
     } catch (err) {
       problems.push({ file, message: (err as Error).message });
+    }
+  }
+}
+
+/**
+ * Skills in the plan section 5 catalog that are not shipped yet (S1 covers 30 of the 39). A card may name them without a
+ * problem. Remove each name when its skill ships; the content test fails if a listed skill already exists.
+ */
+export const PLANNED_SKILLS = [
+  "stack-dotnet", "stack-java-kotlin", "stack-flutter", "stack-react-native", "stack-apple", "stack-android",
+  "ui-styling", "ui-animation-graphics", "ml-in-apps",
+] as const;
+
+/** Backticked names in a card's `## Skills` section; a name with `*` (for example `stack-*`) is a family pattern. */
+export function cardSkillNames(body: string): string[] {
+  const at = body.search(/^## Skills\s*$/m);
+  if (at === -1) return [];
+  const rest = body.slice(at + 1);
+  const next = rest.search(/^## /m);
+  const section = next === -1 ? rest : rest.slice(0, next);
+  return [...section.matchAll(/`([a-z][a-z0-9*-]*)`/g)].map((m) => m[1]!);
+}
+
+/** Every skill (or `family-*` pattern) a card names must exist in `templates/skills`, or be in PLANNED_SKILLS. */
+function checkCardSkills(root: string, problems: ContentProblem[]): void {
+  const shipped = loadSkills(join(root, "templates", "skills")).skills.map((s) => s.name);
+  const known = new Set<string>([...shipped, ...PLANNED_SKILLS]);
+  for (const id of agentIds(root, problems)) {
+    const file = join(root, "templates", "agents", `${id}.md`);
+    if (!existsSync(file)) continue;
+    let body: string;
+    try {
+      body = parseDocument(readFileSync(file, "utf8"), file).body;
+    } catch {
+      continue; // reported by checkCards
+    }
+    for (const name of cardSkillNames(body)) {
+      if (name.includes("*")) {
+        const re = pathGlobToRegExp(name);
+        if (![...known].some((k) => re.test(k))) problems.push({ file, message: `the card names skill family \`${name}\`, which matches no skill in templates/skills` });
+      } else if (!known.has(name)) {
+        problems.push({ file, message: `the card names skill \`${name}\`, which is not in templates/skills` });
+      }
     }
   }
 }
@@ -157,6 +202,7 @@ function checkLldTests(file: string, problems: ContentProblem[]): void {
 export function checkContent(rootDir: string): ContentProblem[] {
   const problems: ContentProblem[] = [];
   checkCards(rootDir, problems);
+  checkCardSkills(rootDir, problems);
   checkLeadMessages(rootDir, problems);
   checkTemplates(rootDir, problems);
   return problems;
