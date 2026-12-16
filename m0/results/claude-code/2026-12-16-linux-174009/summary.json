@@ -1,0 +1,42 @@
+[
+  {
+    "row": "K-01",
+    "title": "A project skill in .claude/skills/<name>/SKILL.md loads for a task its description matches",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.006163420000000001,
+    "evidence": "m0/results/claude-code/2026-12-16-linux-174009/K-01.stream.jsonl"
+  },
+  {
+    "row": "K-02",
+    "title": "The same skill is not loaded for an unrelated task",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00388271,
+    "evidence": "m0/results/claude-code/2026-12-16-linux-174009/K-02.stream.jsonl"
+  },
+  {
+    "row": "K-03",
+    "title": "A sub-agent whose definition lists the skill under `skills:` gets its body without a Skill call",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.007892119999999999,
+    "evidence": "m0/results/claude-code/2026-12-16-linux-174009/K-03.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

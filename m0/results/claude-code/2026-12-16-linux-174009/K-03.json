@@ -1,0 +1,68 @@
+{
+  "row": "K-03",
+  "title": "A sub-agent whose definition lists the skill under `skills:` gets its body without a Skill call",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-16T17:40:09.482Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "no",
+  "details": {
+    "result": "no",
+    "reached": false,
+    "subAgentSkillToolCalls": 0,
+    "note": "yes with 0 Skill calls = preloaded by the `skills:` field (counts against the token target); yes with a call = loaded on demand"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.007892119999999999,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Skill",
+        "Task",
+        "Agent"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797442826264",
+    "projects/-tmp-smsai-probe-k-03-1797442825471-7dcbed-repo/a61a527a-6312-41ef-af9e-b8f9e4a2d722/subagents/agent-a48eaedb1c0b7fa6c.jsonl",
+    "projects/-tmp-smsai-probe-k-03-1797442825471-7dcbed-repo/a61a527a-6312-41ef-af9e-b8f9e4a2d722/subagents/agent-a48eaedb1c0b7fa6c.meta.json",
+    "projects/-tmp-smsai-probe-k-03-1797442825471-7dcbed-repo/a61a527a-6312-41ef-af9e-b8f9e4a2d722.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-16-linux-174009/K-03.stream.jsonl"
+}

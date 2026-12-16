@@ -1,0 +1,65 @@
+{
+  "row": "K-02",
+  "title": "The same skill is not loaded for an unrelated task",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-16T17:40:09.482Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "skillToolCalls": 0,
+    "leaked": false,
+    "note": "yes = no Skill tool call and the body did not surface (description-only until needed, plan section 5 level 2)"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.00388271,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Skill",
+        "Task",
+        "Agent"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    "backups/.claude.json.backup.1797442819983",
+    "projects/-tmp-smsai-probe-k-02-1797442818965-c9560d-repo/84764126-94df-45c5-b20a-d58c30c063d2.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-16-linux-174009/K-02.stream.jsonl"
+}

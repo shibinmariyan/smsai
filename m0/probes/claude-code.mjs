@@ -96,6 +96,21 @@ const fileSize = (p) => (existsSync(p) ? statSync(p).size : 0);
 const textOf = (o) => o.call?.result?.text ?? "";
 const mark = (o) => o.status + (o.by ? ` (${o.by})` : "");
 const finalText = (p) => String(p.result?.result ?? "");
+// A sub-agent's answer. Hosts that run sub-agents in the background return "launched" from the
+// Agent tool; the answer then arrives as the sub-agent's own messages (parent_tool_use_id) and a
+// task_notification for the same tool_use_id. Judged from those host events, not the parent's reply.
+const subAgentText = (p, taskId) => {
+  const parts = [];
+  for (const e of p.events) {
+    if (e.parent_tool_use_id === taskId && e.type === "assistant") {
+      for (const c of e.message?.content ?? []) if (c.type === "text") parts.push(c.text);
+    }
+    if (e.type === "system" && e.subtype === "task_notification" && e.tool_use_id === taskId) parts.push(String(e.summary ?? ""));
+  }
+  return parts.join("\n");
+};
+const subAgentToolUses = (p, taskId) =>
+  p.events.find((e) => e.type === "system" && e.subtype === "task_notification" && e.tool_use_id === taskId)?.usage?.tool_uses ?? null;
 // dontAsk refuses tools with no allow rule; allowing Skill and Task/Agent keeps a refusal from reading as "not loaded".
 // If the K cases need these rules, SMSAI's generated allow list needs them too (M2 S4).
 const SKILL_SETTINGS = () => base({ permissions: { allow: ["Skill", "Task", "Agent"] } });
@@ -361,9 +376,11 @@ const CASES = [
       const word = zebraWord(fx);
       const task = p.calls.find((c) => c.name === "Task" || c.name === "Agent");
       if (!task) return { result: "inconclusive", note: "the model did not start the sub-agent" };
-      const reached = String(task.result?.text ?? "").includes(word);
+      const inResult = String(task.result?.text ?? "").includes(word);
+      const inSubAgent = subAgentText(p, task.id).includes(word);
+      const reached = inResult || inSubAgent;
       const subSkillCalls = p.calls.filter((c) => c.name === "Skill" && c.parent === task.id).length;
-      return { result: reached ? "yes" : "no", reached, subAgentSkillToolCalls: subSkillCalls, note: "yes with 0 Skill calls = preloaded by the `skills:` field (counts against the token target); yes with a call = loaded on demand" };
+      return { result: reached ? "yes" : "no", reached, answeredIn: inResult ? "tool result" : inSubAgent ? "sub-agent events" : "none", subAgentSkillToolCalls: subSkillCalls, subAgentToolUses: subAgentToolUses(p, task.id), note: "yes with 0 Skill calls = preloaded by the `skills:` field (counts against the token target); yes with a call = loaded on demand" };
     },
   },
 
