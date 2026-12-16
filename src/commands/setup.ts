@@ -12,6 +12,7 @@ import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
 import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
+import { BudgetConfigError, parseBudgets } from "../usage/index.ts";
 
 export const ADAPTERS = [claudeCodeAdapter];
 
@@ -171,6 +172,15 @@ export const doctor: Handler = (args, io) => {
     for (const s of g.skippedWritable.filter((x) => x.path !== "**" && !/core protection P[46]\b/.test(x.reason))) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
   }
   if (lock && !lock.blocks.some((b) => b.id === "instructions")) findings.push({ severity: "note", source: "lead", message: `the Lead is not wired: no ${lock.mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block (rerun setup with --consent-instructions)` });
+
+  // 3b. Budgets (plan section 9): a budget the runner cannot read stops the run, so say which field is wrong before a run starts.
+  if (existsSync(join(smsaiDir, "smsai.json"))) {
+    try {
+      parseBudgets(loadSmsaiConfig(join(smsaiDir, "smsai.json")).budgets);
+    } catch (e) {
+      if (e instanceof BudgetConfigError) findings.push({ severity: "stop", source: "budgets", message: e.message, file: join(smsaiDir, "smsai.json") });
+    }
+  }
 
   // 4. Frozen documents and the log chain.
   try {

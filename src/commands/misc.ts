@@ -1,4 +1,4 @@
-// `check`, `reindex`, `approval-view`, `question add`, `pr-doc`, `usage`.
+// `check`, `reindex`, `approval-view`, `question add`, `pr-doc`. (`usage` is in usage.ts.)
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { withLock } from "../core/lock.ts";
@@ -11,11 +11,15 @@ import {
 } from "../documents/index.ts";
 const QUESTION_PRIORITIES_LIST = ["blocker", "high", "normal"] as const;
 import type { InitFacts } from "../init/scan.ts";
-import { estimateCost, loadPricing, readClaudeCodeUsage, tokensByModel, sumTokens, type UsageRequest } from "../usage/index.ts";
 import { flagsHash, loadTasks, taskEventCommand, type ControlRecord } from "../run/index.ts";
 import { DOC_TYPES, type DocType } from "../documents/types.ts";
 import { checkControlShape } from "../run/handoff.ts";
 import { assumptionHash } from "../run/gating.ts";
+import { flatten } from "../policy/layers.ts";
+import { inspectRule } from "../policy/rules.ts";
+import { inspectPolicyFile, policyView } from "./policy-add.ts";
+import { ruleView } from "./rule.ts";
+import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { activeRun } from "./run.ts";
 import {
   docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
@@ -137,9 +141,15 @@ export const approvalViewCmd: Handler = (args, io) => {
     for (const f of rec.injection_flags) io.out(`  ${f.file}:${f.line}: ${f.summary}`);
     return 0;
   }
+  if (/^R-[0-9a-f]{8}$/.test(first)) return requestView(io, project, first, values.json, now);
   const docsDir = docsDirOf(project);
   const doc = loadDocuments(docsDir).docs.find((d) => d.id === first);
   const path = doc?.path ?? resolve(project, first);
+  if (!doc && existsSync(path) && /\.json$/i.test(path)) return policyFileView(io, project, path, first, values.json, now);
+  if (!doc && existsSync(path) && /\.md$/i.test(path)) {
+    const rv = ruleFileView(io, path, first, values.json);
+    if (rv !== null) return rv;
+  }
   if (!existsSync(path)) return print(io, values.json, refusal("view.unknown", `There is no document ${first}.`));
   const out = withLock(smsaiDir, { command: "smsai approval-view" }, () => {
     const relPath = relative(project, path).split("\\").join("/");
@@ -152,6 +162,40 @@ export const approvalViewCmd: Handler = (args, io) => {
   io.out(values.json ? JSON.stringify(out, null, 2) : renderApprovalView(out).trimEnd());
   return 0;
 };
+
+/** A policy file the user may add: every entry, its strength and reason; each allow is shown at its request hash (`approve request` needs that). */
+function policyFileView(io: Io, project: string, path: string, given: string, json: boolean | undefined, now: Date): number {
+  const insp = inspectPolicyFile(path);
+  if ("problems" in insp) return print(io, json, refusal("view.policy-refused", "The policy cannot be added.", insp.problems.map((m) => ({ code: "info", message: m }))));
+  const entries = flatten(insp.policy);
+  withLock(join(project, ".smsai"), { command: "smsai approval-view" }, () => {
+    for (const e of entries) if (e.loosens) recordShown(io, project, { subject: "request", ref: e.id, sha256: e.hash }, now);
+  });
+  const lines = policyView(entries, insp.sha256);
+  io.out(json ? JSON.stringify({ file: given, hash: insp.sha256, entries }, null, 2) : [`Approval view: policy file ${given}`, ...lines].join("\n"));
+  return 0;
+}
+
+/** A rule file: what it is, what it applies to, and what it cannot do. Null when the file is not a rule (the caller shows it as a document). */
+function ruleFileView(io: Io, path: string, given: string, json: boolean | undefined): number | null {
+  const insp = inspectRule(readFileSync(path), given);
+  if (!insp.rule) return null;
+  const lines = ruleView(insp.rule, insp.rule.roles, insp.rule.stages, insp.notices);
+  io.out(json ? JSON.stringify({ file: given, rule: { ...insp.rule, body: undefined }, notices: insp.notices }, null, 2) : [`Approval view: rule ${given}`, ...lines].join("\n"));
+  return 0;
+}
+
+/** A request already in the project (an allow from `policy add`, or a deny removal): shown at its hash, so `approve request` can follow. */
+function requestView(io: Io, project: string, id: string, json: boolean | undefined, now: Date): number {
+  const entry = flatten(readProjectPolicy(project)).find((e) => e.loosens && e.id === id);
+  const removal = readGovernance(project).items.find((i): i is RemovalRecord => i.kind === "policy-removal" && i.id === id);
+  if (!entry && !removal) return print(io, json, refusal("view.unknown", `There is no pending request ${id}. \`smsai policy requests\` lists them.`));
+  const hash = entry ? entry.hash : removal!.hash;
+  withLock(join(project, ".smsai"), { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "request", ref: id, sha256: hash }, now));
+  const what = entry ? `allow.${entry.list}: ${entry.value} (reason: ${entry.reason}); loosens, applies for you only after you approve it` : `stop the deny.${removal!.list} entry "${removal!.value}" applying to you; loosens, the deny stays for everyone else`;
+  io.out(json ? JSON.stringify({ id, hash, what }, null, 2) : `Approval view: request ${id}\n${what}\nHash (sha256): ${hash}\nApprove with: smsai approve request ${id} --hash ${hash}`);
+  return 0;
+}
 
 /** `smsai next-id <TYPE>`: the runner allocates every document number (plan section 3, ids); agents never pick one. */
 export const nextId: Handler = (args, io) => {
@@ -192,30 +236,5 @@ export const prDoc: Handler = (args, io) => {
   });
   io.out(values.json ? JSON.stringify(r, null, 2) : `wrote ${r.path} (${r.fileCount} file(s); template: ${r.templateUsed ?? "default"})`);
   for (const w of r.warnings) io.out(`  warning: ${w}`);
-  return 0;
-};
-
-export const usage: Handler = (args, io) => {
-  const { values } = parse(args, { session: { type: "string" }, "records-root": { type: "string" } });
-  const project = projectDirOf(values);
-  const r = readClaudeCodeUsage(project, { ...(values.session ? { sessionId: values.session } : {}), ...(values["records-root"] ? { recordsRoot: values["records-root"] } : {}) });
-  if (!r.available) {
-    io.out(values.json ? JSON.stringify(r, null, 2) : `usage: not available: ${r.reason}`);
-    return 0;
-  }
-  const reqs: UsageRequest[] = r.sessions.flatMap((s) => [...(s.main ? [s.main] : []), ...s.subAgents].flatMap((a) => a.requests));
-  const cost = estimateCost(tokensByModel(reqs), loadPricing());
-  if (values.json) {
-    io.out(JSON.stringify({ ...r, cost }, null, 2));
-    return 0;
-  }
-  const show = (t: { input: number | null; output: number | null }): string => `input ${t.input ?? "unknown"}, output ${t.output ?? "unknown"}`;
-  for (const s of r.sessions) {
-    io.out(`session ${s.sessionId}: ${show(s.tokens)}`);
-    for (const a of s.subAgents) io.out(`  sub-agent ${a.agentId}: ${show(a.tokens)}`);
-  }
-  io.out(`total: ${show(sumTokens(r.sessions.map((s) => s.tokens)))}`);
-  io.out(`cost (estimate only${cost.complete ? "" : ", incomplete"}): ${cost.total === null ? "not available" : `${cost.total} ${cost.currency}`}`);
-  for (const p of r.problems) io.out(`  note: ${p.kind}: ${p.file}`);
   return 0;
 };

@@ -10,10 +10,12 @@ import { approve, accept, skip } from "./commands/decide.ts";
 import { init } from "./commands/init.ts";
 import { abort, handoff, log, runCmd, stage, status, task, tasks } from "./commands/run.ts";
 import { setup, sync, uninstall, doctor } from "./commands/setup.ts";
-import { approvalViewCmd, check, nextId, prDoc, question, reindex, usage } from "./commands/misc.ts";
+import { approvalViewCmd, check, nextId, prDoc, question, reindex } from "./commands/misc.ts";
 import { policy } from "./commands/policy.ts";
 import { commit } from "./commands/commit.ts";
 import { skill } from "./commands/skill.ts";
+import { rule } from "./commands/rule.ts";
+import { usageCmd } from "./commands/usage.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
@@ -33,6 +35,11 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   next-id <BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG>   (allocates the next document id)
   question add <text> [--priority p] [--blocks a,b]      reindex      pr-doc --title .. --summary .. --test .. --base <branch>
   usage [--session <id>]      log [--verify] [--tail n]      policy check [--file <policy.json>]
+  usage report --run <id> [--write] [--export] | estimate --tier <tier>   (tokens and estimated cost per stage; budgets from smsai.json)
+  rule add <path> [--role r]... [--stage s]... --hash <h> | remove <id> | list       (instructed rules; add and remove are the user's decision)
+  policy add <path> --hash <h> | remove <id> | requests | explain <command|write|read|domain> <value>
+  approve request <R-id> --hash <sha256>   (the user's own approval of a policy allow or deny-removal request; view it first with approval-view <R-id>)
+  approval-view <policy.json> | <rule.md> | <R-id>   (shows what a policy file, a rule or a request would do)
   doctor --verify-approvals   (documents only: approvals and what is stale downstream)
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
@@ -40,7 +47,7 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
-  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage, log, policy, commit, skill,
+  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule,
 };
 
 function readStdin(): string {

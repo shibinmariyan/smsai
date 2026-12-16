@@ -136,7 +136,7 @@ export const stage: Handler = (args, io) => {
   const ctx = runnerContext(io, project, `smsai stage ${sub}`);
   if (sub === "start") {
     const r = stageStart(ctx, activeRun(project, values.run), name, values.agent ? { agent: values.agent } : {});
-    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`)] : []);
+    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`), ...r.rules.map((x) => `  rule ${x.id}: ${x.path} sha256 ${x.sha256}`), ...(r.budgetNote ? [r.budgetNote.text] : [])] : []);
   }
   if (sub === "block") {
     return print(io, values.json, reportBlocker(ctx, activeRun(project, values.run), name, requireArg(values.reason, "--reason")));
@@ -154,6 +154,8 @@ export const handoff: Handler = (args, io) => {
   const extra = r.ok
     ? [
         `outcome: ${r.outcome}`,
+        ...(r.accepted ? [`step: ${r.accepted.text}`] : []),
+        ...(r.budgetNote ? [r.budgetNote.text] : []),
         ...r.awaitingApproval.map((d) => `  awaiting approval: ${d}`),
         ...r.routed.map((x) => `  finding ${x.finding} goes to ${x.owner} (${x.stage})`),
         ...(r.reopened.length ? [`  reopened: ${r.reopened.join(", ")}`] : []),

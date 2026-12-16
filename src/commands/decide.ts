@@ -14,14 +14,12 @@ import {
   wasShownRecord, type Handler,
 } from "./common.ts";
 import { activeRun } from "./run.ts";
+import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
+import { flatten } from "../policy/layers.ts";
 
 export const approve: Handler = (args, io) => {
-  const { values, positionals } = parse(args, { hash: { type: "string" }, grant: { type: "string" }, tier: { type: "string" } });
+  const { values, positionals } = parse(args, { hash: { type: "string" }, tier: { type: "string" } });
   const project = projectDirOf(values);
-  if (values.grant !== undefined) {
-    io.err("approve: policy requests (`approve R-12 --grant ...`) are not built yet");
-    return 2;
-  }
   const hash = requireArg(values.hash, "--hash <full sha256>");
   if (!FULL_HASH.test(hash)) throw new UsageError("--hash must be a full SHA-256 in hex");
   const [first, second] = positionals;
@@ -45,9 +43,10 @@ export const approve: Handler = (args, io) => {
     return print(io, values.json, r);
   }
 
+  if (first === "request") return approveRequest(io, project, requireArg(second, "request id (R-xxxxxxxx)"), hash, values.json);
   if (first === "assumption") return approveAssumption(io, project, requireArg(second, "`<document path>#<A-id>`"), hash, values.json);
 
-  const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>` or `assumption <path>#<A-id>`");
+  const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>`, `assumption <path>#<A-id>` or `request <R-id>`");
   if (!parseId(id)) throw new UsageError(`${id} is not a document id (BRD-000123), nor plan or flags`);
   const doc = loadDocuments(docsDirOf(project)).docs.find((d) => d.id === id);
   if (!doc) return print(io, values.json, refusal("approve.unknown-doc", `There is no document ${id}.`));
@@ -82,6 +81,28 @@ export const approve: Handler = (args, io) => {
   });
   return print(io, values.json, r);
 };
+
+/**
+ * The user approves one policy request for themselves (plan section 8, item 12): an allow added from the chat, or the removal
+ * of a deny. The approval is pinned to the request's hash and counts only for a view that was shown at that hash.
+ */
+function approveRequest(io: Parameters<Handler>[1], project: string, id: string, hash: string, json: boolean | undefined): number {
+  if (!/^R-[0-9a-f]{8}$/.test(id)) throw new UsageError(`${id} is not a request id (R-xxxxxxxx); \`smsai policy requests\` lists them`);
+  const entry = flatten(readProjectPolicy(project)).find((e) => e.loosens && e.id === id);
+  const removal = readGovernance(project).items.find((i): i is RemovalRecord => i.kind === "policy-removal" && i.id === id);
+  const found = entry ? { hash: entry.hash, what: `allow.${entry.list}: ${entry.value}` } : removal ? { hash: removal.hash, what: `remove deny.${removal.list}: ${removal.value}` } : null;
+  if (!found) return print(io, json, refusal("approve.unknown-request", `There is no pending request ${id}. \`smsai policy requests\` lists them.`));
+  if (found.hash !== hash) return print(io, json, refusal("approve.hash-mismatch", `${id} has hash ${found.hash}, not ${hash}; show it again with \`smsai approval-view ${id}\`.`));
+  if (!wasShownRecord(io, project, "request", id, hash)) {
+    return print(io, json, refusal("approve.not-shown", `${id} was never shown at this hash. Run \`smsai approval-view ${id}\` first; an approval counts only for a view the runner printed.`));
+  }
+  const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
+    addApprovalRecord(io, project, { subject: "request", ref: id, sha256: hash, task: "" }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", detail: { subject: "request", ref: id, hash: hash.slice(0, 16), by: userName(io), entry: found.what.slice(0, 200) } }, rt.now);
+    return { ok: true as const, message: cliMessage("approve.recorded", `Approved request ${id} (${found.what}) at ${hash.slice(0, 12)}. It applies for you only.`) };
+  });
+  return print(io, json, r);
+}
 
 /**
  * The user accepts one assumption of a document as stated (R61, plan section 3). Pinned to the assumption's words (`assumptionHash`):

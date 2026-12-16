@@ -7,6 +7,9 @@ import { join } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { acquireLock, LockBusyError, type Lock } from "../core/lock.ts";
 import type { TeamConfig } from "../config/index.ts";
+import type { Layer } from "../policy/layers.ts";
+import type { Rule } from "../policy/rules.ts";
+import type { BudgetsConfig, UsageReadResult } from "../usage/index.ts";
 import { checkIntegrity, markPending, seal } from "./integrity.ts";
 import { msg } from "./messages.ts";
 import { activeRunTask, loadTasks } from "./tasks.ts";
@@ -19,10 +22,11 @@ import { refuse, type Ok, type Refusal } from "./types.ts";
 export interface ApprovalQuery {
   /**
    * "plan": the work plan of a task; "document": a document by project-relative path; "flags": a handoff's injection flags;
-   * "assumption": one assumption of a document (R61), the user accepting it as stated.
+   * "assumption": one assumption of a document (R61), the user accepting it as stated;
+   * "request": a policy allow request or a deny-removal request (`R-xxxxxxxx`), approved for this user only.
    */
-  subject: "plan" | "document" | "flags" | "assumption";
-  /** Task id for a plan, project-relative path for a document, attempt id for flags, `<path>#<A-nnn>` for an assumption. */
+  subject: "plan" | "document" | "flags" | "assumption" | "request";
+  /** Task id for a plan, project-relative path for a document, attempt id for flags, `<path>#<A-nnn>` for an assumption, `R-xxxxxxxx` for a request. */
   ref: string;
   /** Full SHA-256 (hex) of what was approved. */
   sha256: string;
@@ -55,11 +59,28 @@ export interface RunnerContext {
   maxFixRounds: number;
   /** The project is a git repository the runner controls: it creates the task branch at run start and evaluates the trivial gates (plan sections 3 and 6). Off only for unit tests of the engine without a repository. */
   gitChecks: boolean;
+  /** The policy layers in force (organisation, pack, project with this user's approvals); its hash goes in the audit log at run start. Absent: no policy hash is recorded. */
+  policyLayers?: () => Layer[];
+  /** Rules added from the chat whose file still has the recorded hash (status `ok`), parsed. Absent: no rules are loaded. */
+  loadRules?: () => LoadedRule[];
+  /** The `budgets` of `smsai.json`, validated; throws `BudgetConfigError` when it is not valid. Absent: nothing is enforced. */
+  budgets?: () => BudgetsConfig;
+  /** The host's usage records. Absent: not available (only the counted fallback limits apply). */
+  usageRecords?: () => UsageReadResult;
   /** Most staged files the trivial tier may commit (plan section 3: "the limit in config (default 3)"). */
   trivialMaxFiles: number;
   now: () => Date;
   /** Names the holder in the lock file. */
   command: string;
+}
+
+/** A rule the runner may give to an agent. */
+export interface LoadedRule {
+  id: string;
+  /** Project-relative path of the rule file. */
+  path: string;
+  sha256: string;
+  rule: Pick<Rule, "roles" | "stages" | "triggers">;
 }
 
 export interface ContextOptions {
@@ -74,6 +95,10 @@ export interface ContextOptions {
   maxFixRounds?: number;
   gitChecks?: boolean;
   trivialMaxFiles?: number;
+  policyLayers?: () => Layer[];
+  loadRules?: () => LoadedRule[];
+  budgets?: () => BudgetsConfig;
+  usageRecords?: () => UsageReadResult;
   now?: () => Date;
   command?: string;
 }
@@ -93,6 +118,10 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.documents ? { documents: o.documents } : {}),
     ...(o.knownId ? { knownId: o.knownId } : {}),
     ...(o.initialised ? { initialised: o.initialised } : {}),
+    ...(o.policyLayers ? { policyLayers: o.policyLayers } : {}),
+    ...(o.loadRules ? { loadRules: o.loadRules } : {}),
+    ...(o.budgets ? { budgets: o.budgets } : {}),
+    ...(o.usageRecords ? { usageRecords: o.usageRecords } : {}),
     maxFixRounds: o.maxFixRounds ?? 3,
     gitChecks: o.gitChecks ?? true,
     trivialMaxFiles: o.trivialMaxFiles ?? 3,

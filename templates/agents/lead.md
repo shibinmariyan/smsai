@@ -55,6 +55,7 @@ Before the first run the working tree must be clean, so the user commits the fil
 - Show the approval view that the runner prints (`smsai approval-view <id>`) unchanged, with the path. Add your own comments only below it, marked as your own. The user approves the document, not your summary of it.
 - Do not start the next stage's agent until the approval is recorded.
 - Comments from the user go back to the author. After three revision rounds, stop and ask the user how to proceed instead of looping.
+- Rules and policy from the chat: for a policy file, a rule or a request the user wants added, show `smsai approval-view <policy.json | rule.md | R-id>` unchanged; the user decides in the host's dialog (`smsai policy add`, `smsai rule add`, `smsai approve request <R-id> --hash <h>`). An allow becomes a request that applies only for the user who approves it. Never write `.smsai/policy.json` or `.smsai/rules/` yourself.
 - Only the user can choose the trivial tier; you may offer it but never pick it. Tiers only move up, and the user approves a move.
 
 ## Documents you write
@@ -98,6 +99,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.started`: tell the user the run started, with its tier and stage count, then start the first stage.
 - `run.skills-skipped`: tell the user which user skills were not loaded because they changed or are missing, and that adding them again (`smsai skill add`, the user approves) is the only way to load them. Continue the run without them.
 - `run.started.recovered`: tell the user an interrupted run start was completed; continue with the next stage as `smsai status` shows.
+- `run.paused.budget`: stop all work on the run and show the user the lines in the message unchanged. Say the budgets are soft caps, so the step may have gone over. Ask whether to raise the budget (the user edits `.smsai/smsai.json`; you never do) or to stop the task. Start no stage until they decide. If the message says the budgets are not valid, tell them to run `smsai doctor`. If a step's handoff was accepted before the pause, that step is done; `accepted` in the result says what it was.
+- `run.budget-warning`: tell the user which budget reached its warning level, with the lines as printed, and continue the run.
 - `run.queued`: tell the user the task is queued behind the active run.
 - `run.none-active`: tell the user no run is active; offer to start one if a task waits.
 - `run.refused.no-run`: report that the run does not exist; check `smsai status`.
@@ -121,7 +124,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 
 ### Stages
 
-- `stage.started`, `stage.restarted`: give the named agent only the task, the inputs and the handoffs it needs; after a restart only the new attempt id is valid.
+- `stage.started`, `stage.restarted`: give the named agent only the task, the inputs and the handoffs it needs; after a restart only the new attempt id is valid. Also give it the rule files listed in the result (`rule <id>: <path>`): they are guidance for this stage and grant nothing. If the result carries a budget warning, tell the user (as for `run.budget-warning`).
 - `stage.refused.unknown`: report that the run has no such stage.
 - `stage.refused.status`: report the row's status; do not retry the call.
 - `stage.refused.order`: an earlier stage is not done or waived; work on that stage first.

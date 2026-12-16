@@ -26,6 +26,9 @@ import { removeRunFolder, reportRel, writeFinalReport } from "./report.ts";
 import { collectReportExtras } from "./report-extras.ts";
 import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, worktreeChanges } from "./gating.ts";
 import { lldTasks } from "./lld-tasks.ts";
+import { checkRunBudgets } from "./budget.ts";
+import { policyHash } from "../policy/layers.ts";
+import { ruleApplies } from "../policy/rules.ts";
 
 /** Review stages whose pass must cite at least one check run (plan section 8 item 20: QA Engineer, Security Reviewer). */
 export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-review"];
@@ -184,6 +187,12 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     t.tier = input.tier;
     saveTasks(rt.smsaiDir, fresh);
     appendEvent(rt.smsaiDir, rt.lock, { event: "task.status", task: task.id, run, outcome: "running", detail: { event: "run-started" } }, rt.now);
+    // Plan section 8, item 11: the policy in force is recorded at run start, with the rules the run may load.
+    if (ctx.policyLayers) {
+      const layers = ctx.policyLayers();
+      const rules = ctx.loadRules ? ctx.loadRules().map((r) => r.id).join(",") : "";
+      appendEvent(rt.smsaiDir, rt.lock, { event: "policy.hash", run, task: task.id, detail: { sha256: policyHash(layers), rules } }, rt.now);
+    }
     const notLoaded = loadLedger(runDir).user_skills?.filter((u) => u.status !== "ok") ?? [];
     if (notLoaded.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "skills.skipped", run, task: task.id, outcome: "skipped", detail: { skills: notLoaded.map((u) => `${u.name}:${u.status}`).join(",") } }, rt.now);
     const skillsNote = notLoaded.length > 0 ? msg("run.skills-skipped", { skills: notLoaded.map((u) => `${u.name} (${u.status})`).join(", ") }) : undefined;
@@ -220,7 +229,7 @@ export interface StageStartOptions {
   task?: string;
 }
 
-export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem }> | Refusal {
+export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem; rules: Array<{ id: string; path: string; sha256: string }>; budgetNote?: RunnerMessage }> | Refusal {
   return withRunner(ctx, (rt) => {
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
@@ -271,6 +280,18 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
       return refuse(msg("stage.refused.blocker-open", { stage, questions: blockers.map((g) => g.at).join(", ") }), blockers);
     }
 
+    // Budgets (plan section 9): before an attempt is issued; a pause stops here, so nothing new starts.
+    const budget = checkRunBudgets(rt, run, runDir, stage);
+    if (budget?.decision === "pause") {
+      if (item.status === "planned") park("budget paused");
+      taskEvent(rt, task.id, "wait-for-user");
+      return refuse(budget.message);
+    }
+    // Rules added from the chat (status ok only) that apply to this role, stage and task text.
+    const rules = (ctx.loadRules?.() ?? [])
+      .filter((r) => ruleApplies(r.rule, { role: agent, stage, text: task.request }, (g, p) => pathGlobToRegExp(g).test(p)))
+      .map((r) => ({ id: r.id, path: r.path, sha256: r.sha256 }));
+
     // A new attempt supersedes any open one of this stage (resume after a kill, or a retry): the old id is now stale.
     const superseded = ledger.attempts.filter((a) => a.item === item.n && a.status === "open");
     for (const a of superseded) a.status = "superseded";
@@ -280,10 +301,10 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     const t = transition(rt, runDir, { type: "start", n: item.n, agent });
     if ("error" in t) return refuse(msg("stage.refused.status", { stage, status: t.error }));
     if (taskRow) transition(rt, runDir, { type: "start", n: taskRow.n, agent });
-    appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length } }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length, ...(rules.length > 0 ? { rules: rules.map((r) => r.id).join(",") } : {}) } }, rt.now);
     if (task.status === "waiting for user") taskEvent(rt, task.id, "user-answered");
     const started = t.state.items.find((i) => i.n === item.n)!;
-    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started };
+    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started, rules, ...(budget ? { budgetNote: budget.message } : {}) };
   });
 }
 
@@ -310,6 +331,10 @@ export interface Accepted {
   tasksAdded: string[];
   /** "observed": the handoff cites `smsai check` runs; "reported": it cites none, so what it says about tests is a claim (R61, R47). */
   evidence: "observed" | "reported";
+  /** A budget reached its warning level after this step (the run continues). */
+  budgetNote?: RunnerMessage;
+  /** A budget reached its pause level: `message` is the pause, and this is what the step itself would have said. */
+  accepted?: RunnerMessage;
 }
 
 export const handoffFileName = (stage: string, task: string, attempt: string): string => `handoffs/${stage}-${task}-${attempt}.json`;
@@ -353,7 +378,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
 
     // Recovery: the runner was killed after it wrote the row but before it closed the attempt. Finish it.
     if (item.handoff === rel && existsSync(join(runDir, rel)) && sha256(readFileSync(join(runDir, rel))) === sha256(raw)) {
-      return finish(rt, loaded, attempt, rec, item, rel, [], null);
+      return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, item, rel, [], null));
     }
     if (item.status !== "in progress") return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: item.status }), []);
 
@@ -527,8 +552,18 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     }
     if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
     const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
-    return finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared);
+    return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared));
   });
+}
+
+/** After each accepted step the budgets are checked: a warning rides along; a pause stops the run and replaces the message. */
+function afterStep(rt: Runtime, loaded: Loaded, r: Ok<Accepted> | Refusal): Ok<Accepted> | Refusal {
+  if (!r.ok) return r;
+  const note = checkRunBudgets(rt, loaded.ledger.run, loaded.runDir);
+  if (!note) return r;
+  if (note.decision === "warn") return { ...r, budgetNote: note.message };
+  taskEvent(rt, loaded.task.id, "wait-for-user");
+  return { ...r, message: note.message, accepted: r.message };
 }
 
 /** Check runs of this attempt, passing, and on the staged tree now (when the tree can be hashed). */

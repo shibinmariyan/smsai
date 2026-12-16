@@ -15,7 +15,8 @@ export const HOME_SECRETS = ["~/.ssh/**", "~/.aws/**", "~/.git-credentials", "~/
 export const RUNNER_ALLOW = [
   "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)", "Bash(smsai run replan:*)",
   "Bash(smsai stage start:*)", "Bash(smsai stage block:*)", "Bash(smsai handoff check:*)",
-  "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
+  "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai policy requests)", "Bash(smsai policy requests:*)",
+  "Bash(smsai rule list)", "Bash(smsai rule list:*)", "Bash(smsai usage report:*)", "Bash(smsai usage estimate:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai next-id:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
   "Bash(smsai commit:*)",
   "Bash(smsai skill suggest:*)", "Bash(smsai skill check:*)", "Bash(smsai skill list:*)", "Bash(smsai skill release-check:*)",

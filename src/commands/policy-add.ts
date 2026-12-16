@@ -13,12 +13,10 @@ import { parseJson, writeJsonAtomic } from "../core/json-file.ts";
 import { checkPolicy } from "../policy/check.ts";
 import { scanLines } from "../gates/secret-scan.ts";
 import { buildPolicy, decide, flatten, removalHash, requestId, type FlatEntry, type ListName, type PolicyFile } from "../policy/layers.ts";
-import { UsageError, cliMessage, parse, print, projectDirOf, refusal, sha256, smsaiHome, userName, type Handler, type Io, type Outcome } from "./common.ts";
+import { UsageError, cliMessage, loadOrgPolicy, loadPackPolicy, parse, print, projectDirOf, refusal, sha256, userName, type Handler, type Io, type Outcome } from "./common.ts";
 import { loadLayers, logEvent, policyPath, readGovernance, readProjectPolicy, requestApproved, writeGovernance, type PolicyRecord, type RemovalRecord } from "./governance.ts";
-import { readJson } from "../core/json-file.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { PACKAGE_ROOT } from "./common.ts";
 
 const USAGE = "usage: smsai policy add <path> --hash <h> | remove <id> | requests | explain <command|write|read|domain> <value>";
 const MAX_POLICY_BYTES = 256 * 1024;
@@ -58,14 +56,6 @@ export function policyView(entries: readonly FlatEntry[], fileHash: string): str
   return [`policy entries: ${entries.length}`, ...lines, `hash: ${fileHash}`];
 }
 
-function loadOrg(io: Io): PolicyFile | null {
-  const f = join(smsaiHome(io), "org", "policy.json");
-  return existsSync(f) ? (readJson(f) as PolicyFile) : null;
-}
-function loadPack(): PolicyFile | null {
-  const f = join(PACKAGE_ROOT, "templates", "config", "policy.json");
-  return existsSync(f) ? (readJson(f) as PolicyFile) : null;
-}
 
 export const policyChat: Handler = (args: string[], io: Io) => {
   const [sub, ...rest] = args;
@@ -107,8 +97,8 @@ export const policyChat: Handler = (args: string[], io: Io) => {
       const rec = gov.items.find((i): i is PolicyRecord => i.kind === "policy-entry" && i.id === id);
       if (!rec) {
         const inLayer = (_name: string, p: PolicyFile | null): boolean => flatten(p).some((e) => e.id === id);
-        const layer = inLayer("org", loadOrg(io)) ? "the organisation layer (~/.smsai/org/), set by an admin outside the chat"
-          : inLayer("pack", loadPack()) ? "the pack's policy.json"
+        const layer = inLayer("org", loadOrgPolicy(io)) ? "the organisation layer (~/.smsai/org/), set by an admin outside the chat"
+          : inLayer("pack", loadPackPolicy()) ? "the pack's policy.json"
           : flatten(readProjectPolicy(project)).some((e) => e.id === id) ? "the repository's own policy file, not added from the chat; change it through code review"
           : null;
         return print(io, values.json, refusal("policy.not-removed", layer ? `${id} belongs to ${layer}. Only entries added from the chat can be removed here; to be stricter than the pack, add a deny.` : `There is no policy entry ${id} added from the chat.`));
@@ -156,7 +146,7 @@ export const policyChat: Handler = (args: string[], io: Io) => {
       if (!kind || positionals.length < 2) throw new UsageError(USAGE);
       const value = positionals.slice(1).join(" ");
       const project = projectDirOf(values);
-      const d = decide(loadLayers(io, project, { pack: loadPack(), organisation: loadOrg(io) }), { kind, value });
+      const d = decide(loadLayers(io, project, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io) }), { kind, value });
       if (values.json) io.out(JSON.stringify(d, null, 2));
       else {
         io.out(`${d.decision}: decided by ${d.layer} (${d.rule}): ${d.reason}`);

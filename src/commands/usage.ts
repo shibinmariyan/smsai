@@ -6,14 +6,13 @@ import { loadSmsaiConfig } from "../config/index.ts";
 import { appendEvent } from "../core/audit-log.ts";
 import { withLock } from "../core/lock.ts";
 import { BudgetConfigError, buildUsageReport, collectSamples, estimateCost, estimateStage, hasRun, loadPricing, parseBudgets, readClaudeCodeUsage, renderUsageReport, sumTokens, tokensByModel, writeUsageSnapshot, type StageEstimate, type UsageRequest } from "../usage/index.ts";
-import { loadTeam, parse, projectDirOf, UsageError, type Handler } from "./common.ts";
+import { budgetsOf, loadTeam, parse, projectDirOf, UsageError, type Handler } from "./common.ts";
 
 const OPTS = { session: { type: "string" }, "records-root": { type: "string" }, run: { type: "string" }, tier: { type: "string" }, export: { type: "boolean" }, write: { type: "boolean" } } as const;
 
-function budgetsOf(project: string) {
-  const f = join(project, ".smsai", "smsai.json");
+function budgets(project: string) {
   try {
-    return parseBudgets(existsSync(f) ? loadSmsaiConfig(f).budgets : undefined);
+    return budgetsOf(project);
   } catch (e) {
     if (e instanceof BudgetConfigError) throw new UsageError(e.message);
     throw e;
@@ -32,7 +31,7 @@ export const usageCmd: Handler = (args, io) => {
     if (!values.run) throw new UsageError("usage: smsai usage report --run <id> [--records-root <dir>] [--export] [--write] [--json]");
     const runDir = join(project, ".smsai", "runs", values.run);
     if (!hasRun(runDir)) throw new UsageError(`no run "${values.run}" in ${join(project, ".smsai", "runs")}`);
-    const report = buildUsageReport({ runDir, records: readClaudeCodeUsage(project, readOpts), pricing: loadPricing(), budgets: budgetsOf(project) });
+    const report = buildUsageReport({ runDir, records: readClaudeCodeUsage(project, readOpts), pricing: loadPricing(), budgets: budgets(project) });
     if (values.write) {
       writeUsageSnapshot(runDir, report);
       if (report.budget.events.length > 0) {

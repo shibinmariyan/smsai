@@ -12,6 +12,12 @@ import { parseDocument } from "../docs/frontmatter.ts";
 import { FACTS_PATH } from "../init/facts.ts";
 import { loadDocuments, readQuestions, QUESTIONS_FILE } from "../documents/index.ts";
 import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
+import type { LoadedRule } from "../run/context.ts";
+import type { PolicyFile } from "../policy/layers.ts";
+import { inspectRule } from "../policy/rules.ts";
+import { parseBudgets, readClaudeCodeUsage } from "../usage/index.ts";
+import { listRules } from "./rule.ts";
+import { loadLayers } from "./governance.ts";
 
 export interface Io {
   out(line: string): void;
@@ -224,6 +230,36 @@ function knownIdFn(projectDir: string): (id: string) => boolean {
   };
 }
 
+/** The organisation policy layer (`~/.smsai/org/policy.json`, set by an admin outside the chat), or null. */
+export function loadOrgPolicy(io: Io): PolicyFile | null {
+  const f = join(smsaiHome(io), "org", "policy.json");
+  return existsSync(f) ? (readJson(f) as PolicyFile) : null;
+}
+/** The pack's own policy layer, or null. */
+export function loadPackPolicy(): PolicyFile | null {
+  const f = join(PACKAGE_ROOT, "templates", "config", "policy.json");
+  return existsSync(f) ? (readJson(f) as PolicyFile) : null;
+}
+
+/** The validated `budgets` of `smsai.json` ({} when absent). Throws `BudgetConfigError`; callers decide how loudly. */
+export function budgetsOf(projectDir: string) {
+  const f = join(projectDir, ".smsai", "smsai.json");
+  return parseBudgets(existsSync(f) ? loadSmsaiConfig(f).budgets : undefined);
+}
+
+/** Rules added from the chat whose file still has the recorded hash and parses; the others are not loaded. */
+function loadedRules(projectDir: string): LoadedRule[] {
+  const out: LoadedRule[] = [];
+  for (const s of listRules(projectDir)) {
+    if (s.status !== "ok") continue;
+    const path = `.smsai/rules/${s.id}.md`;
+    const insp = inspectRule(readFileSync(join(projectDir, path)), path);
+    if (!insp.rule) continue;
+    out.push({ id: s.id, path, sha256: s.sha256, rule: { roles: s.roles, stages: s.stages, triggers: insp.rule.triggers } });
+  }
+  return out;
+}
+
 /** The runner context every runner command uses. */
 export function runnerContext(io: Io, projectDir: string, command: string): RunnerContext {
   const real = realpathSync(projectDir);
@@ -235,6 +271,10 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     projectId: defaultProjectId(real),
     initialised: () => factsConfirmed(projectDir),
     knownId: knownIdFn(projectDir),
+    policyLayers: () => loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io) }),
+    loadRules: () => loadedRules(projectDir),
+    budgets: () => budgetsOf(projectDir),
+    usageRecords: () => readClaudeCodeUsage(projectDir),
     command,
   });
 }
