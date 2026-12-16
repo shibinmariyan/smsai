@@ -136,6 +136,20 @@ Added 2026-12-15 for decision M1-2. Local mode may not edit `CLAUDE.md`, so two 
 
 Run: `node m0/probes/claude-code.mjs --lead-local` (with `SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`). A "yes" on either row settles M1-2; if both are "no", local mode ships without the Lead wired.
 
+## 4b. Skills on Claude Code (H-25; M2 S4)
+
+Added 2026-12-16 for M2 S4, which generates skills as `.claude/skills/smsai-<name>/SKILL.md` and lists them in agent
+definitions under `skills:`. That format is an inference until these rows pass. The cases allow the Skill and Task
+tools, so a permission refusal is not read as "not loaded".
+
+| Row | Question | Yes when |
+|---|---|---|
+| K-01 | Does a project skill in `.claude/skills/<name>/SKILL.md` load for a task its description matches? | The skill body's code word comes back (also records whether the host listed it at start, and Skill tool calls) |
+| K-02 | Is it left out of an unrelated task (description only until needed, section 5 level 2)? | No Skill tool call and no code word |
+| K-03 | Does a sub-agent whose definition lists the skill under `skills:` get its body? | The code word comes back from the sub-agent; zero Skill calls means it was preloaded, which counts against the token target |
+
+Run: `node m0/probes/claude-code.mjs --skills` (with `SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`).
+
 ## 5. Output of M0
 
 1. The section 7 table in `plan.md`: each `?` is replaced with the result and the evidence path, per host and OS. A host that shows less than its level is moved down (K4); this does not hold up M0.

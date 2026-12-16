@@ -6,6 +6,22 @@ import { assertValid, loadValidated, type Schema } from "./schema.ts";
 export const SMSAI_JSON_SCHEMA_VERSION = 1;
 export const DEFAULT_DOCS_DIR = "docs/";
 
+/** One user skill (plan section 5 "Adding your own skills"): the roles that load it and the hash recorded when it was added. */
+export interface UserSkillEntry { roles: string[]; sha256: string; version: string }
+/** A platform target recorded at `skill confirm` (src/skills/detect.ts `PlatformTarget`). */
+export interface SkillTarget { package: string; kind: "desktop" | "mobile"; platform: string; source: string }
+
+/** `smsai.json` `skills`: every key optional, so `{}` (a project with no confirmed skills yet) stays valid. */
+export interface SkillsConfig {
+  /** Confirmed stack, infra and topic skills (the process skills are always installed and not listed). */
+  installed?: string[];
+  /** sha256 of the facts.json the confirmation was made against. */
+  facts_sha256?: string;
+  targets?: SkillTarget[];
+  /** User skills by name. */
+  user?: Record<string, UserSkillEntry>;
+}
+
 export interface SmsaiConfig {
   schema: 1;
   /** Version of SMSAI that last wrote the project. */
@@ -18,9 +34,44 @@ export interface SmsaiConfig {
   docs: string;
   /** Placeholder until the budgets package defines them; kept as written. */
   budgets: Record<string, unknown>;
-  /** Placeholder for installed project skills (role and hash); kept as written. */
-  skills: Record<string, unknown>;
+  skills: SkillsConfig;
 }
+
+const SKILL_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+export const SKILLS_SCHEMA: Schema = {
+  type: "object",
+  fields: {
+    installed: { type: "array", items: { type: "string", pattern: SKILL_NAME }, unique: true, optional: true },
+    facts_sha256: { type: "string", pattern: SHA256, optional: true },
+    targets: {
+      type: "array",
+      items: {
+        type: "object",
+        fields: {
+          package: { type: "string", minLength: 1 },
+          kind: { type: "string", enum: ["desktop", "mobile"] },
+          platform: { type: "string", minLength: 1 },
+          source: { type: "string", minLength: 1 },
+        },
+      },
+      optional: true,
+    },
+    user: {
+      type: "map",
+      values: {
+        type: "object",
+        fields: {
+          roles: { type: "array", items: { type: "string", pattern: /^[a-z][a-z0-9-]*$/ }, unique: true, minItems: 1 },
+          sha256: { type: "string", pattern: SHA256 },
+          version: { type: "string" },
+        },
+      },
+      optional: true,
+    },
+  },
+};
 
 const DOCS_PATTERN = /^(?!\/)(?!.*\.\.)(?!.*\\)[^\s]+\/$/;
 
@@ -34,7 +85,7 @@ export const SMSAI_JSON_SCHEMA: Schema = {
     hosts: { type: "array", items: { type: "string", pattern: /^[a-z][a-z0-9-]*$/ }, unique: true },
     docs: { type: "string", pattern: DOCS_PATTERN, optional: true },
     budgets: { type: "map", values: { type: "any" }, optional: true },
-    skills: { type: "map", values: { type: "any" }, optional: true },
+    skills: { ...SKILLS_SCHEMA, optional: true },
   },
 };
 

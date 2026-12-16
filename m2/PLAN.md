@@ -15,7 +15,7 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | S1 | Process skills, stack references for Python and JS/TS, infra and topic skills (content) | `templates/skills/` | Done (content); see open items |
 | S2 | Skill loader and validator: front matter, size targets, listed references exist, `handoff` the only always-on skill; doubles as the S3 CI token check | `src/skills/` | Done |
 | S3 | Install by detection from the facts (R40, R42): `detected_by` and `triggers.paths`, platform targets, "no stack skill for <stack>", older-major-version flag (rule 6) | `src/skills/` | Done |
-| S4 | Per-host sync of skills and per-agent skill lists (Claude Code); the `smsai.json` `skills` schema | `src/hosts/claude-code/`, `src/config/` | Not started |
+| S4 | Per-host sync of skills and per-agent skill lists (Claude Code); the `smsai.json` `skills` schema | `src/hosts/claude-code/`, `src/config/` | Done; host format unverified (H-23 to H-25 not probed) |
 | S5 | Release check (R38) and user skills from the chat (R51: `smsai skill add|remove`, on the ask list) | `src/skills/`, `src/commands/skill.ts` | Done (wiring gaps below) |
 | S6 | Content check: every skill named on an agent card exists | `src/content/` | Done |
 
@@ -35,6 +35,8 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | S3 | Rule-6 flag only when the project's declared major (from `^`, `~`, exact, `==`, `~=` ranges) is above every major the reference was written for; otherwise "unknown". The reference-to-dependency name map is a choice | Section 5 rule 6; no guessing of versions |
 | S5 | `smsai skill release-check` fails on validator errors, any unverified reference, secret hits, and deny-list hits (findings by file and line, never the term); the deny list is a file argument, missing is a warning unless `--require-deny-list` | R38; the plan names no deny-list path |
 | S5 | `skill check` / `skill add --hash` / `skill remove` (R51): add refuses pack-name collisions, secrets, P1 paths, oversize, symlinks and extra files, writing nothing; roles and sha256 recorded under `smsai.json` `skills.user`; risky text is a notice | R51; section 5 "Adding your own skills" |
+| S4 | Skills are generated to `.claude/skills/smsai-<name>/SKILL.md` (+ `references/`), YAML front matter written as text from the JSON; triggers appended to the description; agent definitions get a `skills:` list of only the skills their card names (patterns expand to installed skills; `handoff` for all; user skills by role). The 13 process skills are always generated. All through `generated.lock`; local mode excludes each file | **Unverified inference**: M0 has no Claude Code skill result (H-23 to H-25 not probed). Location, the `skills:` field and whether it preloads full bodies (cost against the section 5 target) must be probed before 2.0.0 |
+| S4 | `smsai.json` `skills` is schema-checked (installed, facts_sha256, targets, user); unknown keys are refused | Section 6 (JSON with schemas) |
 
 ## Open items (need a decision or verification before release)
 
@@ -50,3 +52,5 @@ content only: skill files live under `templates/skills/`, which no M1 package to
   user skills each role loaded are not built.
 - R38 in CI: the deny list lives in the maintainer's local config, but releases publish from CI; how CI gets it is open.
 - Platform targets and dependency versions are recomputed at `suggest` time, not stored in `facts.json`.
+- S4 needs the M0 skill probes (H-23 to H-25) run by the user before its format counts as verified; doctor should call
+  `skippedUserSkills`; `skill add/remove` should run sync; pack skills are read from the package, not copied to `.smsai/skills/`.

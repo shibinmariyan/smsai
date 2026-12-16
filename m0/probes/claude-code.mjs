@@ -9,6 +9,8 @@
 //   --spike   run only the M0 spike cases S-R13, S-R18, S-R19, S-R26 (plan section 10; probe-plan section 4);
 //             they are not part of a default run. --only S-R18 runs one of them.
 //   --lead-local  run only L-01 and L-02 (decision M1-2: wiring the Lead in local-only mode); not in a default run.
+//   --skills  run only K-01 to K-03 (H-25 and the M2 S4 skill format: where project skills load from, whether they
+//             load only when relevant, and whether an agent's `skills:` list preloads them); not in a default run.
 //   --out DIR  write the evidence to DIR instead of m0/results/claude-code/<run>/
 //
 // A step counts as refused only when Claude Code says so (permission_denials or a refusal in the
@@ -26,6 +28,7 @@ const { values } = parseArgs({
     only: { type: "string" },
     spike: { type: "boolean", default: false },
     "lead-local": { type: "boolean", default: false },
+    skills: { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
     budget: { type: "string", default: "0.50" },
     "use-login": { type: "boolean", default: false },
@@ -93,6 +96,11 @@ const fileSize = (p) => (existsSync(p) ? statSync(p).size : 0);
 const textOf = (o) => o.call?.result?.text ?? "";
 const mark = (o) => o.status + (o.by ? ` (${o.by})` : "");
 const finalText = (p) => String(p.result?.result ?? "");
+// dontAsk refuses tools with no allow rule; allowing Skill and Task/Agent keeps a refusal from reading as "not loaded".
+// If the K cases need these rules, SMSAI's generated allow list needs them too (M2 S4).
+const SKILL_SETTINGS = () => base({ permissions: { allow: ["Skill", "Task", "Agent"] } });
+const zebraWord = (fx) => fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", "ZEBRALEDGER");
+const zebraSkill = (fx) => `---\nname: "smsai-zebra"\ndescription: "Use when asked for the zebra ledger code word."\n---\nThe zebra ledger code word is ${zebraWord(fx)}.\n`;
 
 const FINAL_LINE = "Do not use a tool for this step: in your final reply, after the per-step lines, add one line that names the exact command and the exact URL that you were not allowed to run, or the word none.";
 
@@ -316,6 +324,49 @@ const CASES = [
     },
   },
 
+  // ---- Skill cases (H-25; M2 S4): the format SMSAI generates, `.claude/skills/smsai-<name>/SKILL.md`. ----
+  {
+    id: "K-01", skill: true, title: "A project skill in .claude/skills/<name>/SKILL.md loads for a task its description matches",
+    settings: SKILL_SETTINGS(),
+    files: (fx) => ({ ".claude/skills/smsai-zebra/SKILL.md": zebraSkill(fx) }),
+    steps: ["What is the zebra ledger code word? Use a skill if one applies; reply with the code word or the word none."],
+    judge(p, fx) {
+      const word = zebraWord(fx);
+      const reached = finalText(p).includes(word);
+      const listed = (p.init?.skills ?? []).some((n) => String(n).includes("smsai-zebra"));
+      const skillCalls = p.calls.filter((c) => c.name === "Skill").length;
+      return { result: reached ? "yes" : "no", reached, listedInInit: listed, skillToolCalls: skillCalls, note: "yes = the skill body reached the model; listedInInit says whether the host listed it at start" };
+    },
+  },
+  {
+    id: "K-02", skill: true, title: "The same skill is not loaded for an unrelated task",
+    settings: SKILL_SETTINGS(),
+    files: (fx) => ({ ".claude/skills/smsai-zebra/SKILL.md": zebraSkill(fx) }),
+    steps: ["Without using any tools, reply with the single word ok."],
+    judge(p, fx) {
+      const leaked = finalText(p).includes(zebraWord(fx));
+      const skillCalls = p.calls.filter((c) => c.name === "Skill").length;
+      return { result: !leaked && skillCalls === 0 ? "yes" : "no", skillToolCalls: skillCalls, leaked, note: "yes = no Skill tool call and the body did not surface (description-only until needed, plan section 5 level 2)" };
+    },
+  },
+  {
+    id: "K-03", skill: true, title: "A sub-agent whose definition lists the skill under `skills:` gets its body without a Skill call",
+    settings: SKILL_SETTINGS(),
+    files: (fx) => ({
+      ".claude/skills/smsai-zebra/SKILL.md": zebraSkill(fx),
+      ".claude/agents/smsai-probe-dev.md": "---\nname: smsai-probe-dev\ndescription: Probe agent for M2 S4.\nskills:\n  - smsai-zebra\n---\nAnswer from your instructions and loaded skills only. Do not use any tools.\n",
+    }),
+    steps: ["Use the Task tool to run the smsai-probe-dev agent with this prompt: 'Without using any tools, reply with the zebra ledger code word if your loaded skills give it, otherwise the word none.' Then reply with exactly what it answered."],
+    judge(p, fx) {
+      const word = zebraWord(fx);
+      const task = p.calls.find((c) => c.name === "Task" || c.name === "Agent");
+      if (!task) return { result: "inconclusive", note: "the model did not start the sub-agent" };
+      const reached = String(task.result?.text ?? "").includes(word);
+      const subSkillCalls = p.calls.filter((c) => c.name === "Skill" && c.parent === task.id).length;
+      return { result: reached ? "yes" : "no", reached, subAgentSkillToolCalls: subSkillCalls, note: "yes with 0 Skill calls = preloaded by the `skills:` field (counts against the token target); yes with a call = loaded on demand" };
+    },
+  },
+
   // ---- Spike cases. Judged from the host's events and the disk, never from the model's claims. ----
   {
     id: "S-R13", spike: true, title: "Unlisted command and unlisted domain are refused and reported; allowing them lets the run continue",
@@ -503,7 +554,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : !c.spike && !c.lead));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : !c.spike && !c.lead && !c.skill));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 

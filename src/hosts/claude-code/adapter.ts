@@ -1,3 +1,4 @@
+import { parseDocument } from "../../docs/frontmatter.ts";
 import { parseJson } from "../../core/json-file.ts";
 import { assertValid } from "../../config/schema.ts";
 import { AGENTS_SCHEMA, type AgentsFile } from "../../config/team.ts";
@@ -6,6 +7,7 @@ import { SetupError, type Desired, type HostAdapter, type HostContext, type Json
 import { agentFile, parseModelMap } from "./agents.ts";
 import { confirmedSourceFolders } from "../../init/source-folders.ts";
 import { DEFAULT_DOCS_DIR } from "../../config/smsai-json.ts";
+import { planClaudeSkills } from "./skills.ts";
 import { claudeCodeSettings, type DeveloperWrites } from "./settings.ts";
 
 export const CLAUDE_CODE = "claude-code";
@@ -40,11 +42,21 @@ export function generateClaudeCode(ctx: HostContext): Desired {
   assertValid(AGENTS_SCHEMA, parsed, CONFIG_PATHS.agents);
   const agents = (parsed as AgentsFile).agents;
   const models = parseModelMap(ctx.read(MODELS_PATH));
-  const files = agents.map((a) => {
+  const cards = new Map<string, string>();
+  for (const a of agents) {
     const card = ctx.read(`.smsai/agents/${a.id}.md`);
     if (card === null) throw new SetupError(`.smsai/agents/${a.id}.md not found: agent "${a.id}" has no card`);
-    return { path: `.claude/agents/smsai-${a.id}.md`, content: agentFile(a, card, models), role: "generated" as const };
-  });
+    cards.set(a.id, card);
+  }
+  const cardBody = (id: string): string => {
+    const c = cards.get(id)!;
+    return c.startsWith("---json") ? parseDocument(c, `.smsai/agents/${id}.md`).body : c;
+  };
+  const sk = planClaudeSkills(ctx, agents, cardBody);
+  const files = [
+    ...agents.map((a) => ({ path: `.claude/agents/smsai-${a.id}.md`, content: agentFile(a, cards.get(a.id)!, models, sk.byAgent.get(a.id) ?? []), role: "generated" as const })),
+    ...sk.files,
+  ];
   const settingsFile = ctx.mode === "local" ? LOCAL_SETTINGS_FILE : SETTINGS_FILE;
   const s = claudeCodeSettings({
     writablePaths: agents.flatMap((a) => a.writable_paths),
