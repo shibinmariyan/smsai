@@ -24,6 +24,12 @@ async function confirm(fx: Fx): Promise<void> {
   must(await fx.cli("sync"));
 }
 
+/** The runner creates the task branch only from a clean tree: the user commits what setup generated first. */
+function commitAll(fx: Fx): void {
+  git(fx.dir, "add", "-A");
+  git(fx.dir, "commit", "-q", "-m", "setup smsai");
+}
+
 const doc = (id: string, body: string): string => serializeDocument({ id, title: id }, body);
 
 test("init: a task before confirmation waits; --confirm needs the exact hash and moves the task on", async () => {
@@ -44,24 +50,25 @@ test("refusals print the catalog text and exit 1; usage errors exit 2", async ()
   const fx = await initialised();
   await confirm(fx);
   must(await fx.cli("tasks", "add", "change something"));
-  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
+  fx.write(".smsai/plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
   // not presented, not approved
-  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md");
+  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md");
   assert.equal(r1.code, 1);
   assert.match(r1.out, /a run starts only after the plan is shown and approved/);
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md");
+  const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md");
   assert.equal(r2.code, 1);
   assert.match(r2.out, /Nothing starts before approval/);
   // approve without a shown view is refused
-  const hash = (await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  const hash = (await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
   const wrong = await fx.cli("approve", "plan", "T-0001", "--hash", "f".repeat(64));
   assert.equal(wrong.code, 1);
   assert.match(wrong.out, /never shown at this hash/);
   must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
   // unconfirmed command for check, unknown stage, a decision command that is not ours
   assert.equal((await fx.cli("check", "--", "rm", "-rf", "x")).code, 1);
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  commitAll(fx);
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
   const skipMandatory = await fx.cli("skip", "qa", "--reason", "no time");
   assert.equal(skipMandatory.code, 1);
   assert.match(skipMandatory.out, /qa is mandatory and cannot be skipped/);
@@ -78,12 +85,15 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   await confirm(fx);
   must(await fx.cli("tasks", "add", "add a greeting endpoint"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
-  const view = must(await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md"));
+  fx.write(".smsai/plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
+  const view = must(await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md"));
   const planHash = view.match(/sha256\): ([0-9a-f]{64})/)![1]!;
   must(await fx.cli("approve", "plan", "T-0001", "--hash", planHash));
-  const start = must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  commitAll(fx);
+  const start = must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
   assert.match(start, /Run run-T-0001 started for T-0001 on the small tier with 4 stages/);
+  assert.match(start, /branch: smsai\/T-0001-add-a-greeting-endpoint \(from main\)/);
+  assert.equal(git(fx.dir, "branch", "--show-current").trim(), "smsai/T-0001-add-a-greeting-endpoint");
 
   let n = 0;
   const submit = async (stage: string, over: Record<string, unknown>): Promise<string> => {
@@ -140,10 +150,11 @@ test("a handoff that cites a check that was never run is refused with the catalo
   await confirm(fx);
   must(await fx.cli("tasks", "add", "x"));
   must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
-  fx.write("plan.md", "plan\n");
-  const h = (await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  fx.write(".smsai/plan.md", "plan\n");
+  const h = (await fx.cli("approval-view", "plan", "T-0001", "--file", ".smsai/plan.md")).out.match(/sha256\): ([0-9a-f]{64})/)![1]!;
   must(await fx.cli("approve", "plan", "T-0001", "--hash", h));
-  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  commitAll(fx);
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", ".smsai/plan.md"));
   const s = await fx.json<Started>("stage", "start", "lld");
   writeFileSync(join(fx.dir, "bad.json"), JSON.stringify({ schema: 1, attempt: s.attempt, inputs: [], changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [] }));
   const r = await fx.cli("handoff", "check", "bad.json");

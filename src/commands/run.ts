@@ -81,7 +81,7 @@ export const runCmd: Handler = (args, io) => {
     const r = runStart(runnerContext(io, project, "smsai run start"), {
       task: requireArg(values.task, "--task"), tier: requireArg(values.tier, "--tier"), planHash: sha256(readFileSync(planFile)), profile,
     });
-    return print(io, values.json, r, r.ok ? [r.tracker.trimEnd(), ...r.omitted.map((o) => `  omitted ${o.stage}: ${o.reason}`)] : []);
+    return print(io, values.json, r, r.ok ? [...(r.branch ? [`branch: ${r.branch.name} (from ${r.branch.base}${r.branch.created ? "" : "; HEAD was already on it"})`] : []), r.tracker.trimEnd(), ...r.omitted.map((o) => `  omitted ${o.stage}: ${o.reason}`)] : []);
   }
   if (sub === "resume") {
     const { values } = parse(rest, {});

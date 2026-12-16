@@ -60,6 +60,19 @@ export interface Clearance {
   voided?: { at: string; reason: string };
   /** Set once the runner's commit exists. */
   commit?: { sha: string; at: string; branch: string };
+  /** "runner-gates": the trivial tier's record (plan section 3, trivial tier): no review ran, so this is never a QA clearance. Absent means a QA clearance. */
+  kind?: "runner-gates";
+  /** Trivial tier: the gates that passed, and kinds with no confirmed command (shown in the report, never as passed). */
+  gates?: { passed: string[]; absent: string[]; check_runs: string[] };
+}
+
+/** The task branch of a run (plan section 6, "Branches and pull requests"). */
+export interface RunBranch {
+  name: string;
+  base: string;
+  base_sha: string;
+  /** False when the run started with HEAD already on the branch (resume). */
+  created: boolean;
 }
 
 export interface RunLedger {
@@ -78,6 +91,8 @@ export interface RunLedger {
   /** The tree the Security Reviewer's latest pass covered. */
   security_tree?: { tree_hash: string; attempt: string; at: string };
   clearance?: Clearance;
+  /** The branch the runner created or found at run start. */
+  branch?: RunBranch;
 }
 
 export const ledgerPath = (runDir: string): string => join(runDir, "attempts.json");

@@ -101,10 +101,17 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.refused.tier-unknown`: report it; propose one of the defined tiers in the plan.
 - `run.refused.profile`: report it; rebuild the task profile with the user's answers.
 - `run.refused.tier-graph`: report the first problem and tell the user to run `smsai doctor`; start nothing.
+- `run.refused.no-base-branch`: no base branch is confirmed; ask the user to run `smsai init --confirm` with the base branch, then start the run again. Nothing was started.
+- `run.refused.dirty-tree`: relay the files named; the user commits, stashes or removes them (the runner never does), then start the run again. Nothing was started.
+- `run.refused.base-behind`: the local base branch is behind its remote. Ask the user to fetch and bring it up to date (fetching needs their credentials; never fetch or pull yourself), then start the run again.
+- `run.refused.branch-exists`: tell the user the branch exists and HEAD is not on it; they switch to it to resume, or rename or delete it. Do not switch branches yourself.
+- `run.refused.branch`: relay the detail to the user; nothing was started.
 - `run.resume.next`: start or continue the named stage, as the runner says.
 - `run.resume.attempt-open`: wait for that attempt's handoff, or start the stage again for a new attempt.
 - `run.resume.all-done`: every row is finished; give the final report and ask the user to accept.
 - `run.aborted`: tell the user the task was aborted and that the agents' changes stay in the working tree.
+- `run.aborted.report`: tell the user the task was aborted, name the final report, and say the changes, the task branch and any commit stay.
+- `accept.done`: tell the user the task is accepted (PR open) and where the final report is; they push the branch and open the pull request.
 
 ### Stages
 
@@ -127,6 +134,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.accepted`: record the stage as done in your reply and continue to the next stage.
 - `handoff.verdict-pass`: tell the user the review passed.
 - `handoff.cleared`: tell the user the QA pass cleared the staged tree and the task waits for acceptance; run `smsai commit` with the PR title, summary and test notes (the runner commits only that tree).
+- `handoff.gates-passed`: trivial tier only. Tell the user the runner gates passed on the staged tree and that this is not a security review or a QA clearance; run `smsai commit` with the PR title, summary and test notes. Never call it cleared.
 - `handoff.verdict-fail`: send the findings to the named owners and rerun the listed reviews afterwards.
 - `handoff.rounds-exceeded`: stop and ask the user how to proceed.
 - `handoff.blocked`: report the blocker to the user and wait for the user's decision.
@@ -141,6 +149,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
 - `handoff.rejected.no-clearance`: report the reason; the runner never stages files. Ask the user to stage exactly the files to commit (and the Security Reviewer to pass again if the tree changed), then have the QA Engineer hand off again.
+- `handoff.rejected.trivial-gates`: relay the first problem and the list. The developer fixes it: stage the change, run the confirmed lint, type-check and test commands with `smsai check` after the last edit, and hand off again citing those runs. A change that is not small needs a re-plan at a higher tier (the user decides).
 - `handoff.rejected.flags-unacknowledged`: show the injection flags unchanged and wait for the user's acknowledgement.
 
 ### Commit
@@ -149,10 +158,14 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `commit.recovered`: tell the user the commit already existed and was recorded; no second commit was made.
 - `commit.refused.state`: report the reason; do not retry.
 - `commit.refused.no-clearance`: the Security Reviewer and the QA Engineer must pass on the staged tree first; report it and continue the run.
+- `commit.refused.no-gates`: trivial tier. The developer must hand off again, citing passing check runs for the confirmed lint, type-check and test commands on the staged tree; report it and continue the run.
+- `commit.refused.branch`: HEAD is not on the task branch. Tell the user which branch to switch to; never switch branches or commit another way.
+- `commit.refused.not-small`: the change is too big or too sensitive for the trivial tier. Tell the user the reason; the user re-plans at a higher tier.
 - `commit.refused.already`: report the commit id; nothing more to do.
 - `commit.refused.sequence`: report the missing step; the run must finish it first.
 - `commit.refused.gate`: relay the message and its problems unchanged; the owners fix the files named (a fix changes the tree and voids the clearance).
 - `commit.refused.voided`: tell the user the clearance is void; the Security Reviewer and the QA Engineer run again on the new tree.
+- `commit.refused.voided-gates`: trivial tier. Tell the user the runner gates record is void; the developer runs the checks again on the new tree and hands off again.
 - `commit.refused.git`: tell the user the detail; do not try another way to commit.
 
 ### Integrity

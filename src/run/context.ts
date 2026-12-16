@@ -50,6 +50,10 @@ export interface RunnerContext {
   initialised?: () => boolean;
   /** Failed verdicts on one review before the Lead must stop and ask the user (plan: three, configurable). */
   maxFixRounds: number;
+  /** The project is a git repository the runner controls: it creates the task branch at run start and evaluates the trivial gates (plan sections 3 and 6). Off only for unit tests of the engine without a repository. */
+  gitChecks: boolean;
+  /** Most staged files the trivial tier may commit (plan section 3: "the limit in config (default 3)"). */
+  trivialMaxFiles: number;
   now: () => Date;
   /** Names the holder in the lock file. */
   command: string;
@@ -65,6 +69,8 @@ export interface ContextOptions {
   knownId?: (id: string) => boolean;
   initialised?: () => boolean;
   maxFixRounds?: number;
+  gitChecks?: boolean;
+  trivialMaxFiles?: number;
   now?: () => Date;
   command?: string;
 }
@@ -85,6 +91,8 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.knownId ? { knownId: o.knownId } : {}),
     ...(o.initialised ? { initialised: o.initialised } : {}),
     maxFixRounds: o.maxFixRounds ?? 3,
+    gitChecks: o.gitChecks ?? true,
+    trivialMaxFiles: o.trivialMaxFiles ?? 3,
     now: o.now ?? (() => new Date()),
     command: o.command ?? "smsai",
   };

@@ -28,8 +28,10 @@ async function toReviews(stageChange = true): Promise<Run> {
   fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
   const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
   must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  // The runner creates the task branch from a clean tree: the generated host files are the user's to commit first.
+  git(fx.dir, "add", "-A");
+  git(fx.dir, "commit", "-q", "-m", "setup smsai");
   must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
-  git(fx.dir, "switch", "-q", "-c", "task/T-0001"); // branch creation at run start is not built yet
   let n = 0;
   const submit: Run["submit"] = async (stage, over) => {
     const s = await fx.json<Started>("stage", "start", stage);
@@ -89,8 +91,43 @@ test("R35: the small tier ends in one real local commit on the task branch, with
   assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
   assert.match(must(await fx.cli("log", "--tail", "50")), /commit\.make/);
   assert.match(must(await fx.cli("log", "--verify")), /chain intact/);
-  must(await fx.cli("accept", "T-0001"));
+  const accepted = must(await fx.cli("accept", "T-0001"));
+  assert.match(accepted, /accepted; it is now PR open\. Final report: \.smsai\/reports\/run-T-0001\.md/);
   assert.match(must(await fx.cli("tasks")), /PR open/);
+  // The final report stays, the run folder is gone, and the branch and the commit are untouched.
+  const report = readFileSync(join(fx.dir, ".smsai/reports/run-T-0001.md"), "utf8");
+  assert.match(report, /^# Final report: run-T-0001 \(T-0001\)/);
+  for (const h of ["What changed", "Documents written", "Verdicts", "Skipped and why", "Open risks", "Settings to add", "Enforcement level of the host", "Usage", "Final tracker"]) assert.match(report, new RegExp(`## ${h}`));
+  assert.match(report, new RegExp(`Commit: ${sha} on smsai/T-0001-add-a-greeting-function`));
+  assert.match(report, /- src\/index\.js \(implementation\)/);
+  assert.match(report, /LLD: docs\/lld\/LLD-000001\.md|lld: docs\/lld\/LLD-000001\.md/);
+  assert.match(report, /security-review \(security, attempt [^)]*\): pass/);
+  assert.match(report, /qa \(qa, attempt [^)]*\): pass/);
+  assert.match(report, /not available on this host/);
+  assert.match(report, /\| 4 \| qa \|/);
+  assert.match(report, /sec-1: `npm run lint` -> exit 0/);
+  assert.ok(!existsSync(join(fx.dir, ".smsai/runs/run-T-0001")));
+  assert.equal(git(fx.dir, "rev-parse", "HEAD").trim(), sha);
+  assert.match(must(await fx.cli("log", "--tail", "50")), /report\.write/);
+  assert.match(must(await fx.cli("log", "--verify")), /chain intact/);
+  assert.match(must(await fx.cli("status")), /Nothing is running or waiting|wait/);
+});
+
+test("one branch per task: the commit is refused on the base branch and on any branch but the task's", async () => {
+  const { fx } = await cleared();
+  const branch = git(fx.dir, "branch", "--show-current").trim();
+  assert.equal(branch, "smsai/T-0001-add-a-greeting-function");
+  git(fx.dir, "switch", "-q", "main");
+  const onBase = await fx.cli(...COMMIT);
+  assert.equal(onBase.code, 1);
+  assert.match(onBase.out, /HEAD is on main, not the task branch smsai\/T-0001-add-a-greeting-function/);
+  assert.equal(git(fx.dir, "rev-list", "--count", "main").trim(), "2", "main has only its two earlier commits");
+  git(fx.dir, "switch", "-q", "-c", "other");
+  const other = await fx.cli(...COMMIT);
+  assert.equal(other.code, 1);
+  assert.match(other.out, /HEAD is on other/);
+  git(fx.dir, "switch", "-q", branch);
+  assert.match(must(await fx.cli(...COMMIT)), /Committed/);
 });
 
 test("no clearance: a commit before the QA pass is refused, and a QA pass with nothing staged is rejected", async () => {
@@ -192,7 +229,7 @@ test("R35: recovery records a commit that exists but was never recorded, and mak
   git(fx.dir, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", "interrupted");
   const sha = git(fx.dir, "rev-parse", "HEAD").trim();
   const r = must(await fx.cli(...COMMIT));
-  assert.match(r, new RegExp(`Commit ${sha} for T-0001 already existed on task/T-0001`));
+  assert.match(r, new RegExp(`Commit ${sha} for T-0001 already existed on smsai/T-0001-add-a-greeting-function`));
   assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
 });
 

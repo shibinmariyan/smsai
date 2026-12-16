@@ -10,7 +10,7 @@ import { pathGlobToRegExp } from "../core/glob.ts";
 import { createRun, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
 import { verifyCheckEvidence } from "../gates/check.ts";
-import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type PinnedInput, type RunLedger } from "./attempts.ts";
+import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type PinnedInput, type RunBranch, type RunLedger } from "./attempts.ts";
 import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from "./clearance.ts";
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
@@ -18,6 +18,10 @@ import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative,
 import { seal } from "./integrity.ts";
 import { msg } from "./messages.ts";
 import { checkProfile, REVIEW_STAGES, selectStages, type PlanProfile } from "./profile.ts";
+import { ensureTaskBranch } from "./branch.ts";
+import { evaluateTrivial } from "./trivial.ts";
+import { removeRunFolder, reportRel, writeFinalReport } from "./report.ts";
+import { collectReportExtras } from "./report-extras.ts";
 
 /** Review stages whose pass must cite at least one check run (plan section 8 item 20: QA Engineer, Security Reviewer). */
 export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-review"];
@@ -87,7 +91,7 @@ export interface RunStartInput {
 
 export const runIdFor = (task: string): string => `run-${task}`;
 
-export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: string; items: WorkItem[]; omitted: Array<{ stage: string; reason: string }>; tracker: string; recovered: boolean }> | Refusal {
+export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: string; items: WorkItem[]; omitted: Array<{ stage: string; reason: string }>; tracker: string; recovered: boolean; branch?: RunBranch }> | Refusal {
   return withRunner(ctx, (rt) => {
     const tasks = loadTasks(rt.smsaiDir);
     const task = tasks.tasks.find((t) => t.id === input.task);
@@ -130,11 +134,20 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
       return refuse(msg("run.refused.tier-graph", { tier: input.tier, first: problems[0]!.message }), problems);
     }
 
+    // One branch per task: created from the confirmed base on a clean tree, before any run record exists, so a refusal starts nothing.
+    let branch: RunBranch | undefined;
+    if (ctx.gitChecks) {
+      const b = ensureTaskBranch(rt, task, run);
+      if (!b.ok) return b;
+      branch = b.branch;
+    }
+
     let state: RunState;
     if (interrupted) {
       state = loadRunState(runDir);
       const old = loadLedger(runDir);
       if (old.plan_hash !== input.planHash || old.tier !== input.tier) return refuse(msg("run.refused.already-started", { task: task.id, run }));
+      if (branch && !old.branch) saveLedger(runDir, { ...old, branch });
     } else {
       const items: WorkItem[] = selected.stages.map((id, i) => ({
         n: i + 1,
@@ -147,7 +160,7 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
       mkdirSync(runDir, { recursive: true });
       saveLedger(runDir, {
         schema: 1, run, task: task.id, tier: input.tier, plan_hash: input.planHash, profile: input.profile,
-        omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [],
+        omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [], ...(branch ? { branch } : {}),
       });
       createRun(rt.smsaiDir, rt.lock, runDir, state, rt.now);
     }
@@ -160,7 +173,7 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     t.tier = input.tier;
     saveTasks(rt.smsaiDir, fresh);
     appendEvent(rt.smsaiDir, rt.lock, { event: "task.status", task: task.id, run, outcome: "running", detail: { event: "run-started" } }, rt.now);
-    return { ok: true, message: interrupted ? msg("run.started.recovered", { run, task: task.id, tier: input.tier, stages: state.items.length }) : msg("run.started", { run, task: task.id, tier: input.tier, stages: state.items.length }), run, items: state.items, omitted: loadLedger(runDir).omitted, tracker: renderTracker(state), recovered: interrupted };
+    return { ok: true, message: interrupted ? msg("run.started.recovered", { run, task: task.id, tier: input.tier, stages: state.items.length }) : msg("run.started", { run, task: task.id, tier: input.tier, stages: state.items.length }), run, items: state.items, omitted: loadLedger(runDir).omitted, tracker: renderTracker(state), recovered: interrupted, ...(branch ? { branch } : {}) };
   });
 }
 
@@ -394,6 +407,13 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       cleared = c.clearance;
     }
 
+    // 9b. The trivial tier's only developer stage ends in the runner gates: the same staged-tree binding as a QA clearance, but never called one.
+    if (ctx.gitChecks && rec.outcome === "done" && ledger.tier === "trivial" && attempt.stage === "implementation") {
+      const g = evaluateTrivial({ projectDir: ctx.projectDir, runDir, checkRuns: rec.check_runs, attempt: attempt.id, at: rt.now, maxFiles: ctx.trivialMaxFiles });
+      if (!g.ok) return reject(msg("handoff.rejected.trivial-gates", { stage: attempt.stage, first: oneLine(g.reasons[0]!, 160) }), g.reasons.map((r) => ({ code: "trivial-gates", at: "implementation", message: r })));
+      cleared = g.clearance;
+    }
+
     // Accepted. Copy the record into the run folder (never overwritten), then move the row, then close the attempt.
     const dest = join(runDir, rel);
     if (existsSync(dest) && sha256(readFileSync(dest)) !== sha256(raw)) return reject(msg("handoff.rejected.attempt-used", { attempt: attempt.id }), []);
@@ -492,6 +512,11 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     }
     return { ok: true, message: msg("handoff.verdict-fail", { ...p, owners: [...new Set(routed.map((r) => r.owner))].join(", "), reopened: reopened.join(", ") || "none" }), ...base };
   }
+  if (rec.outcome === "done" && ledger.tier === "trivial" && ledger.clearance?.kind === "runner-gates" && ledger.clearance.attempt === attempt.id) {
+    taskEvent(rt, task.id, "cleared");
+    ev("gates.pass", { outcome: "gates-passed", detail: { tree: ledger.clearance.tree_hash.slice(0, 16), files: ledger.clearance.files } });
+    return { ok: true, message: msg("handoff.gates-passed", { ...p, tree: ledger.clearance.tree_hash.slice(0, 12) }), ...base };
+  }
   if (rec.outcome === "pass" && attempt.stage === "qa" && ledger.clearance?.attempt === attempt.id) {
     taskEvent(rt, task.id, "cleared");
     ev("clearance.record", { outcome: "cleared", detail: { tree: ledger.clearance.tree_hash.slice(0, 16), files: ledger.clearance.files } });
@@ -567,21 +592,68 @@ export function resumeRun(ctx: RunnerContext): Ok<ResumePoint> | Refusal {
   });
 }
 
-/** The user stops a task. The run folder stays for the final report (removing it belongs to accept and abort, which write that report). */
-export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; promoted?: string }> | Refusal {
+/** Runs end with a final report and the run folder gone (plan section 9 item 7); the log and the report stay. */
+function endRun(rt: Runtime, run: string, outcome: "accepted" | "aborted"): { ok: true; report: string } | Refusal {
+  const loaded = loadRun(rt, run);
+  if ("ok" in loaded) return loaded;
+  const extras = collectReportExtras(rt.ctx.projectDir, loaded.ledger, rt.now);
+  const report = writeFinalReport(rt.ctx.projectDir, { runDir: loaded.runDir, state: loaded.state, ledger: loaded.ledger, task: loaded.task, outcome, at: rt.now, extras });
+  appendEvent(rt.smsaiDir, rt.lock, { event: "report.write", run, task: loaded.task.id, outcome, detail: { path: report } }, rt.now);
+  return { ok: true, report };
+}
+
+/**
+ * The user stops a task. A task with a run gets its final report, then the run folder is removed; the agents' changes, the task
+ * branch and any commit stay (plan section 9: "Rejecting or aborting never deletes the task branch or a commit").
+ */
+export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; promoted?: string; report?: string }> | Refusal {
   return withRunner(ctx, (rt) => {
+    const before = loadTasks(rt.smsaiDir).tasks.find((t) => t.id === taskId);
+    const runDir = before?.run ? runDirOf(ctx, before.run) : null;
+    let report: string | undefined;
+    if (before?.run && runDir && existsSync(join(runDir, "state.json")) && ["running", "waiting for user", "waiting for acceptance"].includes(before.status)) {
+      const ledger = loadLedger(runDir);
+      for (const a of ledger.attempts) if (a.status === "open") a.status = "superseded";
+      saveLedger(runDir, ledger);
+      const w = endRun(rt, before.run, "aborted");
+      if (!w.ok) return w;
+      report = w.report;
+    }
     const r = applyTaskEvent(rt, taskId, "aborted");
     if (!r.ok) return r;
     if (r.task.run) {
-      const runDir = runDirOf(ctx, r.task.run);
-      if (existsSync(ledgerPath(runDir))) {
-        const ledger = loadLedger(runDir);
-        for (const a of ledger.attempts) if (a.status === "open") a.status = "superseded";
-        saveLedger(runDir, ledger);
-      }
       appendEvent(rt.smsaiDir, rt.lock, { event: "run.abort", run: r.task.run, task: taskId }, rt.now);
+      if (report && runDir) removeRunFolder(rt.smsaiDir, runDir);
     }
-    return { ok: true, message: msg("run.aborted", { task: taskId }), task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}) };
+    return {
+      ok: true, message: report ? msg("run.aborted.report", { task: taskId, report }) : msg("run.aborted", { task: taskId }),
+      task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}), ...(report ? { report } : {}),
+    };
+  });
+}
+
+/** The user accepts a task waiting for acceptance: final report, task PR open, run folder removed. */
+export function acceptTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; report: string }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const t = loadTasks(rt.smsaiDir).tasks.find((x) => x.id === taskId);
+    if (!t) return refuse(msg("task.refused.unknown", { task: taskId }));
+    // A cut-off accept: the task is PR open and its report exists, but the folder was not removed yet.
+    if (t.status === "PR open" && t.run && existsSync(join(rt.smsaiDir, "reports", `${t.run}.md`)) && existsSync(runDirOf(ctx, t.run))) {
+      removeRunFolder(rt.smsaiDir, runDirOf(ctx, t.run));
+      return { ok: true, message: msg("accept.done", { task: taskId, report: reportRel(t.run) }), task: t, report: reportRel(t.run) };
+    }
+    if (t.status !== "waiting for acceptance" || !t.run) {
+      const r = applyTaskEvent(rt, taskId, "accepted"); // the transition table refuses with the catalog message
+      if (!r.ok) return r;
+      return { ok: true, message: msg("accept.done", { task: taskId, report: "none (the task had no run)" }), task: r.task, report: "" };
+    }
+    const w = endRun(rt, t.run, "accepted");
+    if (!w.ok) return w;
+    const r = applyTaskEvent(rt, taskId, "accepted");
+    if (!r.ok) return r;
+    appendEvent(rt.smsaiDir, rt.lock, { event: "run.accept", run: t.run, task: taskId }, rt.now);
+    removeRunFolder(rt.smsaiDir, runDirOf(ctx, t.run));
+    return { ok: true, message: msg("accept.done", { task: taskId, report: w.report }), task: r.task, report: w.report };
   });
 }
 

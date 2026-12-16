@@ -1,5 +1,5 @@
 export { createRunnerContext, defaultProjectId, withRunner, type ApprovalQuery, type ApprovalStore, type DocumentSource, type RunnerContext, type ContextOptions, type Runtime } from "./context.ts";
-export { addTask, taskEventCommand, runStart, stageStart, acceptHandoff, skipStage, reportBlocker, resumeRun, abortTask, acceptCurrentRecords, flagsHash, handoffFileName, runIdFor, type RunStartInput, type StageStartOptions, type AcceptOptions, type Accepted, type ResumePoint } from "./engine.ts";
+export { addTask, taskEventCommand, runStart, stageStart, acceptHandoff, skipStage, reportBlocker, resumeRun, abortTask, acceptTask, acceptCurrentRecords, flagsHash, handoffFileName, runIdFor, type RunStartInput, type StageStartOptions, type AcceptOptions, type Accepted, type ResumePoint } from "./engine.ts";
 export { loadTasks, TASK_STATUSES, TASK_TRANSITIONS, type Task, type TaskStatus, type TaskEvent } from "./tasks.ts";
 export { getStatus, type StatusReport } from "./status.ts";
 export { MESSAGES, msg, isCatalogId, type MessageDef, type RunnerMessage } from "./messages.ts";
@@ -8,6 +8,8 @@ export { OPTIONAL_STAGES, REVIEW_STAGES, selectStages, type PlanProfile } from "
 export { APPROVAL_KINDS } from "./inputs.ts";
 export type { ControlRecord, Citation, Finding, InjectionFlag } from "./handoff.ts";
 export type { Ok, Refusal, Result, Problem } from "./types.ts";
+export { ensureTaskBranch, branchNameFor, slugOf, confirmedFacts, DEFAULT_BRANCH_PATTERN, type ConfirmedFacts } from "./branch.ts";
+export { renderReport, reportRel, type ReportExtras } from "./report.ts";
 export { commitTask, type CommitInput, type Committed } from "./commit.ts";
 export { clearanceExclusions, currentTree } from "./clearance.ts";
 export type { Clearance } from "./attempts.ts";

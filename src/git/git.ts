@@ -156,12 +156,12 @@ function assertEmptyDir(dir: string): void {
  * Create and switch to a branch from base, only on a clean tree. Switching runs with hooks
  * pointed at an empty folder, so no planted post-checkout hook runs.
  */
-export function createBranch(repo: string, name: string, base: string, emptyHooksDir: string): string {
+export function createBranch(repo: string, name: string, base: string, emptyHooksDir: string, opts: { ignoreDirty?: (path: string) => boolean } = {}): string {
   if (!BRANCH_RE.test(name) || name.endsWith("/") || name.endsWith(".lock") || name.includes("..")) {
     throw new GitError(["branch", name], null, `invalid branch name: ${JSON.stringify(name)}`);
   }
   git(repo, ["check-ref-format", "--branch", name]);
-  const dirty = statusPorcelain(repo);
+  const dirty = statusPorcelain(repo).filter((e) => !opts.ignoreDirty?.(e.path));
   if (dirty.length > 0) {
     throw new GitError(["branch", name], null, `working tree is not clean (${dirty.length} changed file(s)); branch not created`);
   }
@@ -214,4 +214,19 @@ export function commitWithHooksOff(repo: string, messageFile: string, emptyHooks
   assertEmptyDir(emptyHooksDir);
   git(repo, ["-c", `core.hooksPath=${emptyHooksDir}`, "commit", "--no-verify", "-F", messageFile]);
   return revParse(repo, "HEAD");
+}
+
+/** Local commits of `base` that its remote-tracking branch does not have, compared without fetching; null when there is no remote-tracking branch. */
+export function remoteAhead(repo: string, base: string): { remote: string; behind: number } | null {
+  const candidates = [`refs/heads/${base}@{upstream}`, `refs/remotes/origin/${base}`];
+  for (const c of candidates) {
+    const sha = tryRevParse(repo, c);
+    if (!sha) continue;
+    const local = tryRevParse(repo, `refs/heads/${base}`);
+    if (!local) return null;
+    const behind = Number(git(repo, ["rev-list", "--count", `${local}..${sha}`]).trim());
+    const name = git(repo, ["rev-parse", "--abbrev-ref", c], { okCodes: [0] }).trim() || c;
+    return { remote: name, behind: Number.isFinite(behind) ? behind : 0 };
+  }
+  return null;
 }

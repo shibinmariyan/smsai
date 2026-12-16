@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { loadDocuments, parseId, wasShown, writeApproval } from "../documents/index.ts";
-import { acceptCurrentRecords, skipStage, taskEventCommand, withRunner, loadTasks } from "../run/index.ts";
+import { acceptCurrentRecords, acceptTask, skipStage, withRunner, loadTasks } from "../run/index.ts";
 import {
   addApprovalRecord, cliMessage, docsDirOf, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName,
   wasShownRecord, type Handler,
@@ -67,5 +67,5 @@ export const accept: Handler = (args, io) => {
   const project = projectDirOf(values);
   const ctx = runnerContext(io, project, "smsai accept");
   if (positionals[0] === "records") return print(io, values.json, acceptCurrentRecords(ctx, requireArg(values.reason, "--reason")));
-  return print(io, values.json, taskEventCommand(ctx, requireArg(positionals[0], "task id or `records`"), "accepted"));
+  return print(io, values.json, acceptTask(ctx, requireArg(positionals[0], "task id or `records`")));
 };

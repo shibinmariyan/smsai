@@ -11,6 +11,8 @@ import { commitGate, findCommitForClearance, type Refusal as GateRefusal } from 
 import { writePrDescription } from "../gates/pr-description.ts";
 import { currentBranch, GitError, tryRevParse, trialMerge } from "../git/git.ts";
 import { loadLedger, saveLedger, type Clearance } from "./attempts.ts";
+import { confirmedFacts } from "./branch.ts";
+import { checkSmall } from "./trivial.ts";
 import { currentTree, projectLayout } from "./clearance.ts";
 import { withRunner, type RunnerContext, type Runtime } from "./context.ts";
 import { loadRun, type Loaded } from "./engine.ts";
@@ -40,14 +42,8 @@ export interface Committed {
 
 const oneLine = (s: string, n = 200): string => s.replace(/[\r\n]+/g, " ").slice(0, n);
 
-function factsBase(projectDir: string): string | null {
-  try {
-    const f = JSON.parse(readFileSync(join(projectDir, ".smsai", "facts.json"), "utf8")) as { git?: { baseBranch?: { value?: string } | null } };
-    return f.git?.baseBranch?.value ?? null;
-  } catch {
-    return null;
-  }
-}
+/** The base branch the user confirmed (facts count only while their confirmation matches). */
+const factsBase = (projectDir: string): string | null => confirmedFacts(projectDir).base;
 
 /** Paths SMSAI generated and listed in `generated.lock` (project-relative); never committed by the runner. */
 function generatedLockPaths(projectDir: string): string[] {
@@ -77,7 +73,7 @@ function sequenceProblems(state: RunState): string[] {
 }
 
 /** The PR description after the commit; a failure here never undoes the commit. */
-function writePr(rt: Runtime, input: CommitInput, warnings: string[]): string {
+function writePr(rt: Runtime, input: CommitInput, warnings: string[], trivial: boolean): string {
   const repo = rt.ctx.projectDir;
   const base = input.base ?? factsBase(repo);
   if (!base) return "not written: no base branch is known (pass --base)";
@@ -92,7 +88,7 @@ function writePr(rt: Runtime, input: CommitInput, warnings: string[]): string {
   try {
     const r = writePrDescription({
       repo, title: input.title, summary: input.summary, howToTest: input.howToTest, base,
-      notes: [input.notes ?? "", merge].filter(Boolean).join("\n\n"),
+      notes: [trivial ? "trivial: no security review, no QA clearance (the runner gates passed)." : "", input.notes ?? "", merge].filter(Boolean).join("\n\n"),
       // Marked from evidence: the commit gate just passed its secret and debug-code scans. "Tested locally" stays unticked.
       checklist: { "no debug code": true, "no secrets": true },
       ...(input.ticket ? { ticket: input.ticket } : {}), ...(input.typeOfChange ? { typeOfChange: input.typeOfChange } : {}),
@@ -110,7 +106,7 @@ function record(rt: Runtime, loaded: Loaded, clearance: Clearance, sha: string, 
   saveLedger(loaded.runDir, ledger);
   appendEvent(rt.smsaiDir, rt.lock, { event: recovered ? "commit.recover" : "commit.make", run: ledger.run, task: loaded.task.id, outcome: "committed", detail: { sha, tree: clearance.tree_hash.slice(0, 16), branch } }, rt.now);
   const warnings: string[] = [];
-  const pr = writePr(rt, input, warnings);
+  const pr = writePr(rt, input, warnings, clearance.kind === "runner-gates");
   const base = { sha, tree: clearance.tree_hash, pr, warnings };
   return recovered
     ? { ok: true, message: msg("commit.recovered", { sha, task: loaded.task.id, branch }), ...base }
@@ -128,9 +124,10 @@ function voidClearance(rt: Runtime, loaded: Loaded, reason: string): void {
   if (ledger.clearance) ledger.clearance.voided = { at: rt.now.toISOString(), reason };
   delete ledger.security_tree;
   saveLedger(loaded.runDir, ledger);
-  for (const name of ["security-review", "qa"]) {
+  const trivial = ledger.clearance?.kind === "runner-gates";
+  for (const name of trivial ? ["implementation"] : ["security-review", "qa"]) {
     const row = loadRunState(loaded.runDir).items.find((i) => i.name === name && i.status === "done");
-    if (row) recordTransition(rt.smsaiDir, rt.lock, loaded.runDir, { type: "reopen", n: row.n, reason: "the staged tree changed after the clearance" }, rt.now);
+    if (row) recordTransition(rt.smsaiDir, rt.lock, loaded.runDir, { type: "reopen", n: row.n, reason: trivial ? "the staged tree changed after the runner gates" : "the staged tree changed after the clearance" }, rt.now);
   }
   applyTaskEvent(rt, loaded.task.id, "clearance-voided");
   appendEvent(rt.smsaiDir, rt.lock, { event: "clearance.void", run: ledger.run, task: loaded.task.id, outcome: "voided", detail: { reason: oneLine(reason, 120) } }, rt.now);
@@ -145,18 +142,31 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
     if (active.status !== "waiting for acceptance") return refuse(msg("commit.refused.state", { reason: `task ${active.id} is ${active.status}; the commit waits for the QA clearance` }));
     const loaded = loadRun(rt, active.run);
     if ("ok" in loaded) return loaded;
-    const clearance = loadLedger(loaded.runDir).clearance;
-    if (!clearance || clearance.voided) return refuse(msg("commit.refused.no-clearance", { run: active.run }));
+    const ledger0 = loadLedger(loaded.runDir);
+    const clearance = ledger0.clearance;
+    const trivial = ledger0.tier === "trivial";
+    if (!clearance || clearance.voided || (trivial && clearance.kind !== "runner-gates")) {
+      return trivial ? refuse(msg("commit.refused.no-gates", { run: active.run })) : refuse(msg("commit.refused.no-clearance", { run: active.run }));
+    }
     if (clearance.commit) return refuse(msg("commit.refused.already", { run: active.run, sha: clearance.commit.sha }));
 
     try {
       // Recovery first: the runner may have stopped after committing but before recording it (no second commit, R35).
       const branch = currentBranch(repo);
       if (!branch) return refuse(msg("commit.refused.state", { reason: "HEAD is not on a branch" }));
-      const baseRef = input.base ?? factsBase(repo);
+      // One branch per task: the commit goes on the run's task branch and never on the base branch.
+      const confirmedBase = factsBase(repo);
+      if ((ledger0.branch && branch !== ledger0.branch.name) || branch === confirmedBase || branch === ledger0.branch?.base) {
+        return refuse(msg("commit.refused.branch", { current: oneLine(branch, 80), branch: ledger0.branch?.name ?? "(the task branch)" }));
+      }
+      const baseRef = input.base ?? confirmedBase;
       const found = findCommitForClearance({ repo, branch, ...(baseRef && tryRevParse(repo, baseRef) ? { base: baseRef } : {}), clearedTreeHash: clearance.tree_hash, exclusions: clearance.exclusions });
       if (found) return record(rt, loaded, clearance, found, branch, input, true);
 
+      if (trivial) {
+        const small = checkSmall(repo, clearance.exclusions, rt.ctx.trivialMaxFiles);
+        if (small.problems.length > 0) return refuse(msg("commit.refused.not-small", { first: oneLine(small.problems[0]!, 160) }), small.problems.map((m) => ({ code: "not-small", message: m })));
+      }
       const problems = sequenceProblems(loaded.state);
       if (problems.length > 0) return refuse(msg("commit.refused.sequence", { run: active.run, first: problems[0]! }), problems.map((m) => ({ code: "sequence", message: m })));
 
@@ -166,7 +176,9 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       const layout = projectLayout(repo);
       mkdirSync(join(loaded.runDir, "empty-hooks"), { recursive: true });
       const messageFile = join(loaded.runDir, "commit-message.txt");
-      writeFileSync(messageFile, `${input.title.trim()}\n\nTask: ${active.id}\nRun: ${active.run}\nCleared tree: ${clearance.tree_hash}\n`);
+      writeFileSync(messageFile, trivial
+        ? `${input.title.trim()}\n\nTask: ${active.id}\nRun: ${active.run}\nTier: trivial (runner gates only: no security review, no QA clearance)\nGated tree: ${clearance.tree_hash}\n`
+        : `${input.title.trim()}\n\nTask: ${active.id}\nRun: ${active.run}\nCleared tree: ${clearance.tree_hash}\n`);
       const gate = commitGate({
         repo, clearedTreeHash: clearance.tree_hash, exclusions: clearance.exclusions, mode: layout.mode,
         generatedLockPaths: generatedLockPaths(repo), ...(layout.mode === "local" ? { localDocsDir: layout.docs } : {}),
@@ -175,8 +187,8 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       if (!gate.ok) {
         const probs = gateProblems(gate.refusals, gate.findings);
         if (gate.refusals.some((r) => r.code === "tree-hash-mismatch")) {
-          voidClearance(rt, loaded, "the staged tree is not the cleared tree");
-          return refuse(msg("commit.refused.voided"), probs);
+          voidClearance(rt, loaded, trivial ? "the staged tree is not the tree the runner gates passed on" : "the staged tree is not the cleared tree");
+          return trivial ? refuse(msg("commit.refused.voided-gates"), probs) : refuse(msg("commit.refused.voided"), probs);
         }
         return refuse(msg("commit.refused.gate", { first: oneLine(gate.refusals[0]!.detail) }), probs);
       }

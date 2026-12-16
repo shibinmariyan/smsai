@@ -33,7 +33,7 @@ function fixture(config: TeamConfig = loadTeamConfig(), extra: { knownIds?: stri
   const approved = new Set<string>();
   const key = (s: string, r: string, h: string): string => `${s}|${r}|${h}`;
   const ctx = createRunnerContext({
-    projectDir: dir, config, externalRoot: ext, projectId: "p1", initialised: () => true,
+    projectDir: dir, config, externalRoot: ext, projectId: "p1", initialised: () => true, gitChecks: false,
     approvals: { isApproved: (q) => approved.has(key(q.subject, q.ref, q.sha256)) },
     knownId: (id) => (extra.knownIds ?? ["BR-PAY-001"]).includes(id),
     now: () => new Date("2026-12-15T10:00:00Z"),
