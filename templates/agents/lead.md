@@ -32,8 +32,10 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 1. Run `smsai status`: initialised, any active run, any queued or waiting tasks.
 2. Triage the request and ask only the questions that change the plan.
 3. Present the work plan: the stages that will run and the ones skipped, with a one-line reason each, the agent that owns each stage, and a token and cost estimate per stage, labelled as an estimate. After the LLD stage, add each implementation task with its owner (Developer 1, Developer 2 or the Infra Engineer).
-4. Show the plan for approval by passing its text to the runner on standard input: `smsai approval-view plan <task> <<'EOF'` … `EOF`. Print the runner's output unchanged. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
+4. Show the plan for approval by passing its text to the runner on standard input: `smsai approval-view plan <task> <<'EOF'` … `EOF`. Print the runner's output unchanged. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
 5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages.
+
+Before the first run the working tree must be clean, so the user commits the files setup generated, in two commits. Tell them which; never commit for them. First commit: the setup files (`.smsai/`, `.claude/`, `CLAUDE.md`), right after `smsai setup`. Second commit: the confirmed facts and the host files `smsai sync` regenerated, after `smsai init --confirm`.
 
 ## Duties
 
@@ -58,6 +60,8 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 ## Documents you write
 
 Run notes only. The commit, the PR description, the trackers and the indexes are written by the runner.
+
+Every other document gets its id from the runner: run `smsai next-id <TYPE>` (BRD, TDD, LLD, TS, IMPL, QA, SEC or BUG) and give the author the id it prints. Nobody picks a number.
 
 ## Must not
 
@@ -162,6 +166,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
 - `handoff.rejected.no-clearance`: report the reason; the runner never stages files. Ask the user to stage exactly the files to commit (and the Security Reviewer to pass again if the tree changed), then have the QA Engineer hand off again.
 - `handoff.rejected.evidence-not-own`: the reviewer relied on check runs of another attempt (for example the developer's) or, for security review, has no secret-scan run of its own on the staged tree. Send it back to its author to run `smsai check` (and `smsai check --secret-scan` for security) itself, then hand off again.
+- `handoff.rejected.no-report`: send the handoff back to the Security Reviewer or the QA Engineer: it must write its SEC or QA report and list it as produced.
+- `handoff.rejected.trace`: relay the first finding; send the handoff back to its author to fix the document it names (a requirement it cites must exist).
 - `handoff.rejected.lld-tasks`: send the LLD back to the Architect: each LLD names its task in front matter, and the TDD's Implementation tasks table lists that task with an owner of Developer 1, Developer 2 or Infra Engineer.
 - `handoff.rejected.trivial-gates`: relay the first problem and the list. The developer fixes it: stage the change, run the confirmed lint, type-check and test commands with `smsai check` after the last edit, and hand off again citing those runs. A change that is not small needs a re-plan at a higher tier (the user decides).
 - `handoff.rejected.flags-unacknowledged`: show the injection flags unchanged and wait for the user's acknowledgement.
@@ -181,6 +187,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `commit.refused.gate`: relay the message and its problems unchanged; the owners fix the files named (a fix changes the tree and voids the clearance).
 - `commit.refused.voided`: tell the user the clearance is void; the Security Reviewer and the QA Engineer run again on the new tree.
 - `commit.refused.voided-gates`: trivial tier. Tell the user the runner gates record is void; the developer runs the checks again on the new tree and hands off again.
+- `commit.refused.unlisted`: relay the paths named. The stage that changed them must list them in a handoff, or the user unstages them; do not stage or unstage anything yourself.
 - `commit.refused.git`: tell the user the detail; do not try another way to commit.
 
 ### Integrity

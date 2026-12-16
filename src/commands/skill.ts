@@ -126,7 +126,9 @@ export const skill: Handler = (args, io) => {
           skills: { ...cfg.skills, installed: r.s.suggested.map((x) => x.skill), facts_sha256: r.factsSha256, targets: r.s.targets },
         });
       });
-      return done(io, values.json, "skill.confirmed", `skill confirm: ${r.s.suggested.length} skill(s) recorded in .smsai/smsai.json (skills.installed). Run \`smsai sync\` to install them.`, r.s.suggested.map((x) => `  ${x.skill}`), { installed: r.s.suggested.map((x) => x.skill) });
+      const sy = syncAfter(project);
+      const code = done(io, values.json, "skill.confirmed", `skill confirm: ${r.s.suggested.length} skill(s) recorded in .smsai/smsai.json (skills.installed).`, [...r.s.suggested.map((x) => `  ${x.skill}`), ...sy.lines], { installed: r.s.suggested.map((x) => x.skill), sync: sy.data });
+      return sy.ok ? code : 1;
     }
     case "check":
     case "add": {

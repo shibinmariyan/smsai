@@ -1,6 +1,6 @@
 // `smsai setup`, `sync`, `uninstall` and `doctor` (plan section 7, "Installation and project setup"; R9, R23, R53, R54).
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { loadSmsaiConfig, type TeamConfig } from "../config/index.ts";
 import { readJson } from "../core/json-file.ts";
 import { verifyLog } from "../core/audit-log.ts";
@@ -22,6 +22,20 @@ function printPlan(io: Io, plan: Plan, diffs: boolean): void {
     if (diffs && a.diff) for (const l of a.diff.split("\n")) io.out(`      ${l}`);
   }
   for (const c of plan.conflicts) io.out(`  ${c.severity === "stop" ? "refused" : "note"}: ${c.target}: ${c.message}`);
+}
+
+/** The short form of a plan, for a setup that was applied: files by folder, settings entries by file. `--dry-run` lists everything. */
+function printSummary(io: Io, plan: Plan): void {
+  const groups = new Map<string, number>();
+  for (const a of plan.actions) {
+    if (a.op === "unchanged") continue;
+    const where = a.kind === "file" ? `${dirname(a.target)}/` : a.kind === "entry" ? `${a.target.split(" ")[0]} (settings entries)` : `${a.target} (block)`;
+    const key = `${a.op} ${where}`;
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  for (const [k, n] of groups) io.out(`  ${k}: ${n}`);
+  for (const c of plan.conflicts) io.out(`  ${c.severity === "stop" ? "refused" : "note"}: ${c.target}: ${c.message}`);
+  io.out("  (use --dry-run to list every file and entry)");
 }
 
 const stops = (plan: Plan): boolean => plan.conflicts.some((c) => c.severity === "stop");
@@ -60,7 +74,8 @@ export const setup: Handler = (args, io) => {
     if (values.json) io.out(JSON.stringify(r, null, 2));
     else {
       io.out(dry ? "setup (dry run, nothing written):" : r.applied ? "setup:" : "setup refused:");
-      printPlan(io, r.plan, dry);
+      if (dry || !r.applied) printPlan(io, r.plan, dry);
+      else printSummary(io, r.plan);
       if (values["consent-instructions"] !== true) io.out(`note: no ${mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block was written; the Lead is not wired until you rerun with --consent-instructions`);
       if (r.applied) io.out("next: on an existing project run `smsai init --scan`");
     }
@@ -151,7 +166,9 @@ export const doctor: Handler = (args, io) => {
         findings.push({ severity: "note", source: "writes", message: `developer writes: ${devWrites.folders.length ? devWrites.folders.join(", ") : "no source folders were confirmed, so developers have no source write path"} (confirmed at init --confirm); IMPL folder ${devWrites.paths.at(-1)}` });
       }
     }
-    for (const s of g.skippedWritable.filter((x) => x.path !== "**")) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
+    // Agent paths under `.smsai/` or the workflows folder never get an allow rule, by design (core protections P4 and P6), so
+    // they are not reported on every run. Any other path that was skipped still is.
+    for (const s of g.skippedWritable.filter((x) => x.path !== "**" && !/core protection P[46]\b/.test(x.reason))) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
   }
   if (lock && !lock.blocks.some((b) => b.id === "instructions")) findings.push({ severity: "note", source: "lead", message: `the Lead is not wired: no ${lock.mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block (rerun setup with --consent-instructions)` });
 
@@ -183,7 +200,8 @@ export const doctor: Handler = (args, io) => {
   if (values.json) io.out(JSON.stringify({ ok: !refused, level: settings.level, findings }, null, 2));
   else {
     io.out(values["verify-approvals"] ? "doctor --verify-approvals" : `doctor (${host}): ${settings.level}`);
-    for (const f of findings) io.out(`  ${f.severity}: [${f.source}] ${f.message}${f.file ? ` (${f.file})` : ""}`);
+    // A "note" is information (for example, what a fresh setup still waits for), so it is not printed as a problem.
+    for (const f of findings) io.out(`  ${f.severity === "note" ? "info" : f.severity}: [${f.source}] ${f.message}${f.file ? ` (${f.file})` : ""}`);
     if (!refused) io.out("doctor: ok");
   }
   return refused ? 1 : 0;

@@ -50,7 +50,10 @@ async function toReviews(stageChange = true): Promise<Run> {
 }
 
 async function review(run: Run, stage: "security-review" | "qa", id: string): Promise<{ code: number; out: string; err: string }> {
-  return run.submit(stage, { outcome: "pass" }, async () => {
+  // The review ends with its report (SEC or QA), which the handoff produces (plan section 3, Documents).
+  const [kind, path, rid] = stage === "qa" ? ["qa-report", "docs/qa/QA-000001.md", "QA-000001"] : ["security-report", "docs/security/SEC-000001.md", "SEC-000001"];
+  run.fx.write(path, `---json\n{"id":"${rid}","title":"${rid}"}\n---\n# Report\n\n## Round 1\n\npass\n`);
+  return run.submit(stage, { outcome: "pass", changed_paths: [path], produced: [{ kind, path }] }, async () => {
     const c = await run.fx.cli("check", "--id", id, "--", "npm", "run", stage === "qa" ? "test" : "lint");
     assert.equal(c.code, 0, c.out + c.err);
     return stage === "qa" ? [id] : [id, secretScanRun(run.fx, `${id}-scan`)];
@@ -254,4 +257,31 @@ test("regenerating an index or writing the QA report after the clearance does no
   fx.write("docs/qa/QA-000001.md", "---json\n{\"id\":\"QA-000001\",\"title\":\"QA\"}\n---\nreport\n");
   must(await fx.cli("reindex"));
   assert.match(must(await fx.cli(...COMMIT)), /Committed/);
+});
+
+test("plan section 8 item 18: the commit is refused for a staged change that no accepted handoff lists, and names it", async () => {
+  const run = await toReviews();
+  const { fx } = run;
+  fx.write("src/sneaky.js", "export const sneaky = 1;\n");
+  git(fx.dir, "add", "src/sneaky.js");
+  must(await review(run, "security-review", "sec-1"));
+  must(await review(run, "qa", "qa-1"));
+  const r = await fx.cli(...COMMIT);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /listed by no accepted handoff/);
+  assert.match(r.out, /src\/sneaky\.js/);
+  assert.doesNotMatch(r.out, /src\/index\.js/, "the listed change is not named");
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0", "nothing was committed");
+  git(fx.dir, "reset", "-q", "--", "src/sneaky.js");
+});
+
+test("plan section 3: a security review or QA handoff without its report is rejected, with a blocked handoff still allowed", async () => {
+  const run = await toReviews();
+  const r = await run.submit("security-review", { outcome: "pass" }, async () => {
+    const c = await run.fx.cli("check", "--id", "sec-x", "--", "npm", "run", "lint");
+    assert.equal(c.code, 0, c.out + c.err);
+    return ["sec-x", secretScanRun(run.fx, "sec-x-scan")];
+  });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /must produce its security-report document/);
 });

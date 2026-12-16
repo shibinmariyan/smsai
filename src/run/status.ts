@@ -13,13 +13,13 @@ export interface StatusReport {
   initialised: boolean;
   activeRun: { run: string; task: string; tier?: string; items: WorkItem[]; tracker: string } | null;
   queued: Task[];
-  /** Waiting for init, approval, the user or acceptance. */
+  /** Waiting for init, in planning, or waiting for approval, the user or acceptance. */
   waiting: Task[];
   integrity: { ok: boolean; problems: Problem[] };
   message: RunnerMessage;
 }
 
-const WAITING = ["waiting for init", "waiting for approval", "waiting for user", "waiting for acceptance"];
+const WAITING = ["waiting for init", "planning", "waiting for approval", "waiting for user", "waiting for acceptance"];
 
 /** Read-only: takes no lock, writes nothing. A difference from the outside copy is reported, not raised. */
 export function getStatus(ctx: RunnerContext): StatusReport {

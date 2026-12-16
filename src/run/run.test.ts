@@ -72,10 +72,18 @@ function submit(fx: Fx, run: string, rec: ControlRecord): ReturnType<typeof acce
   fx.write(rel, JSON.stringify(rec));
   return acceptHandoff(fx.ctx, run, rel);
 }
+/** The SEC or QA report a review handoff must produce (plan section 3, Documents); a blocked handoff has none. */
+function withReport(fx: Fx, stage: string, over: Partial<ControlRecord>): Partial<ControlRecord> {
+  const kind = stage === "security-review" ? "security-report" : stage === "qa" ? "qa-report" : null;
+  if (!kind || over.produced || over.outcome === "blocked") return over;
+  const path = stage === "qa" ? "docs/qa/QA-1.md" : "docs/security/SEC-1.md";
+  fx.write(path, `---json\n{"id":"${stage === "qa" ? "QA-1" : "SEC-1"}"}\n---\n# report\n`);
+  return { ...over, changed_paths: [...(over.changed_paths ?? []), path], produced: [{ kind, path }] };
+}
 /** Start a stage and hand it off with the pinned inputs. */
 function runStage(fx: Fx, run: string, stage: string, over: Partial<ControlRecord> = {}, agent?: string): ReturnType<typeof acceptHandoff> {
   const s = must(stageStart(fx.ctx, run, stage, agent ? { agent } : {}));
-  return submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), over));
+  return submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), withReport(fx, stage, over)));
 }
 async function observed(fx: Fx, run: string, id: string, ok = true): Promise<string> {
   await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id, command: ok ? [process.execPath, "--version"] : [process.execPath, "--no-such-flag"], home: fx.ext });
@@ -88,7 +96,7 @@ async function runWithChecks(fx: Fx, run: string, stage: string, over: Partial<C
   for (const c of checks) {
     await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id: c.id, command: c.ok === false ? [process.execPath, "--no-such-flag"] : [process.execPath, "--version"], home: fx.ext, ...(c.kind ? { checkKind: c.kind } : {}) });
   }
-  return submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), { check_runs: checks.map((c) => c.id), ...over }));
+  return submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), { check_runs: checks.map((c) => c.id), ...withReport(fx, stage, over) }));
 }
 const SEC: Chk[] = [{ id: "sec-scan", kind: "secret-scan" }];
 const doc = (id: string): string => serializeDocument({ id }, `# ${id}\nbody\n`);
@@ -586,6 +594,7 @@ test("status: not initialised, idle, active run and waiting tasks, as data plus 
   const noInit = createRunnerContext({ projectDir: fx.dir, config: loadTeamConfig(), approvals: fx.ctx.approvals, externalRoot: fx.ext, projectId: "p1", initialised: () => false });
   assert.equal(getStatus(noInit).message.id, "status.not-initialised");
   const w = must(addTask(fx.ctx, "waiting one")).task.id;
+  assert.deepEqual(getStatus(fx.ctx).waiting.map((t) => [t.id, t.status]), [[w, "planning"]], "a task in planning is listed");
   must(taskEventCommand(fx.ctx, w, "plan-presented"));
   assert.equal(getStatus(fx.ctx).message.id, "status.waiting");
   startRun(fx);

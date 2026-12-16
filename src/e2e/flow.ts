@@ -98,10 +98,7 @@ export async function bootstrap(sample: Sample, tier: string, stages: string[], 
   assert.match(must(await fx.cli("tasks", "add", request)), /Task T-0001 saved/);
   assert.match(must(await fx.cli("tasks")), /T-0001 {2}planning/);
   const planHash = await agents.approvePlan("T-0001", planText, tier);
-  // BUG: neither `approval-view plan` nor `approve plan` moves the task to "waiting for approval", and the Lead card never names
-  // `smsai task <id> --event plan-presented`; `run start` then refuses ("Task T-0001 is planning"). The test sends the event itself.
-  assert.match(must(await fx.cli("tasks")), /T-0001 {2}planning/);
-  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  // showing the plan (approval-view) moved the task to "waiting for approval"
   assert.match(must(await fx.cli("tasks")), /T-0001 {2}waiting for approval/);
 
   // 5. run start: branch, run folder, tracker

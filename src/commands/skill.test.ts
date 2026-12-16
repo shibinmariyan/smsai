@@ -92,6 +92,11 @@ test("S1 confirm: records exactly what was suggested, only with the matching has
   assert.deepEqual(cfg.skills.installed, ["infra-containers", "stack-python"]);
   assert.match(cfg.skills.facts_sha256, /^[0-9a-f]{64}$/);
   assert.equal(cfg.mode, "committed", "other keys are kept");
+  // confirm runs sync: the confirmed skills are installed as host files without a separate `smsai sync`
+  assert.match(ok.out, /sync:/);
+  for (const n of ["stack-python", "infra-containers"]) assert.ok(existsSync(join(fx.dir, ".claude", "skills", `smsai-${n}`, "SKILL.md")), n);
+  assert.equal((await fx.cli("sync")).code, 0);
+  assert.doesNotMatch((await fx.cli("sync")).out, /create |update /, "nothing is left for a later sync");
 });
 
 test("R42 suggest: a Go project says 'no stack skill for Go' and still exits 0", async () => {

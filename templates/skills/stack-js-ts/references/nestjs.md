@@ -3,9 +3,9 @@
   "schema": 1,
   "skill": "stack-js-ts",
   "reference": "nestjs",
-  "written_for": "NestJS 10/11; reviewed each SMSAI release",
+  "written_for": "NestJS 12 (and 11); reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for NestJS 10/11: https://github.com/nestjs/nest/releases lists v12.7.2 as latest and v11.2.14 as recent; v10 is not listed as current"
+  "verified_note": "partly checked 2026-12-16 against https://docs.nestjs.com/migration-guide (v12 is latest; Node 20.19+/22.12+); NOT confirmed: NestJS publishes no official support policy, so whether v11 (or v10) still gets fixes is unconfirmed from an official source"
 }
 ---
 # NestJS
@@ -18,6 +18,7 @@
 - Provider scope: default singleton; request-scoped providers cost performance and spread to dependents, so use them only when required.
 - Throw built-in HTTP exceptions or map domain errors in a filter.
 - Tests: `Test.createTestingModule` with overridden providers; e2e tests with supertest against a test app instance.
+- Nest 12 runs on Node 20.19+ or 22.12+; ESM is optional (`"type": "module"` needs `nodenext` and `.js` import extensions). `ConfigModule` `validationSchema` accepts Standard Schema libraries; Joi needs v18+.
 - Lifecycle hooks (`onModuleInit`, `onApplicationShutdown`) own resource setup and teardown; enable shutdown hooks.
 
 Common mistakes: business logic in controllers; missing `@Injectable()`; DTOs without validators; global state in singleton providers handling per-request data.

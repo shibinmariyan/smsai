@@ -55,7 +55,7 @@ test("a reference listed but missing, and a reference file not listed, are error
 
 test("reference verified must be a boolean", () => {
   const dir = copy();
-  edit(join(dir, "stack-python", "references", "fastapi.md"), '"verified": false', '"verified": "no"');
+  edit(join(dir, "stack-python", "references", "fastapi.md"), /"verified": (true|false)/, '"verified": "no"');
   assert.match(errors(dir), /fastapi\.md: "verified" must be a boolean/);
 });
 
@@ -89,6 +89,9 @@ test("name must match the folder; a bad front matter is reported with its path",
 
 test("unverifiedReferences lists references whose verified is not true", () => {
   const dir = copy();
+  // the fixture sets its own state: fastapi unverified, whatever the shipped templates say today
+  const fastapi = join(dir, "stack-python", "references", "fastapi.md");
+  writeFileSync(fastapi, readFileSync(fastapi, "utf8").replace('"verified": true', '"verified": false'));
   const all = unverifiedReferences(dir);
   assert.ok(all.some((r) => r.skill === "stack-python" && r.reference === "fastapi"), "fixture: fastapi starts unverified");
   edit(join(dir, "stack-python", "references", "fastapi.md"), '"verified": false', '"verified": true');

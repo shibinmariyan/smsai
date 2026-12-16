@@ -3,9 +3,9 @@
   "schema": 1,
   "skill": "stack-python",
   "reference": "flask",
-  "written_for": "Flask 3.x with Werkzeug 3; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "not checked: Flask 3.x is current (latest 3.1.3, https://flask.palletsprojects.com/en/stable/changes/) but the Werkzeug 3 requirement was not confirmed from source"
+  "written_for": "Flask 3.1 with Werkzeug 3.1+; reviewed each SMSAI release",
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://flask.palletsprojects.com/en/stable/changes/ (3.1.0 requires Werkzeug >= 3.1, drops Python 3.8; FLASK_ENV and before_first_request removed in 2.3); latest release seen: 3.1.3 (2026-02-18)"
 }
 ---
 # Flask
@@ -18,6 +18,7 @@
 - Return consistent JSON errors with `errorhandler`; set correct status codes.
 - Sessions and cookies: set `Secure`, `HttpOnly` and `SameSite`; enable CSRF protection for form posts.
 - Templates autoescape; do not mark user content `|safe`.
+- `FLASK_ENV`, `app.env` and `before_first_request` are removed; run setup in the factory and enable debug with `--debug`.
 - Run behind a production server (Gunicorn or similar), never the development server.
 - Tests: use the test client and an app created by the factory with test config; isolate the database per test.
 

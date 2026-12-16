@@ -3,9 +3,9 @@
   "schema": 1,
   "skill": "stack-js-ts",
   "reference": "react",
-  "written_for": "React 18/19; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "not checked: React 19 is current (19.3.1, https://github.com/facebook/react/releases) but React 18 support status was not confirmed from source; releases page is paginated"
+  "written_for": "React 19; reviewed each SMSAI release",
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://react.dev/versions (React 19 current, 18 only as archived docs 18.react.dev; support status of 18 not stated, so not covered); latest release seen: 19.3.0"
 }
 ---
 # React
@@ -20,6 +20,6 @@
 - Accessibility: semantic elements, labels for inputs, keyboard support, focus management for dialogs, alt text, sufficient contrast.
 - Avoid `dangerouslySetInnerHTML`; if unavoidable, sanitise.
 - Split large components; extract custom hooks for reusable logic. Use error boundaries around risky subtrees.
-- In React 19 follow the project's use of actions and `use`; do not adopt new APIs the project does not use.
+- Follow the project's use of actions and `use`; do not adopt new APIs the project does not use. A project still on React 18 is outside this reference: check the project's own docs.
 
 Common mistakes: missing effect dependencies, stale closures, state updates after unmount, using effects to sync state that could be derived, giant context values that re-render everything.

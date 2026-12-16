@@ -55,14 +55,22 @@ function submit(fx: Fx, run: string, rec: Partial<ControlRecord> & { attempt: st
   fx.write(rel, JSON.stringify({ schema: 1, inputs, changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [], ...rec }));
   return acceptHandoff(fx.ctx, run, rel);
 }
+/** The SEC or QA report a review handoff must produce (plan section 3, Documents); a blocked handoff has none. */
+function withReport(fx: Fx, stage: string, over: Partial<ControlRecord>): Partial<ControlRecord> {
+  const kind = stage === "security-review" ? "security-report" : stage === "qa" ? "qa-report" : null;
+  if (!kind || over.produced || over.outcome === "blocked") return over;
+  const path = stage === "qa" ? "docs/qa/QA-1.md" : "docs/security/SEC-1.md";
+  fx.write(path, `---json\n{"id":"${stage === "qa" ? "QA-1" : "SEC-1"}"}\n---\n# report\n`);
+  return { ...over, changed_paths: [...(over.changed_paths ?? []), path], produced: [{ kind, path }] };
+}
 function runStage(fx: Fx, run: string, stage: string, over: Partial<ControlRecord> = {}) {
   const s = must(stageStart(fx.ctx, run, stage));
-  return submit(fx, run, { attempt: s.attempt, ...over }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })));
+  return submit(fx, run, { attempt: s.attempt, ...withReport(fx, stage, over) }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })));
 }
 async function withChecks(fx: Fx, run: string, stage: string, over: Partial<ControlRecord>, checks: Array<{ id: string; kind?: "secret-scan" }>) {
   const s = must(stageStart(fx.ctx, run, stage));
   for (const c of checks) await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id: c.id, command: [process.execPath, "--version"], home: fx.ext, ...(c.kind ? { checkKind: c.kind } : {}) });
-  return { s, result: submit(fx, run, { attempt: s.attempt, check_runs: checks.map((c) => c.id), ...over }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }))) };
+  return { s, result: submit(fx, run, { attempt: s.attempt, check_runs: checks.map((c) => c.id), ...withReport(fx, stage, over) }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }))) };
 }
 const lldDoc = (extra: Record<string, unknown> = {}): string => serializeDocument({ id: "LLD-000001", ...extra }, "# LLD\nbody\n");
 const approveFile = (fx: Fx, path: string): void => fx.approve({ subject: "document", ref: path, sha256: hashPinnedFile(fx.dir, path)! });
@@ -105,7 +113,7 @@ test("R61: a security pass citing only the developer's check runs is rejected; w
   await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id: "sec-cmd", command: [process.execPath, "--version"], home: fx.ext });
   refused(submit(fx, run, { attempt: s.attempt, outcome: "pass", check_runs: ["sec-cmd"] }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }))), "handoff.rejected.evidence-not-own");
   await runCheck({ projectDir: fx.dir, runDir: runDirOf(fx.ctx, run), id: "sec-scan", command: [process.execPath, "--version"], home: fx.ext, checkKind: "secret-scan" });
-  const ok = must(submit(fx, run, { attempt: s.attempt, outcome: "pass", check_runs: ["sec-scan", "dev-test"] }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }))));
+  const ok = must(submit(fx, run, { attempt: s.attempt, ...withReport(fx, "security-review", { outcome: "pass" }), check_runs: ["sec-scan", "dev-test"] }, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }))));
   assert.equal(ok.message.id, "handoff.verdict-pass");
 });
 

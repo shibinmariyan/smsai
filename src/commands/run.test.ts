@@ -58,13 +58,10 @@ test("refusals print the catalog text and exit 1; usage errors exit 2", async ()
   const unstored = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
   assert.equal(unstored.code, 1);
   assert.match(unstored.out, /No plan is stored/);
-  // stored by the approval view (stdin), but not presented, not approved
+  // stored and shown by the approval view (stdin), which moves the task to waiting for approval; not approved yet
   must(await fx.cliIn(PLAN, "approval-view", "plan", "T-0001"));
   assert.equal(readFileSync(join(fx.dir, ".smsai/plans", `${hash}.md`), "utf8"), PLAN);
-  const r1 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
-  assert.equal(r1.code, 1);
-  assert.match(r1.out, /a run starts only after the plan is shown and approved/);
-  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  assert.match(must(await fx.cli("tasks")), /T-0001 {2}waiting for approval/);
   const r2 = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash);
   assert.equal(r2.code, 1);
   assert.match(r2.out, /Nothing starts before approval/);
@@ -136,7 +133,10 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   git(fx.dir, "add", "src/index.js");
 
   // security-review and qa cite real `smsai check` runs of confirmed commands
-  await submit("security-review", { outcome: "pass" }, async () => {
+  // each review ends with its report, which the handoff produces (plan section 3, Documents)
+  const report = (id: string) => `---json\n{"id":"${id}","title":"${id}"}\n---\n# Report\n\n## Round 1\n\npass\n`;
+  fx.write("docs/security/SEC-000001.md", report("SEC-000001"));
+  await submit("security-review", { outcome: "pass", changed_paths: ["docs/security/SEC-000001.md"], produced: [{ kind: "security-report", path: "docs/security/SEC-000001.md" }] }, async () => {
     const c1 = await fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
     assert.equal(c1.code, 0, c1.out + c1.err);
     const scan = await fx.cli("check", "--secret-scan", "--id", "sec-scan");
@@ -145,7 +145,8 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
     assert.equal((await fx.cli("check", "--secret-scan", "--", "npm", "test")).code, 2, "the scan runs no command");
     return ["sec-1", "sec-scan"];
   });
-  const qa = await submit("qa", { outcome: "pass" }, async () => {
+  fx.write("docs/qa/QA-000001.md", report("QA-000001"));
+  const qa = await submit("qa", { outcome: "pass", changed_paths: ["docs/qa/QA-000001.md"], produced: [{ kind: "qa-report", path: "docs/qa/QA-000001.md" }] }, async () => {
     const c2 = await fx.cli("check", "--id", "qa-1", "--", "npm", "run", "test");
     assert.equal(c2.code, 0, c2.out + c2.err);
     return ["qa-1"];

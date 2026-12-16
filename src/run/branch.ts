@@ -58,11 +58,13 @@ export function confirmedFacts(projectDir: string): ConfirmedFacts {
   }
 }
 
-/** Lowercase ASCII words joined by "-", at most SLUG_MAX characters, no leading or trailing "-". */
+/** Lowercase ASCII words joined by "-", at most SLUG_MAX characters cut at a word boundary, no leading or trailing "-". A single word longer than SLUG_MAX is cut hard. */
 export function slugOf(text: string): string {
   const first = text.split(/\r?\n/)[0] ?? "";
   const s = first.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "");
-  return s.slice(0, SLUG_MAX).replace(/-+$/, "");
+  if (s.length <= SLUG_MAX) return s.replace(/-+$/, "");
+  const cut = s.lastIndexOf("-", SLUG_MAX); // a word ending exactly at SLUG_MAX is kept whole
+  return s.slice(0, cut > 0 ? cut : SLUG_MAX).replace(/-+$/, "");
 }
 
 /** Fill the pattern's `{task}` and `{slug}`; any other placeholder is an error. Returns the name or the problem. */

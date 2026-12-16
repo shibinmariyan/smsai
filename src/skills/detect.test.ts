@@ -122,7 +122,7 @@ test("rule 6: a reference for an older major is flagged; unreadable versions say
   };
   const react = (f: ReturnType<typeof flags>) => f.filter((x) => x.reference === "react");
   assert.equal(react(flags({ react: "^20.0.0" }))[0]?.status, "reference-older");
-  assert.match(react(flags({ react: "^20.0.0" }))[0]!.message, /written for React 18\/19; the project declares 20/);
+  assert.match(react(flags({ react: "^20.0.0" }))[0]!.message, /written for React [\d/]+; the project declares 20/);
   assert.deepEqual(react(flags({ react: "^19.0.0" })), []);
   assert.deepEqual(react(flags({ react: "^17.0.0" })), []);
   assert.equal(react(flags({ react: ">=18" }))[0]?.status, "unknown");

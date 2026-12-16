@@ -14,6 +14,7 @@ import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type 
 import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from "./clearance.ts";
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
+import { traceProblems } from "./trace.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
 import { seal } from "./integrity.ts";
 import { msg } from "./messages.ts";
@@ -440,6 +441,13 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const cites = checkCitations(rec, runDir, { projectDir: ctx.projectDir, knownId: ctx.knownId });
     if (cites.length > 0) return reject(msg("handoff.rejected.citation", { stage: attempt.stage, count: cites.length, first: `${cites[0]!.at}: ${cites[0]!.message}` }), cites);
 
+    // 6c. The traceability gate (R33) at the end of the stage; the phase depends on the stage (trace.ts). A QA pass is cleared
+    // only when every acceptance criterion has a test that passed under the QA attempt's own `smsai check` run.
+    if (rec.outcome === "done" || rec.outcome === "pass") {
+      const trace = traceProblems({ projectDir: ctx.projectDir, runDir, stage: attempt.stage, attempt: attempt.id, checkRuns: rec.check_runs });
+      if (trace.length > 0) return reject(msg("handoff.rejected.trace", { stage: attempt.stage, count: trace.length, first: oneLine(trace[0]!.message, 200) }), trace);
+    }
+
     // 7. A pass rests on observed evidence only: every cited `smsai check` run passed (R46, R47). Plan section 8
     // item 20 requires the reviewer's own check runs for QA and security review only; other reviews (db-alignment,
     // db-review) rest on citations. Not yet enforced: that the runs come from this attempt, and that a security pass
@@ -465,6 +473,15 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     // 8. The user has seen the injection flags.
     if (rec.injection_flags.length > 0 && !ctx.approvals.isApproved({ subject: "flags", ref: attempt.id, sha256: flagsHash(rec.injection_flags), task: task.id, run })) {
       return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), rec.injection_flags.map((f) => ({ code: "injection-flag", at: `${f.file}:${f.line}`, message: f.summary })));
+    }
+
+    // 8b. Security review and QA end with their report (plan section 3, Documents: SEC and QA reports, one section per round).
+    // A blocked handoff has no verdict, so no round to record.
+    if (item.kind === "review" && rec.outcome !== "blocked" && ["security-review", "qa"].includes(attempt.stage)) {
+      const kind = contract.produces[0] ?? "";
+      if (kind && !(rec.produced ?? []).some((d) => d.kind === kind)) {
+        return reject(msg("handoff.rejected.no-report", { stage: attempt.stage, kind }), [{ code: "no-report", at: "produced", message: `no ${kind} document is listed as produced` }]);
+      }
     }
 
     // 9. A QA pass is the clearance (plan section 3): it must rest on one staged tree, the one the security review passed on.

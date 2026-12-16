@@ -7,12 +7,13 @@ import { runCheck, CheckError, type CheckResult } from "../gates/check.ts";
 import { runSecretScanCheck } from "../gates/secret-scan-run.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
 import {
-  addQuestion, approvalView, lastShownBody, loadDocuments, recordView, reindex as reindexDocs, renderApprovalView, QUESTIONS_FILE,
+  addQuestion, allocateId, approvalView, lastShownBody, loadDocuments, recordView, reindex as reindexDocs, renderApprovalView, QUESTIONS_FILE,
 } from "../documents/index.ts";
 const QUESTION_PRIORITIES_LIST = ["blocker", "high", "normal"] as const;
 import type { InitFacts } from "../init/scan.ts";
 import { estimateCost, loadPricing, readClaudeCodeUsage, tokensByModel, sumTokens, type UsageRequest } from "../usage/index.ts";
-import { flagsHash, type ControlRecord } from "../run/index.ts";
+import { flagsHash, loadTasks, taskEventCommand, type ControlRecord } from "../run/index.ts";
+import { DOC_TYPES, type DocType } from "../documents/types.ts";
 import { checkControlShape } from "../run/handoff.ts";
 import { assumptionHash } from "../run/gating.ts";
 import { activeRun } from "./run.ts";
@@ -119,6 +120,10 @@ export const approvalViewCmd: Handler = (args, io) => {
       writeFileSync(planPath(project, h), text);
       recordShown(io, project, { subject: "plan", ref: task, sha256: h }, now);
     });
+    // Showing the plan is what moves a task from planning to waiting for approval (plan sections 2 and 3). Only a task that is
+    // planning moves: a plan shown again, or a re-plan after a stop, leaves the status as it is.
+    const t = loadTasks(smsaiDir).tasks.find((x) => x.id === task);
+    if (t?.status === "planning") taskEventCommand(runnerContext(io, project, "smsai approval-view"), task, "plan-presented");
     io.out(`Approval view: plan of ${task}\nPlan hash (sha256): ${h}\n\n${text.trimEnd()}\n`);
     return 0;
   }
@@ -145,6 +150,17 @@ export const approvalViewCmd: Handler = (args, io) => {
     return view;
   });
   io.out(values.json ? JSON.stringify(out, null, 2) : renderApprovalView(out).trimEnd());
+  return 0;
+};
+
+/** `smsai next-id <TYPE>`: the runner allocates every document number (plan section 3, ids); agents never pick one. */
+export const nextId: Handler = (args, io) => {
+  const { values, positionals } = parse(args, {});
+  const type = requireArg(positionals[0], `document type (${DOC_TYPES.join(", ")})`);
+  if (!(DOC_TYPES as readonly string[]).includes(type)) throw new UsageError(`the document type must be one of ${DOC_TYPES.join(", ")}, not "${type}"`);
+  const project = projectDirOf(values);
+  const id = allocateId(docsDirOf(project), join(project, ".smsai"), type as DocType, { command: "smsai next-id" });
+  io.out(values.json ? JSON.stringify({ id }) : id);
   return 0;
 };
 

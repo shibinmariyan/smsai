@@ -2,14 +2,16 @@
 // commit per task. It refuses unless the QA clearance exists and the staged tree is exactly the cleared tree, runs the
 // commit gate (paths, secrets, debug code), commits with hooks off, records the commit against the clearance, and writes
 // the PR description. Nothing is pushed. A change after the clearance voids it.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { loadRunState, recordTransition, type RunState } from "../core/tracker.ts";
 import { MANDATORY_STAGES } from "../config/index.ts";
 import { commitGate, findCommitForClearance, type Refusal as GateRefusal } from "../gates/commit-gate.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
-import { currentBranch, GitError, tryRevParse, trialMerge } from "../git/git.ts";
+import { currentBranch, GitError, stagedFiles, tryRevParse, trialMerge } from "../git/git.ts";
+import { excluder } from "../gates/tree-hash.ts";
+import { safeRelative } from "./inputs.ts";
 import { loadLedger, saveLedger, type Clearance } from "./attempts.ts";
 import { confirmedFacts } from "./branch.ts";
 import { checkSmall } from "./trivial.ts";
@@ -54,6 +56,38 @@ function generatedLockPaths(projectDir: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** Every path the run's accepted handoffs list: `changed_paths` and the documents they `produced`. */
+export function listedPaths(runDir: string): Set<string> {
+  const out = new Set<string>();
+  const dir = join(runDir, "handoffs");
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+    try {
+      const r = JSON.parse(readFileSync(join(dir, f), "utf8")) as { changed_paths?: unknown; produced?: unknown };
+      const add = (p: unknown): void => {
+        const n = typeof p === "string" ? safeRelative(p) : null;
+        if (n) out.add(n);
+      };
+      if (Array.isArray(r.changed_paths)) r.changed_paths.forEach(add);
+      if (Array.isArray(r.produced)) r.produced.forEach((d) => add((d as { path?: unknown })?.path));
+    } catch {
+      /* an unreadable record lists nothing; the integrity check reports it */
+    }
+  }
+  return out;
+}
+
+/**
+ * Staged paths that no accepted handoff lists (plan section 8 item 18). Paths the runner writes itself are not an
+ * agent's claim and are left out: the document indexes and the SEC and QA reports (the clearance exclusions) and the
+ * question register. The PR description is refused by the commit gate, as are paths in `generated.lock` and under `.smsai/` are refused by the commit gate, not here.
+ */
+export function unlistedStaged(repo: string, runDir: string, exclusions: readonly string[], docs: string): string[] {
+  const listed = listedPaths(runDir);
+  const runnerOwned = excluder([...exclusions, `${docs}open-questions.md`, `${docs}PR_DESCRIPTION.md`, "docs/PR_DESCRIPTION.md"]);
+  return stagedFiles(repo).filter((p) => !listed.has(p) && !runnerOwned(p) && !p.startsWith(".smsai/") && !generatedLockPaths(repo).includes(p));
 }
 
 /** The run's recorded sequence: every row finished, reviews passed, nothing mandatory skipped (plan section 8 item 3). */
@@ -174,6 +208,10 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       const problems = sequenceProblems(loaded.state);
       if (problems.length > 0) return refuse(msg("commit.refused.sequence", { run: active.run, first: problems[0]! }), problems.map((m) => ({ code: "sequence", message: m })));
 
+      const unlisted = unlistedStaged(repo, loaded.runDir, clearance.exclusions, projectLayout(repo).docs);
+      if (unlisted.length > 0) {
+        return refuse(msg("commit.refused.unlisted", { count: unlisted.length, paths: unlisted.length > 5 ? `${unlisted.slice(0, 5).join(", ")} and ${unlisted.length - 5} more` : unlisted.join(", ") }), unlisted.slice(0, 20).map((p) => ({ code: "unlisted", at: p, message: "staged, but no accepted handoff lists it" })));
+      }
       const tree = currentTree(repo, clearance.exclusions);
       if (!tree.ok && tree.kind === "unstaged") return refuse(msg("commit.refused.gate", { first: tree.reason }), [{ code: "unstaged", message: tree.reason }]);
 
