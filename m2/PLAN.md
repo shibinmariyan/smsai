@@ -43,9 +43,10 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 
 ## Open items (need a decision or verification before release)
 
-- The 25 `written_for` version claims are unverified (see above).
-- Drafts with no source in the plan: the severity scale and pass rule in `security-review`, and the non-security
-  severity scale in `bug-report`. They need the user's approval, or a section 3 rule to cite.
+- `written_for` claims: 11 verified with sources; 8 outdated and 6 not checked (2026-12-16 check). The release
+  check fails until they are rewritten or confirmed.
+- Approved by the user 2026-12-16 ("M2 is approved"): the severity scale and pass rule in `security-review` and the
+  non-security severity scale in `bug-report` (previously drafts with no source in the plan).
 - `handoff` describes the control record from section 3 in prose; check it against what `smsai handoff check` validates.
 - Not written: topic-skill references (section 5 names the families, not the content); the UI and graphics group
   (`ui-styling`, `ui-animation-graphics`, `ml-in-apps`), which the M2 row does not name; other stacks (decision S4).
