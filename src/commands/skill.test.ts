@@ -183,7 +183,9 @@ test("R51: size targets and bad front matter refuse; a skill that claims a permi
   assert.equal((await run(fx, "add", claim, "--role", "dev-1", "--hash", hash)).code, 0);
   const after = snapshot(fx.dir);
   const changed = Object.keys(after).filter((k) => before[k] !== after[k]).sort();
-  assert.deepEqual(changed, [".smsai/skills/project/claim-skill/SKILL.md", ".smsai/smsai.json"]);
+  // add now runs sync: the role's agent definition and the skill's host file change, the lock follows; settings do not
+  assert.deepEqual(changed, [".claude/agents/smsai-dev-1.md", ".claude/skills/smsai-claim-skill/SKILL.md", ".smsai/generated.lock", ".smsai/skills/project/claim-skill/SKILL.md", ".smsai/smsai.json"]);
+  assert.equal(after[".claude/settings.json"], before[".claude/settings.json"]);
 });
 
 test("R51: editing an added skill makes it 'changed'; adding it again with the new hash restores it; remove drops a role, then the skill", async () => {

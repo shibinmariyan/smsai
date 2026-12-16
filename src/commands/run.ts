@@ -5,10 +5,10 @@ import { join, resolve } from "node:path";
 import { verifyLog, logDir } from "../core/audit-log.ts";
 import { parseJson } from "../core/json-file.ts";
 import {
-  abortTask, acceptHandoff, addTask, getStatus, loadTasks, resumeRun, reportBlocker, runStart, stageStart, taskEventCommand,
+  abortTask, acceptHandoff, addTask, getStatus, loadTasks, replanRun, resumeRun, reportBlocker, runStart, stageStart, taskEventCommand,
   type PlanProfile, type TaskEvent,
 } from "../run/index.ts";
-import { approvedPlanTier, FULL_HASH, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
+import { approvedPlanRecord, approvedPlanTier, FULL_HASH, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
 
 const NO_PROFILE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
 /** Events a model may report through `smsai task`; accept, abort and the commit's own events are not among them. */
@@ -102,7 +102,30 @@ export const runCmd: Handler = (args, io) => {
     const r = resumeRun(runnerContext(io, projectDirOf(values), "smsai run resume"));
     return print(io, values.json, r);
   }
-  throw new UsageError("usage: smsai run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>] | run resume");
+  if (sub === "replan") {
+    // After an R49 stop: the Lead showed a new plan (`approval-view plan`), the user approved it with its tier, and the runner applies it.
+    const { values } = parse(rest, { task: { type: "string" }, tier: { type: "string" }, "plan-hash": { type: "string" }, profile: { type: "string" } });
+    const project = projectDirOf(values);
+    const planHash = requireArg(values["plan-hash"], "--plan-hash <sha256 printed by approval-view plan>");
+    if (!FULL_HASH.test(planHash)) throw new UsageError("--plan-hash must be a full SHA-256 in hex");
+    const task = requireArg(values.task, "--task");
+    const tier = requireArg(values.tier, "--tier");
+    const stored = planPath(project, planHash);
+    if (!existsSync(stored) || sha256(readFileSync(stored)) !== planHash) {
+      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task}\` (plan text on stdin); the runner stores what it shows.`));
+    }
+    const approval = approvedPlanRecord(io, project, task, planHash);
+    if (approval && approval.tier !== tier) {
+      return print(io, values.json, refusal("run.tier-not-approved", approval.tier === undefined
+        ? `The plan of ${task} was approved without a tier; the user approves it again with its tier (\`smsai approve plan ${task} --hash <h> --tier <tier>\`).`
+        : `The plan of ${task} was approved for the ${approval.tier} tier, not ${tier}.`));
+    }
+    // A run's profile is the Lead's reading of the plan; without a new one the run's own profile is kept (and the stages it lacks stay missing).
+    const profile = values.profile ? (parseJson(values.profile, "--profile") as PlanProfile) : null;
+    const r = replanRun(runnerContext(io, project, "smsai run replan"), { task, tier, planHash, profile: profile ?? undefined, approvedAt: approval?.at ?? "" });
+    return print(io, values.json, r, r.ok ? [r.tracker.trimEnd()] : []);
+  }
+  throw new UsageError("usage: smsai run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>] | run replan --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>] | run resume");
 };
 
 export const stage: Handler = (args, io) => {

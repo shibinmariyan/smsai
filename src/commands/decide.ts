@@ -1,9 +1,13 @@
 // Decision commands: `approve`, `skip`, `accept` (plan section 8, item 17). They are on the host's ask list and never
 // allowed, and each carries the decision in its own arguments. An approval counts only for a hash whose view was shown first.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseDocument } from "../docs/frontmatter.ts";
 import { appendEvent } from "../core/audit-log.ts";
 import { TIER_NAMES } from "../config/team.ts";
 import { loadDocuments, parseId, staleApprovals, wasShown, writeApproval, writeReapproval } from "../documents/index.ts";
+import { assumptionHash } from "../run/gating.ts";
+import { resolveInside, safeRelative } from "../run/inputs.ts";
 import { acceptCurrentRecords, acceptTask, skipStage, withRunner, loadTasks } from "../run/index.ts";
 import {
   addApprovalRecord, cliMessage, docsDirOf, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName,
@@ -41,7 +45,9 @@ export const approve: Handler = (args, io) => {
     return print(io, values.json, r);
   }
 
-  const id = requireArg(first, "document id, `plan <task>` or `flags <attempt>`");
+  if (first === "assumption") return approveAssumption(io, project, requireArg(second, "`<document path>#<A-id>`"), hash, values.json);
+
+  const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>` or `assumption <path>#<A-id>`");
   if (!parseId(id)) throw new UsageError(`${id} is not a document id (BRD-000123), nor plan or flags`);
   const doc = loadDocuments(docsDirOf(project)).docs.find((d) => d.id === id);
   if (!doc) return print(io, values.json, refusal("approve.unknown-doc", `There is no document ${id}.`));
@@ -76,6 +82,40 @@ export const approve: Handler = (args, io) => {
   });
   return print(io, values.json, r);
 };
+
+/**
+ * The user accepts one assumption of a document as stated (R61, plan section 3). Pinned to the assumption's words (`assumptionHash`):
+ * an edit to the assumption voids the acceptance, and only a hash `approval-view <document>` printed counts.
+ */
+function approveAssumption(io: Parameters<Handler>[1], project: string, ref: string, hash: string, json: boolean | undefined): number {
+  const at = ref.lastIndexOf("#");
+  const path = at > 0 ? safeRelative(ref.slice(0, at)) : null;
+  const aid = at > 0 ? ref.slice(at + 1) : "";
+  if (!path || !/^A-\d{3,}$/.test(aid)) throw new UsageError("an assumption is named `<project-relative document path>#A-nnn`, as `smsai approval-view <document>` prints it");
+  const real = resolveInside(project, path);
+  if (!real) return print(io, json, refusal("approve.unknown-assumption", `There is no document ${path}.`));
+  let meta: Record<string, unknown>;
+  try {
+    meta = parseDocument(readFileSync(real, "utf8"), path).meta;
+  } catch {
+    return print(io, json, refusal("approve.unknown-assumption", `${path} has no readable front matter, so it has no assumptions.`));
+  }
+  const found = (Array.isArray(meta["assumptions"]) ? (meta["assumptions"] as Array<Record<string, unknown>>) : []).find((a) => a && a["id"] === aid);
+  if (!found) return print(io, json, refusal("approve.unknown-assumption", `${path} has no assumption ${aid}.`));
+  const str = (k: string): string => (typeof found[k] === "string" ? (found[k] as string) : "");
+  const current = assumptionHash({ id: aid, text: str("text"), affects: str("affects"), confirm: str("confirm") });
+  if (current !== hash) return print(io, json, refusal("approve.hash-mismatch", `${ref} now has hash ${current}, not ${hash}; the assumption changed. Show it again with \`smsai approval-view ${path}\`.`));
+  if (!wasShownRecord(io, project, "assumption", ref, hash)) {
+    return print(io, json, refusal("approve.not-shown", `${ref} was never shown at this hash. Run \`smsai approval-view ${path}\` first; an approval counts only for a view the runner printed.`));
+  }
+  const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
+    const task = loadTasks(rt.smsaiDir).tasks.find((t) => t.run !== undefined && ["running", "waiting for user"].includes(t.status))?.id ?? "";
+    addApprovalRecord(io, project, { subject: "assumption", ref, sha256: hash, task, ...(task ? { run: `run-${task}` } : {}) }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", ...(task ? { task } : {}), detail: { subject: "assumption", ref, hash: hash.slice(0, 16), by: userName(io) } }, rt.now);
+    return { ok: true as const, message: cliMessage("approve.recorded", `Accepted assumption ${aid} of ${path} at ${hash.slice(0, 12)}: ${str("text").replace(/\s+/g, " ").slice(0, 100)}`) };
+  });
+  return print(io, json, r);
+}
 
 export const skip: Handler = (args, io) => {
   const { values, positionals } = parse(args, { reason: { type: "string" }, run: { type: "string" } });

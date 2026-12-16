@@ -18,6 +18,26 @@ export interface DiffLine {
   text: string;
 }
 
+export interface AssumptionView {
+  id: string;
+  text: string;
+  affects: string;
+  confirm: string;
+  /** What the document declares: open, confirmed (with evidence) or answered (with a question). The runner re-checks these when a stage starts. */
+  status: string;
+  evidence?: string;
+  question?: string;
+  ref?: string;
+  hash?: string;
+}
+
+/** How a caller names and hashes assumptions (the runner owns the hash, `assumptionHash` in src/run/gating.ts). */
+export interface AssumptionNaming {
+  /** Project-relative path of the document. */
+  relPath: string;
+  hash(a: { id: string; text?: string; affects?: string; confirm?: string }): string;
+}
+
 export interface ApprovalView {
   path: string;
   id: string | null;
@@ -32,6 +52,8 @@ export interface ApprovalView {
   risks: string[];
   openQuestions: string[];
   markers: Marker[];
+  /** The `assumptions` of the front matter (R61). `ref` and `hash` are set when the caller says how to name and hash them; the user accepts one with `smsai approve assumption <ref> --hash <hash>`. */
+  assumptions: AssumptionView[];
   /** Null when no earlier version was given; `truncated` when the documents were too large to diff. */
   diff: { changes: DiffLine[]; truncated: boolean } | null;
 }
@@ -111,7 +133,7 @@ function lineDiff(a: string[], b: string[]): { changes: DiffLine[]; truncated: b
 }
 
 /** Build the view of one document. `lastShownBody` is the body of the version last shown to the user, if any. */
-export function approvalView(docPath: string, lastShownBody?: string): ApprovalView {
+export function approvalView(docPath: string, lastShownBody?: string, naming?: AssumptionNaming): ApprovalView {
   const doc = parseDocument(readFileSync(docPath, "utf8"), docPath);
   const lines = linesOf(doc.body);
   const headings: ApprovalView["headings"] = [];
@@ -123,6 +145,17 @@ export function approvalView(docPath: string, lastShownBody?: string): ApprovalV
     for (const m of text.matchAll(ID_RE)) ids.add(m[0]);
     for (const m of text.matchAll(MARKER_RE)) markers.push({ line: i + 1, marker: m[0], text: text.trim() });
   });
+  const assumptions: AssumptionView[] = Array.isArray(doc.meta.assumptions)
+    ? (doc.meta.assumptions as Array<Record<string, unknown>>).filter((a) => a && typeof a === "object" && typeof a.id === "string").map((a) => {
+        const str = (k: string): string => (typeof a[k] === "string" ? (a[k] as string) : "");
+        const raw = { id: a.id as string, text: str("text"), affects: str("affects"), confirm: str("confirm") };
+        return {
+          ...raw, status: str("status") || "open",
+          ...(str("evidence") ? { evidence: str("evidence") } : {}), ...(str("question") ? { question: str("question") } : {}),
+          ...(naming ? { ref: `${naming.relPath}#${raw.id}`, hash: naming.hash(raw) } : {}),
+        };
+      })
+    : [];
   return {
     path: docPath,
     id: typeof doc.meta.id === "string" ? doc.meta.id : null,
@@ -136,6 +169,7 @@ export function approvalView(docPath: string, lastShownBody?: string): ApprovalV
     risks: sectionItems(lines, /\brisks?\b/i),
     openQuestions: sectionItems(lines, /\bopen questions?\b/i),
     markers,
+    assumptions,
     diff: lastShownBody === undefined ? null : lineDiff(lastShownBody.split(/\r?\n/), doc.body.split(/\r?\n/)),
   };
 }
@@ -155,6 +189,15 @@ export function renderApprovalView(v: ApprovalView): string {
   list("Risks", v.risks);
   list("Open questions", v.openQuestions);
   list("Markers to check (assumptions, unknowns, to confirm)", v.markers.map((m) => `line ${m.line}: ${m.text}`));
+  out.push("Assumptions (R61: an assumption nobody confirmed, answered or accepted blocks the stages that build on this document):");
+  if (v.assumptions.length === 0) out.push("  (none declared)");
+  for (const a of v.assumptions) {
+    out.push(`  - ${a.id} [declared ${a.status}${a.evidence ? `: ${a.evidence}` : ""}${a.question ? `: ${a.question}` : ""}]: ${a.text}`);
+    if (a.affects) out.push(`      affects: ${a.affects}`);
+    if (a.confirm) out.push(`      to confirm: ${a.confirm}`);
+    if (a.ref && a.hash) out.push(`      accept: smsai approve assumption ${a.ref} --hash ${a.hash}`);
+  }
+  out.push("");
   if (v.diff === null) out.push("Changes since the last version shown: none shown before.");
   else if (v.diff.truncated) out.push("Changes since the last version shown: too large to diff; read the whole document.");
   else list("Changes since the last version shown", v.diff.changes.map((c) => `${c.op} ${c.line}: ${c.text}`));

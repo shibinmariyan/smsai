@@ -13,7 +13,7 @@ export const HOME_SECRETS = ["~/.ssh/**", "~/.aws/**", "~/.git-credentials", "~/
 
 /** The runner's non-decision commands (plan section 7 and the command list in `smsai --help`). */
 export const RUNNER_ALLOW = [
-  "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)",
+  "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)", "Bash(smsai run replan:*)",
   "Bash(smsai stage start:*)", "Bash(smsai stage block:*)", "Bash(smsai handoff check:*)",
   "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",

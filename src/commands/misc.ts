@@ -1,6 +1,6 @@
 // `check`, `reindex`, `approval-view`, `question add`, `pr-doc`, `usage`.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { withLock } from "../core/lock.ts";
 import { readJson } from "../core/json-file.ts";
 import { runCheck, CheckError, type CheckResult } from "../gates/check.ts";
@@ -14,6 +14,7 @@ import type { InitFacts } from "../init/scan.ts";
 import { estimateCost, loadPricing, readClaudeCodeUsage, tokensByModel, sumTokens, type UsageRequest } from "../usage/index.ts";
 import { flagsHash, type ControlRecord } from "../run/index.ts";
 import { checkControlShape } from "../run/handoff.ts";
+import { assumptionHash } from "../run/gating.ts";
 import { activeRun } from "./run.ts";
 import {
   docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
@@ -136,8 +137,11 @@ export const approvalViewCmd: Handler = (args, io) => {
   const path = doc?.path ?? resolve(project, first);
   if (!existsSync(path)) return print(io, values.json, refusal("view.unknown", `There is no document ${first}.`));
   const out = withLock(smsaiDir, { command: "smsai approval-view" }, () => {
-    const view = approvalView(path, doc ? lastShownBody(smsaiDir, doc.id) : undefined);
+    const relPath = relative(project, path).split("\\").join("/");
+    const view = approvalView(path, doc ? lastShownBody(smsaiDir, doc.id) : undefined, { relPath, hash: assumptionHash });
     recordView(smsaiDir, view, now.toISOString());
+    // Each assumption shown is recorded at its hash, so the user's acceptance counts only for what was on screen (R45).
+    for (const a of view.assumptions) if (a.ref && a.hash) recordShown(io, project, { subject: "assumption", ref: a.ref, sha256: a.hash }, now);
     return view;
   });
   io.out(values.json ? JSON.stringify(out, null, 2) : renderApprovalView(out).trimEnd());

@@ -17,6 +17,8 @@ import {
   type Handler, type Io,
 } from "./common.ts";
 import type { Problem } from "../run/index.ts";
+import { ADAPTERS } from "./setup.ts";
+import { SetupError, readLock, syncProject } from "../setup/index.ts";
 import {
   addUserSkill, inspectUserSkill, loadCatalog, packSkillNames, releaseCheck, removeUserSkill, resolveRole, suggestSkills,
   userSkillRecords, verifyUserSkills, type Suggestions,
@@ -80,6 +82,26 @@ function suggestLines(s: Suggestions): string[] {
   return L;
 }
 
+/**
+ * Regenerate the host files after a skill add or remove (plan section 5: "runs `smsai sync`"). The plan says "for that role only";
+ * sync is project-wide but idempotent, so every file other than the role's agent definition and the skill's own files comes out
+ * "unchanged". Hand-edited generated files are skipped with a note, as with `smsai sync`. Returns the lines to print and whether sync stopped.
+ */
+function syncAfter(project: string): { lines: string[]; ok: boolean; data: unknown } {
+  if (!readLock(project)) return { lines: ["sync: skipped, no .smsai/generated.lock (run `smsai setup`, then `smsai sync`)"], ok: true, data: { skipped: "no-lock" } };
+  try {
+    const r = syncProject({ projectDir: project, adapters: ADAPTERS });
+    const lines = ["sync:"];
+    for (const a of r.plan.actions) if (a.op !== "unchanged") lines.push(`  ${a.op} ${a.target} (${a.kind}, ${a.why})`);
+    for (const c of r.plan.conflicts) lines.push(`  ${c.severity === "stop" ? "refused" : "note"}: ${c.target}: ${c.message}`);
+    const ok = !r.plan.conflicts.some((c) => c.severity === "stop");
+    return { lines, ok, data: r.plan };
+  } catch (e) {
+    if (e instanceof SetupError) return { lines: [`sync failed: ${e.message}`], ok: false, data: { error: e.message } };
+    throw e;
+  }
+}
+
 export const skill: Handler = (args, io) => {
   const [sub, ...rest] = args;
   switch (sub) {
@@ -136,7 +158,9 @@ export const skill: Handler = (args, io) => {
       if (!values.hash) return print(io, values.json, refusal("skill.hash-missing", "Pass the hash of the skill you approved with --hash.", [prob(`hash of this skill: ${insp.sha256}`)]));
       if (values.hash !== insp.sha256) return print(io, values.json, refusal("skill.hash-mismatch", "The skill differs from the one that was approved.", [prob(`hash of this skill: ${insp.sha256}`)]));
       const r = withLock(join(project, ".smsai"), { command: "smsai skill add" }, () => addUserSkill(project, insp, roles));
-      return done(io, values.json, "skill.added", `skill add: ${r.name} ${r.replaced ? "replaced" : "added"} for ${r.roles.join(", ")}. Run \`smsai sync\` to load it.`, info, { ...r });
+      const sy = syncAfter(project);
+      const code = done(io, values.json, "skill.added", `skill add: ${r.name} ${r.replaced ? "replaced" : "added"} for ${r.roles.join(", ")}.`, [...info, ...sy.lines], { ...r, sync: sy.data });
+      return sy.ok ? code : 1;
     }
     case "remove": {
       const { values, positionals } = parse(rest, { role: { type: "string" } });
@@ -150,7 +174,9 @@ export const skill: Handler = (args, io) => {
       }
       const r = withLock(join(project, ".smsai"), { command: "smsai skill remove" }, () => removeUserSkill(project, positionals[0]!, role));
       if (!r.ok) return print(io, values.json, refusal("skill.not-removed", r.reason));
-      return done(io, values.json, "skill.removed", `skill remove: ${r.name} ${r.deleted ? "removed" : `kept for ${r.remainingRoles.join(", ")}`}. Run \`smsai sync\` to update the hosts.`, [], { ...r });
+      const sy = syncAfter(project);
+      const code = done(io, values.json, "skill.removed", `skill remove: ${r.name} ${r.deleted ? "removed" : `kept for ${r.remainingRoles.join(", ")}`}.`, sy.lines, { ...r, sync: sy.data });
+      return sy.ok ? code : 1;
     }
     case "list": {
       const { values } = parse(rest, {});

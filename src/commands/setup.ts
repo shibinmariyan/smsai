@@ -7,12 +7,13 @@ import { verifyLog } from "../core/audit-log.ts";
 import { checkContent } from "../content/content.ts";
 import { checkDownstream, verifyApprovals } from "../documents/index.ts";
 import { claudeCodeAdapter, CLAUDE_CODE, developerWrites } from "../hosts/claude-code/adapter.ts";
+import { skippedUserSkills } from "../hosts/claude-code/skills.ts";
 import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
 import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
 
-const ADAPTERS = [claudeCodeAdapter];
+export const ADAPTERS = [claudeCodeAdapter];
 
 function printPlan(io: Io, plan: Plan, diffs: boolean): void {
   for (const a of plan.actions) {
@@ -127,6 +128,10 @@ export const doctor: Handler = (args, io) => {
   // 2. Install: hand edits, missing or stale files.
   const inst = inspectInstall({ projectDir: project, adapters: ADAPTERS });
   for (const f of inst.findings) findings.push({ severity: "stop", source: "install", message: f.message, file: f.target });
+
+  // 2b. User skills (plan section 5 "Changes"): a changed or missing one is not loaded, and the report says so. This is a
+  // warning, not a stop: the project is consistent and safe, the skill is simply skipped until `smsai skill add` is run again.
+  for (const u of skippedUserSkills(project)) findings.push({ severity: "warn", source: "skills", message: u.message });
 
   // 3. Team config and the writable paths the settings could not turn into rules.
   let team: TeamConfig | null = null;

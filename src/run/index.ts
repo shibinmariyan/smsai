@@ -13,3 +13,4 @@ export { renderReport, reportRel, type ReportExtras } from "./report.ts";
 export { commitTask, type CommitInput, type Committed } from "./commit.ts";
 export { clearanceExclusions, currentTree } from "./clearance.ts";
 export type { Clearance } from "./attempts.ts";
+export { replanRun, TIER_MOVES, type ReplanInput, type Replanned } from "./replan.ts";

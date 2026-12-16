@@ -161,6 +161,13 @@ export function approvedPlanTier(io: Io, projectDir: string, task: string, hash:
   return a[a.length - 1]!.tier;
 }
 
+/** The latest approval of a plan at this hash: its tier (absent when approved without one) and time; null when there is none. */
+export function approvedPlanRecord(io: Io, projectDir: string, task: string, hash: string): { tier: string | undefined; at: string } | null {
+  const a = readApprovals(approvalsPath(io, projectDir)).approvals.filter((x) => x.subject === "plan" && x.ref === task && x.sha256 === hash);
+  const last = a[a.length - 1];
+  return last ? { tier: last.tier, at: last.at } : null;
+}
+
 /** Plans the runner stored from the approval view live here, named by their own hash (the Lead cannot write `.smsai/`). */
 export const PLANS_DIR = ".smsai/plans";
 export const planPath = (projectDir: string, hash: string): string => join(projectDir, PLANS_DIR, `${hash}.md`);

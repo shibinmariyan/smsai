@@ -124,10 +124,15 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `stage.refused.inputs-missing`: report the missing input; the stage that makes it runs first, or the user supplies it.
 - `stage.refused.approval-missing`: show the approval view for the named documents and ask the user to approve; start nothing meanwhile.
 - `stage.refused.document-stale`: a document the stage builds on was edited after approval or is built on a document that a newer approved one replaces. Name it, say what the message says, and ask the user to approve the new version or re-approve; start nothing meanwhile.
-- `stage.refused.assumption-open`: list the assumptions the message names with what each affects, and ask the user to answer or accept each one (accepting is the user's decision through the approval dialog); never mark one confirmed yourself. The stage waits.
+- `stage.refused.assumption-open`: list the assumptions the message names with what each affects, and ask the user to answer or accept each one. To accept, show the document with `smsai approval-view <document path>` (it prints each assumption with its hash and the exact `smsai approve assumption <path>#<A-id> --hash <h>` line) and let the user approve in the dialog; never mark one confirmed yourself. The stage waits.
 - `stage.refused.blocker-open`: name the open blocker question and ask the user to answer or waive it; waiving turns it into a stated assumption. The stage waits.
-- `run.refused.stopped`: the run stopped earlier because a change outgrew the plan. Say so and ask the user to re-plan; start no stage.
-- `run.stopped.outgrew-plan`: stop. Tell the user which changed file needs which missing stage and that the plan must be redone with those stages (they run and are approved first, and reviews they invalidate run again). Do not continue, skip or retry the handoff.
+- `run.refused.stopped`: the run stopped earlier because a change outgrew the plan. Say so and re-plan as under `run.stopped.outgrew-plan`; start no stage.
+- `run.stopped.outgrew-plan`: stop. Tell the user which changed file needs which missing stage. Do not continue, skip or retry the handoff. To re-plan: write a new plan that has the stages the message names (with the higher tier when the current tier has no such stage: small and bug move to standard or large), show it with `smsai approval-view plan <task>` as in step 4, and ask the user to approve it with its tier. Then run `smsai run replan --task <task> --tier <tier> --plan-hash <h> --profile <json>` (the profile of the new plan, as at run start). The added stages run first, in order, and their documents are approved before later stages; the stages and reviews the change invalidates run again.
+- `run.replanned`: tell the user the stages added and the work that runs again, then start the first row that is not done, as `smsai status` shows.
+- `run.refused.replan-not-stopped`: nothing to re-plan; continue the run.
+- `run.refused.replan-plan`: show a new plan (it must differ from the current one) and ask the user to approve it again; never reuse an older approval.
+- `run.refused.replan-tier`: tell the user the tier cannot move that way (tiers only move up); show a plan on a tier that fits.
+- `run.refused.replan-lacks`: the new plan still lacks a stage; name it, fix the plan and the profile, and ask for approval again. The run stays stopped.
 - `stage.waiting-approval`: show the approval view unchanged, with the path, and ask the user to approve, request changes or stop.
 - `stage.skipped`: tell the user the stage is waived with the reason; it is never reported as passed.
 - `stage.skip-refused.mandatory`: tell the user security review and QA cannot be skipped.

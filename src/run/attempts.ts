@@ -97,6 +97,8 @@ export interface RunLedger {
   branch?: RunBranch;
   /** R49: the run stopped because a change needed stages the plan lacks; nothing continues until the user re-plans. */
   stopped?: { at: string; stage: string; missing: string[]; reasons: string[] };
+  /** Re-plans applied after R49 stops, oldest first (`smsai run replan`); `plan_hash` and `tier` above are those of the latest. */
+  replans?: Array<{ at: string; plan_hash: string; from_tier: string; tier: string; stopped_at: string; added: string[]; reopened: string[] }>;
 }
 
 export const ledgerPath = (runDir: string): string => join(runDir, "attempts.json");

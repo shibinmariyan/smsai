@@ -1,5 +1,14 @@
 ---json
 {
+  "assumptions": [
+    {
+      "affects": "<what in this document depends on it>",
+      "confirm": "<how it can be confirmed: a path:line, a smsai check run, or the question to ask the user>",
+      "id": "A-001",
+      "status": "open",
+      "text": "<the assumption, in one sentence>"
+    }
+  ],
   "brd": "BRD-nnnnnn",
   "id": "TDD-nnnnnn",
   "supersedes": [],
@@ -8,7 +17,7 @@
 ---
 # <title>
 
-Written from the approved BRD only. Every claim about the code or a library cites its source (`path:line`) or is marked `[ASSUMPTION]` or `[UNKNOWN]`.
+Written from the approved BRD only. Every claim about the code or a library cites its source (`path:line`) or is marked `[ASSUMPTION]` or `[UNKNOWN]`. Each assumption is also listed in the `assumptions` front matter above (id A-nnn, text, what it affects, how to confirm it; the runner and the user settle each before later stages build on it); delete the example entry when there are none.
 
 ## Scope
 
