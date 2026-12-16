@@ -18,6 +18,7 @@ export const RUNNER_ALLOW = [
   "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
   "Bash(smsai commit:*)",
+  "Bash(smsai skill suggest:*)", "Bash(smsai skill check:*)", "Bash(smsai skill list:*)", "Bash(smsai skill release-check:*)",
   "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
 ];
 

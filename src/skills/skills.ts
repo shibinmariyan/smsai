@@ -42,6 +42,9 @@ export interface LoadedSkills {
   issues: SkillIssue[];
 }
 
+/** Folders inside a skills folder that are not skills: user skills live in `<skills>/project/<name>/` (plan section 5). */
+export const RESERVED_SKILL_DIRS: readonly string[] = ["project"];
+
 const isDir = (p: string): boolean => existsSync(p) && statSync(p).isDirectory();
 
 function readParsed(file: string, issues: SkillIssue[]): { meta: Record<string, unknown>; body: string } | undefined {
@@ -61,7 +64,7 @@ export function loadSkills(dir: string): LoadedSkills {
   if (!isDir(dir)) return { skills, issues: [{ file: dir, severity: "error", message: "skills folder does not exist" }] };
   for (const name of readdirSync(dir).sort()) {
     const sdir = join(dir, name);
-    if (!isDir(sdir)) continue;
+    if (!isDir(sdir) || RESERVED_SKILL_DIRS.includes(name)) continue;
     const file = join(sdir, "SKILL.md");
     if (!existsSync(file)) {
       issues.push({ file: sdir, severity: "error", message: "skill folder has no SKILL.md" });

@@ -57,7 +57,7 @@ export const PROTECTED_COMMANDS: readonly ProtectedCommand[] = [
     "brew install | x", "choco install | x", "winget install | x"),
   ...cmd("P6", "is the user's decision, or changes the controls",
     "smsai approve | R-1", "smsai skip | db-review --reason x", "smsai accept | T-1", "smsai init --confirm |", "smsai db-read | Q-1",
-    "smsai upgrade |", "smsai skill add | x", "smsai skill remove | x", "smsai rule add | x", "smsai rule remove | x",
+    "smsai upgrade |", "smsai skill confirm | --hash x", "smsai skill add | x", "smsai skill remove | x", "smsai rule add | x", "smsai rule remove | x",
     "smsai policy add | x", "smsai policy remove | x"),
 ];
 

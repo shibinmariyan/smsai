@@ -14,9 +14,9 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 |---|---|---|---|
 | S1 | Process skills, stack references for Python and JS/TS, infra and topic skills (content) | `templates/skills/` | Done (content); see open items |
 | S2 | Skill loader and validator: front matter, size targets, listed references exist, `handoff` the only always-on skill; doubles as the S3 CI token check | `src/skills/` | Done |
-| S3 | Install by detection from the facts (R40, R42): `detected_by` and `triggers.paths`, platform targets, "no stack skill for <stack>", older-major-version flag (rule 6) | `src/skills/` | Not started |
+| S3 | Install by detection from the facts (R40, R42): `detected_by` and `triggers.paths`, platform targets, "no stack skill for <stack>", older-major-version flag (rule 6) | `src/skills/` | Done |
 | S4 | Per-host sync of skills and per-agent skill lists (Claude Code); the `smsai.json` `skills` schema | `src/hosts/claude-code/`, `src/config/` | Not started |
-| S5 | Release check (R38) and user skills from the chat (R51: `smsai skill add|remove`, on the ask list) | `src/skills/`, `src/commands/skill.ts` | Not started |
+| S5 | Release check (R38) and user skills from the chat (R51: `smsai skill add|remove`, on the ask list) | `src/skills/`, `src/commands/skill.ts` | Done (wiring gaps below) |
 | S6 | Content check: every skill named on an agent card exists | `src/content/` | Done |
 
 ## Choices
@@ -31,6 +31,10 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | S2 | Errors: missing or mistyped front matter, body over 2,000 or reference over 3,000 estimated tokens, unlisted or missing references, `always_on` on any skill but `handoff`, `handoff` body over its own stated 1,000-token cost, description not starting "Use". Warnings: description outside ~30–60 tokens, "Use at/before" instead of "Use when", unknown keys. Shipped skills: 0 errors, 10 warnings | Section 5 targets ("<" is a limit, "~" is a guide) |
 | S2 | The S5 release check will treat any `"verified": false` reference as a failure | The no-guesswork rule; section 5 rule 6 |
 | S6 | Skills named on agent cards (backticked names and patterns in `## Skills`) must exist; `PLANNED_SKILLS` lists the nine catalog skills not shipped yet, and a test fails when one ships so the list shrinks | Section 5 catalog. Cards' prose mentions ("every topic skill") are not checked |
+| S3 | `smsai skill suggest` (read-only, needs confirmed facts) suggests stack skills by `detected_by`, infra and topic skills by `triggers.paths`; process skills are fixed, never suggested; "no stack skill for <stack>"; platform targets only from the signals section 5 names; `skill confirm --hash` (a P6 decision, on the ask list) records `skills.installed`, `facts_sha256` and `targets` in `smsai.json` | Decision S1 (the user confirms); section 5. The `smsai.json` location is a choice: the plan only marks `skills` as config |
+| S3 | Rule-6 flag only when the project's declared major (from `^`, `~`, exact, `==`, `~=` ranges) is above every major the reference was written for; otherwise "unknown". The reference-to-dependency name map is a choice | Section 5 rule 6; no guessing of versions |
+| S5 | `smsai skill release-check` fails on validator errors, any unverified reference, secret hits, and deny-list hits (findings by file and line, never the term); the deny list is a file argument, missing is a warning unless `--require-deny-list` | R38; the plan names no deny-list path |
+| S5 | `skill check` / `skill add --hash` / `skill remove` (R51): add refuses pack-name collisions, secrets, P1 paths, oversize, symlinks and extra files, writing nothing; roles and sha256 recorded under `smsai.json` `skills.user`; risky text is a notice | R51; section 5 "Adding your own skills" |
 
 ## Open items (need a decision or verification before release)
 
@@ -41,3 +45,8 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 - Not written: topic-skill references (section 5 names the families, not the content); the UI and graphics group
   (`ui-styling`, `ui-animation-graphics`, `ml-in-apps`), which the M2 row does not name; other stacks (decision S4).
 - `owner` is the placeholder `smsai`.
+- S3/S5 wiring not done: `add` and `remove` do not run `sync` (S4: per-host skill sync, per-role); the run-start hash check
+  of user skills (`verifyUserSkills`) needs wiring in `src/run`; per-teammate approvals and the report line listing the
+  user skills each role loaded are not built.
+- R38 in CI: the deny list lives in the maintainer's local config, but releases publish from CI; how CI gets it is open.
+- Platform targets and dependency versions are recomputed at `suggest` time, not stored in `facts.json`.
