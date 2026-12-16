@@ -176,13 +176,14 @@ test("R7: dated model ids match their family entry, longest key wins", () => {
   assert.equal(findPrice(t, "famous"), null);
 });
 
-test("R7: the shipped pricing template loads and carries no invented prices", () => {
+test("R7: the shipped pricing template loads and carries only sourced prices", () => {
   const t = loadPricing();
   const entries = Object.values(t.models);
   assert.ok(entries.length > 0);
   for (const e of entries) {
-    assert.equal(e.verified, false);
-    assert.equal(e.input, null);
+    // A verified entry cites its source and date; an unverified one carries no price.
+    if (e.verified) assert.ok(e.source.startsWith("https://") && e.as_of !== null);
+    else assert.equal(e.input, null);
   }
   assert.equal(estimateCost({ "claude-sonnet-x": { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 } }, t).total, null);
 });

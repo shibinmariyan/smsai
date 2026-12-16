@@ -67,13 +67,13 @@ export function loadPricing(path: string | URL = DEFAULT_PRICING_PATH): PricingT
   return { version: raw["version"], currency: raw["currency"], unit: "per_million_tokens", models: out };
 }
 
-/** Exact id first; else the longest table key the id extends with "-" (so dated ids match their family). */
+/** Exact id first; else the longest table key the id extends with "-" and an 8-digit date (so a dated id matches its own entry, and "claude-x-5-6" never matches "claude-x-5"). */
 export function findPrice(table: PricingTable, model: string): { key: string; price: ModelPrice } | null {
   const exact = table.models[model];
   if (exact) return { key: model, price: exact };
   let best: string | null = null;
   for (const key of Object.keys(table.models)) {
-    if (model.startsWith(key + "-") && (best === null || key.length > best.length)) best = key;
+    if (model.startsWith(key + "-") && /^\d{8}(?:-.*)?$/.test(model.slice(key.length + 1)) && (best === null || key.length > best.length)) best = key;
   }
   const price = best ? table.models[best] : undefined;
   return best && price ? { key: best, price } : null;
