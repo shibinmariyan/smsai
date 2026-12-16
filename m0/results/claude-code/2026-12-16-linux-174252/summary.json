@@ -1,0 +1,22 @@
+[
+  {
+    "row": "K-03",
+    "title": "A sub-agent whose definition lists the skill under `skills:` gets its body without a Skill call",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00739484,
+    "evidence": "m0/results/claude-code/2026-12-16-linux-174252/K-03.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

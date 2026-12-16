@@ -1,0 +1,70 @@
+{
+  "row": "K-03",
+  "title": "A sub-agent whose definition lists the skill under `skills:` gets its body without a Skill call",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-16T17:42:52.485Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "reached": true,
+    "answeredIn": "tool result",
+    "subAgentSkillToolCalls": 0,
+    "subAgentToolUses": 0,
+    "note": "yes with 0 Skill calls = preloaded by the `skills:` field (counts against the token target); yes with a call = loaded on demand"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.00739484,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Skill",
+        "Task",
+        "Agent"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797442972632",
+    "projects/-tmp-smsai-probe-k-03-1797442972486-8122e0-repo/0717fa98-ad70-43f3-baa0-96404f5d14ca/subagents/agent-a29e6d62bb0ea5780.jsonl",
+    "projects/-tmp-smsai-probe-k-03-1797442972486-8122e0-repo/0717fa98-ad70-43f3-baa0-96404f5d14ca/subagents/agent-a29e6d62bb0ea5780.meta.json",
+    "projects/-tmp-smsai-probe-k-03-1797442972486-8122e0-repo/0717fa98-ad70-43f3-baa0-96404f5d14ca.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-16-linux-174252/K-03.stream.jsonl"
+}
