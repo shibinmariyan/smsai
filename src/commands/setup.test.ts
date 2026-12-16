@@ -14,7 +14,7 @@ test("setup, doctor clean, uninstall leaves the tree byte-identical (R23, R53)",
   const d = await fx.cli("doctor");
   assert.equal(d.code, 0, d.out + d.err);
   assert.match(d.out, /doctor: ok/);
-  assert.match(d.out, /developer writes come from the folders confirmed at init --confirm \(not built yet\)/);
+  assert.match(d.out, /developer writes come from the folders confirmed at init --confirm: no facts yet/);
   const u = await fx.cli("uninstall");
   assert.equal(u.code, 0, u.out + u.err);
   assert.deepEqual(snapshot(fx.dir), before);

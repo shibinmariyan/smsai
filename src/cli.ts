@@ -11,6 +11,7 @@ import { abort, handoff, log, runCmd, stage, status, task, tasks } from "./comma
 import { setup, sync, uninstall, doctor } from "./commands/setup.ts";
 import { approvalViewCmd, check, prDoc, question, reindex, usage } from "./commands/misc.ts";
 import { policy } from "./commands/policy.ts";
+import { commit } from "./commands/commit.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
@@ -24,13 +25,14 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   approval-view <doc id|path> | plan <task> --file <f> | flags <attempt> --record <f>
   approve <doc id> --hash <sha256> | plan <task> --hash <sha256> | flags <attempt> --hash <sha256>
   skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task>
+  commit --title <line> --summary <text> --test <text> [--base <branch>] [--ticket <id>] [--notes <text>] [--type <t>]
   question add <text> [--priority p] [--blocks a,b]      reindex      pr-doc --title .. --summary .. --test .. --base <branch>
   usage [--session <id>]      log [--verify] [--tail n]      policy check [--file <policy.json>]
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd,
-  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage, log, policy,
+  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage, log, policy, commit,
 };
 
 export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env): Promise<number> {

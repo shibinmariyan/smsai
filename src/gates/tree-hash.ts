@@ -15,7 +15,7 @@ export interface TreeHash {
   files: number;
 }
 
-function excluder(exclusions: readonly string[]): (path: string) => boolean {
+export function excluder(exclusions: readonly string[]): (path: string) => boolean {
   const res = exclusions.map((e) => (e.endsWith("/") ? new RegExp(`^${e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : pathGlobToRegExp(e)));
   return (p) => res.some((re) => re.test(p));
 }

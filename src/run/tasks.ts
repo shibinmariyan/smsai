@@ -58,6 +58,8 @@ export const TASK_TRANSITIONS = {
   "wait-for-user": { from: ["running"], to: "waiting for user" },
   "user-answered": { from: ["waiting for user"], to: "running" },
   cleared: { from: ["running"], to: "waiting for acceptance" },
+  /** A change after the clearance voided it: the reviews run again (plan section 3, the commit gate). */
+  "clearance-voided": { from: ["waiting for acceptance"], to: "running" },
   accepted: { from: ["waiting for acceptance"], to: "PR open" },
   "acceptance-rejected": { from: ["waiting for acceptance"], to: "rejected / aborted" },
   "pr-conflict": { from: ["PR open"], to: "conflicts" },

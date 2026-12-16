@@ -48,6 +48,20 @@ export interface Route {
   stage: string;
 }
 
+/** The tree a QA pass cleared (plan section 3, QA clearance). Bound to one staged tree hash; a change voids it. */
+export interface Clearance {
+  tree_hash: string;
+  /** Runner-generated paths left out of the hash. */
+  exclusions: string[];
+  files: number;
+  /** The QA attempt whose pass this is. */
+  attempt: string;
+  at: string;
+  voided?: { at: string; reason: string };
+  /** Set once the runner's commit exists. */
+  commit?: { sha: string; at: string; branch: string };
+}
+
 export interface RunLedger {
   schema: 1;
   run: string;
@@ -61,6 +75,9 @@ export interface RunLedger {
   attempts: Attempt[];
   produced: ProducedDoc[];
   routes: Route[];
+  /** The tree the Security Reviewer's latest pass covered. */
+  security_tree?: { tree_hash: string; attempt: string; at: string };
+  clearance?: Clearance;
 }
 
 export const ledgerPath = (runDir: string): string => join(runDir, "attempts.json");

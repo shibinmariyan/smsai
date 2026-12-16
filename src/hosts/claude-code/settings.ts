@@ -17,6 +17,7 @@ export const RUNNER_ALLOW = [
   "Bash(smsai stage start:*)", "Bash(smsai stage block:*)", "Bash(smsai handoff check:*)",
   "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
+  "Bash(smsai commit:*)",
   "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
 ];
 
@@ -32,6 +33,12 @@ export const ASK = [
 export interface SettingsInput {
   /** Union of the agents' `writable_paths`; patterns that fail the policy check (`**`, `.smsai/**`, workflows) are skipped. */
   writablePaths: string[];
+  /**
+   * Paths the developers (agents whose `writable_paths` include `**`) may write, from the folders confirmed at
+   * `init --confirm` plus their IMPL folder (decision M1-3). Absent or empty until the user confirms. Each goes through
+   * the same `riskOf` filter as every other path; `**` is never turned into a rule.
+   */
+  developerPaths?: string[];
   mode: "committed" | "local";
   /** Absolute project path for `sandbox.filesystem.denyWrite`; added in local mode only (see the choice in the report). */
   absoluteProjectDir?: string;
@@ -48,7 +55,8 @@ const rel = (p: string): string => `./${p}`;
 export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
   const skipped: GeneratedSettings["skippedWritable"] = [];
   const allow = [...RUNNER_ALLOW];
-  for (const p of [...new Set(input.writablePaths)]) {
+  const devPaths = (input.developerPaths ?? []).filter((p) => p !== "**");
+  for (const p of [...new Set([...input.writablePaths, ...devPaths])]) {
     const rules = [`Edit(${rel(p)})`, `Write(${rel(p)})`];
     const reasons = rules.map(riskOf).filter((x): x is string => x !== null);
     if (reasons.length > 0) skipped.push({ path: p, reason: reasons[0]! });
@@ -84,4 +92,15 @@ export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
 /** The generated allow rules, for `checkClaudeCodeSettings({ generatedAllow })`. */
 export function generatedAllowRules(g: GeneratedSettings): string[] {
   return g.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
+}
+
+/** What the developers may write and why (for doctor and the adapter). */
+export interface DeveloperWrites {
+  state: "confirmed" | "pending";
+  /** Why it is pending. */
+  reason: string;
+  /** Confirmed source-folder patterns. */
+  folders: string[];
+  /** `folders` plus the IMPL folder. */
+  paths: string[];
 }

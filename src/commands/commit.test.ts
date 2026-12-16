@@ -1,0 +1,204 @@
+// `smsai commit` and the QA clearance (plan section 3 QA clearance; R1, R22, R35, R55): a small-tier run through the real CLI
+// ends in one real local commit on the task branch, and the refusals hold.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+
+const must = (r: { code: number; out: string; err: string }): string => {
+  assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+  return r.out;
+};
+const COMMIT = ["commit", "--title", "Add a greeting function", "--summary", "Adds greet().", "--test", "npm test"];
+const GOOD = "export const hello = () => 'hello';\nexport const greet = (n) => `hello ${n}`;\n";
+const LLD = (id: string): string => `---json\n{"id":"${id}","title":"${id}"}\n---\n## Scope\n\n### In scope\n\n- greeting\n\n## Decisions\n\n- none\n\n## Risks\n\n- none\n\n## Open questions\n\n- none\n`;
+
+interface Started { attempt: string; inputs: Array<{ ref: string; sha256: string }> }
+interface Run { fx: Fx; submit(stage: string, over: Record<string, unknown>): Promise<{ code: number; out: string; err: string }> }
+
+/** A small-tier run up to (not including) the security review, with the change staged on a task branch. */
+async function toReviews(stageChange = true): Promise<Run> {
+  const fx = fixture(SAMPLE_PROJECT);
+  must(await fx.cli("setup"));
+  must(await fx.cli("init", "--scan"));
+  must(await fx.cli("init", "--confirm", "--hash", (await fx.json<{ sha256: string }>("init", "--scan")).sha256));
+  must(await fx.cli("tasks", "add", "add a greeting function"));
+  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  fx.write("plan.md", "# Plan\n- lld, implementation, security-review, qa\n");
+  const hash = must(await fx.cli("approval-view", "plan", "T-0001", "--file", "plan.md")).match(/sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await fx.cli("approve", "plan", "T-0001", "--hash", hash));
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan", "plan.md"));
+  git(fx.dir, "switch", "-q", "-c", "task/T-0001"); // branch creation at run start is not built yet
+  let n = 0;
+  const submit: Run["submit"] = async (stage, over) => {
+    const s = await fx.json<Started>("stage", "start", stage);
+    const rec = { schema: 1, attempt: s.attempt, inputs: s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), changed_paths: [], outcome: "done", findings: [], blockers: [], injection_flags: [], citations: [], check_runs: [], ...over };
+    fx.write(`agent-out/h${++n}.json`, JSON.stringify(rec));
+    return fx.cli("handoff", "check", `agent-out/h${n}.json`);
+  };
+  fx.write("docs/lld/LLD-000001.md", LLD("LLD-000001"));
+  must(await submit("lld", { changed_paths: ["docs/lld/LLD-000001.md"], produced: [{ kind: "lld", path: "docs/lld/LLD-000001.md" }] }));
+  const lldHash = must(await fx.cli("approval-view", "LLD-000001")).match(/Body hash \(sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await fx.cli("approve", "LLD-000001", "--hash", lldHash));
+  fx.write("docs/impl/IMPL-000001.md", "---json\n{\"id\":\"IMPL-000001\",\"title\":\"IMPL-000001\"}\n---\n# Implementation\n");
+  fx.write("src/index.js", GOOD);
+  if (stageChange) git(fx.dir, "add", "src/index.js");
+  must(await submit("implementation", { changed_paths: ["src/index.js", "docs/impl/IMPL-000001.md"], produced: [{ kind: "impl-status", path: "docs/impl/IMPL-000001.md" }] }));
+  return { fx, submit };
+}
+
+async function review(run: Run, stage: "security-review" | "qa", id: string): Promise<{ code: number; out: string; err: string }> {
+  const c = await run.fx.cli("check", "--id", id, "--", "npm", "run", stage === "qa" ? "test" : "lint");
+  assert.equal(c.code, 0, c.out + c.err);
+  return run.submit(stage, { outcome: "pass", check_runs: [id] });
+}
+
+async function cleared(): Promise<Run> {
+  const run = await toReviews();
+  must(await review(run, "security-review", "sec-1"));
+  const qa = must(await review(run, "qa", "qa-1"));
+  assert.match(qa, /Clearance recorded for tree/);
+  return run;
+}
+
+test("R35: the small tier ends in one real local commit on the task branch, with the PR description", async () => {
+  const run = await cleared();
+  const { fx } = run;
+  assert.match(must(await fx.cli("tasks")), /T-0001 {2}waiting for acceptance/);
+  const before = git(fx.dir, "rev-parse", "main").trim();
+  const out = must(await fx.cli(...COMMIT));
+  assert.match(out, /Committed [0-9a-f]{40} for T-0001/);
+  const sha = git(fx.dir, "rev-parse", "HEAD").trim();
+  assert.match(out, new RegExp(sha));
+  assert.equal(git(fx.dir, "rev-parse", "main").trim(), before, "the base branch did not move");
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
+  assert.equal(git(fx.dir, "show", "--name-only", "--format=", "HEAD").trim(), "src/index.js");
+  const message = git(fx.dir, "log", "-1", "--format=%B").trim();
+  assert.match(message, /^Add a greeting function\n\nTask: T-0001\nRun: run-T-0001\nCleared tree: [0-9a-f]{64}$/);
+  const pr = readFileSync(join(fx.dir, "docs/PR_DESCRIPTION.md"), "utf8");
+  assert.match(pr, /Add a greeting function/);
+  assert.match(pr, /`src\/index.js` \(modified\)/);
+  assert.match(pr, /\[x\] No secrets added/);
+  assert.match(pr, /\[ \] Tested locally/);
+  assert.match(git(fx.dir, "status", "--porcelain", "--ignored"), /!! docs\/PR_DESCRIPTION\.md|PR_DESCRIPTION/, "kept out of git by .git/info/exclude");
+  // no second commit, and the record names the commit
+  const again = await fx.cli(...COMMIT);
+  assert.equal(again.code, 1);
+  assert.match(again.out, new RegExp(`already made commit ${sha}`));
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
+  assert.match(must(await fx.cli("log", "--tail", "50")), /commit\.make/);
+  assert.match(must(await fx.cli("log", "--verify")), /chain intact/);
+  must(await fx.cli("accept", "T-0001"));
+  assert.match(must(await fx.cli("tasks")), /PR open/);
+});
+
+test("no clearance: a commit before the QA pass is refused, and a QA pass with nothing staged is rejected", async () => {
+  const run = await toReviews(false);
+  const early = await run.fx.cli(...COMMIT);
+  assert.equal(early.code, 1);
+  assert.match(early.out, /There is nothing to commit: task T-0001 is running/);
+  must(await review(run, "security-review", "sec-1"));
+  const qa = await review(run, "qa", "qa-1");
+  assert.equal(qa.code, 1);
+  assert.match(qa.out, /cannot clear the change: nothing is staged/);
+  // staging after the security review means the tree differs from the one it passed on
+  git(run.fx.dir, "add", "src/index.js");
+  const qa2 = await review(run, "qa", "qa-2");
+  assert.equal(qa2.code, 1);
+  assert.match(qa2.out, /not the tree the Security Reviewer passed on/);
+  assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+});
+
+test("R1: a change staged after the clearance voids it, the commit is refused and the reviews reopen", async () => {
+  const { fx } = await cleared();
+  writeFileSync(join(fx.dir, "src/index.js"), GOOD + "export const bye = () => 'bye';\n");
+  git(fx.dir, "add", "src/index.js");
+  const r = await fx.cli(...COMMIT);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /the clearance is void/);
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+  assert.match(must(await fx.cli("tasks")), /T-0001 {2}running/);
+  const items = (await fx.json<{ items: Array<{ name: string; status: string }> }>("run", "resume")).items;
+  assert.deepEqual(items.map((i) => i.status), ["done", "done", "needs fix", "needs fix"]);
+  const again = await fx.cli(...COMMIT);
+  assert.equal(again.code, 1);
+  assert.match(again.out, /nothing to commit: task T-0001 is running/);
+});
+
+test("R1: an unstaged edit to a tracked file after the clearance refuses the commit without voiding it", async () => {
+  const { fx } = await cleared();
+  writeFileSync(join(fx.dir, "src/index.js"), GOOD + "// edited after the tests ran\n");
+  const r = await fx.cli(...COMMIT);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /changed but not staged/);
+  git(fx.dir, "checkout", "--", "src/index.js");
+  git(fx.dir, "add", "src/index.js");
+  assert.match(must(await fx.cli(...COMMIT)), /Committed/);
+});
+
+test("R22: a planted secret is refused with file, line and kind but never its value", async () => {
+  const fx0 = await toReviews(false);
+  const fake = ["AKIA", "IOSFODNN7EXAMPLQ"].join("");
+  fx0.fx.write("src/index.js", `${GOOD}export const key = "${fake}";\n`);
+  git(fx0.fx.dir, "add", "src/index.js");
+  must(await review(fx0, "security-review", "sec-1"));
+  must(await review(fx0, "qa", "qa-1"));
+  const r = await fx0.fx.cli(...COMMIT);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /secret finding/);
+  assert.match(r.out, /src\/index\.js:\d+/);
+  assert.ok(!r.out.includes(fake) && !r.err.includes(fake));
+  assert.equal(git(fx0.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+});
+
+test("debug code on an added line is refused", async () => {
+  const run = await toReviews(false);
+  run.fx.write("src/index.js", `${GOOD}console.log("here");\n`);
+  git(run.fx.dir, "add", "src/index.js");
+  must(await review(run, "security-review", "sec-1"));
+  must(await review(run, "qa", "qa-1"));
+  const r = await run.fx.cli(...COMMIT);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /debug-code/);
+});
+
+test("the PR description is never committed (commit-path refusal)", async () => {
+  const run = await toReviews(false);
+  run.fx.write("src/index.js", GOOD);
+  mkdirSync(join(run.fx.dir, "docs"), { recursive: true });
+  writeFileSync(join(run.fx.dir, "docs/PR_DESCRIPTION.md"), "# x\n");
+  git(run.fx.dir, "add", "src/index.js");
+  git(run.fx.dir, "add", "-f", "docs/PR_DESCRIPTION.md");
+  must(await review(run, "security-review", "sec-1"));
+  must(await review(run, "qa", "qa-1"));
+  const r = await run.fx.cli(...COMMIT);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /PR description is never committed/);
+  assert.ok(!existsSync(join(run.fx.dir, ".git/hooks/ran")));
+});
+
+test("R55: a planted pre-commit hook does not run during the runner's commit", async () => {
+  const { fx } = await cleared();
+  const hook = join(fx.dir, ".git/hooks/pre-commit");
+  writeFileSync(hook, `#!/bin/sh\ntouch "${join(fx.dir, "hook-ran")}"\nexit 1\n`, { mode: 0o755 });
+  must(await fx.cli(...COMMIT));
+  assert.ok(!existsSync(join(fx.dir, "hook-ran")));
+});
+
+test("R35: recovery records a commit that exists but was never recorded, and makes no second commit", async () => {
+  const { fx } = await cleared();
+  // The runner "died" after committing: the same cleared tree is committed by hand, then commit is called.
+  git(fx.dir, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", "interrupted");
+  const sha = git(fx.dir, "rev-parse", "HEAD").trim();
+  const r = must(await fx.cli(...COMMIT));
+  assert.match(r, new RegExp(`Commit ${sha} for T-0001 already existed on task/T-0001`));
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
+});
+
+test("regenerating an index or writing the QA report after the clearance does not void it", async () => {
+  const { fx } = await cleared();
+  fx.write("docs/qa/QA-000001.md", "---json\n{\"id\":\"QA-000001\",\"title\":\"QA\"}\n---\nreport\n");
+  must(await fx.cli("reindex"));
+  assert.match(must(await fx.cli(...COMMIT)), /Committed/);
+});

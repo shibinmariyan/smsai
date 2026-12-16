@@ -7,6 +7,7 @@ import {
   DEFAULT_LIMITS, GuardedReader, baseOf, dirOf, indexProject, isTestFile, nodeIO,
   type ProjectIndex, type ScanIO, type ScanLimits,
 } from "./files.ts";
+import { proposeSourceFolders } from "./source-folders.ts";
 import { TEMPLATE_PATH } from "../policy/core-protections.ts";
 
 export interface Fact<T = string> {
@@ -55,6 +56,10 @@ export interface InitFacts {
   instructionFiles: Array<Fact<string>>;
   prTemplates: Array<Fact<string>>;
   git: { baseBranch: Fact<string> | null; branchSamples: Fact<string[]> | null };
+  /** Folders where developers write (decision M1-3): proposed from source files found; the user confirms or edits them at `init --confirm`. Value is the allow pattern. */
+  sourceFolders: Array<Fact<string>>;
+  /** Source files directly in the project root, for which no folder is proposed. */
+  rootSource: Fact<string> | null;
   /** Files that exist but could not be read or parsed; the user confirms their facts at `smsai init --confirm`. */
   notRead: Array<Fact<string>>;
   limits: { filesIndexed: number; indexTruncated: boolean; depthLimitedFolders: number; filesRead: number; bytesRead: number; readBudgetExhausted: boolean };
@@ -98,7 +103,7 @@ export function scanProject(opts: ScanOptions): InitFacts {
   const facts: InitFacts = {
     schema: 1, stacks: [], packageManagers: [], workspaceTools: [], commands: [], testFrameworks: [], testLocations: [],
     docker: [], ci: [], ciBranches: [], infrastructure: [], migrations: [], envTemplates: [], instructionFiles: [],
-    prTemplates: [], git: { baseBranch: null, branchSamples: null }, notRead: [],
+    prTemplates: [], sourceFolders: [], rootSource: null, git: { baseBranch: null, branchSamples: null }, notRead: [],
     limits: { filesIndexed: files.length, indexTruncated: index.truncated, depthLimitedFolders: index.depthLimited, filesRead: 0, bytesRead: 0, readBudgetExhausted: false },
   };
 
@@ -335,6 +340,10 @@ export function scanProject(opts: ScanOptions): InitFacts {
   facts.limits.bytesRead = reader.bytesRead;
   facts.limits.readBudgetExhausted = reader.budgetExhausted;
   sortFacts(facts);
+  const other = [...facts.migrations, ...facts.infrastructure, ...facts.ci].map((f) => dirOf(f.source));
+  const sf = proposeSourceFolders(files, other, (p) => reader.hashes.get(p));
+  facts.sourceFolders = sf.folders;
+  facts.rootSource = sf.rootSource;
   return facts;
 }
 

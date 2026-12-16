@@ -126,6 +126,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 
 - `handoff.accepted`: record the stage as done in your reply and continue to the next stage.
 - `handoff.verdict-pass`: tell the user the review passed.
+- `handoff.cleared`: tell the user the QA pass cleared the staged tree and the task waits for acceptance; run `smsai commit` with the PR title, summary and test notes (the runner commits only that tree).
 - `handoff.verdict-fail`: send the findings to the named owners and rerun the listed reviews afterwards.
 - `handoff.rounds-exceeded`: stop and ask the user how to proceed.
 - `handoff.blocked`: report the blocker to the user and wait for the user's decision.
@@ -139,7 +140,20 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.path-not-writable`: report the path to the user; the agent may not write there. Do not widen anything.
 - `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
+- `handoff.rejected.no-clearance`: report the reason; the runner never stages files. Ask the user to stage exactly the files to commit (and the Security Reviewer to pass again if the tree changed), then have the QA Engineer hand off again.
 - `handoff.rejected.flags-unacknowledged`: show the injection flags unchanged and wait for the user's acknowledgement.
+
+### Commit
+
+- `commit.made`: tell the user the one local commit exists and where the PR description is; nothing is pushed and the user opens the PR.
+- `commit.recovered`: tell the user the commit already existed and was recorded; no second commit was made.
+- `commit.refused.state`: report the reason; do not retry.
+- `commit.refused.no-clearance`: the Security Reviewer and the QA Engineer must pass on the staged tree first; report it and continue the run.
+- `commit.refused.already`: report the commit id; nothing more to do.
+- `commit.refused.sequence`: report the missing step; the run must finish it first.
+- `commit.refused.gate`: relay the message and its problems unchanged; the owners fix the files named (a fix changes the tree and voids the clearance).
+- `commit.refused.voided`: tell the user the clearance is void; the Security Reviewer and the QA Engineer run again on the new tree.
+- `commit.refused.git`: tell the user the detail; do not try another way to commit.
 
 ### Integrity
 

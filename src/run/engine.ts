@@ -10,7 +10,8 @@ import { pathGlobToRegExp } from "../core/glob.ts";
 import { createRun, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
 import { verifyCheckEvidence } from "../gates/check.ts";
-import { loadLedger, saveLedger, ledgerPath, type Attempt, type PinnedInput, type RunLedger } from "./attempts.ts";
+import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type PinnedInput, type RunLedger } from "./attempts.ts";
+import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from "./clearance.ts";
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
@@ -27,9 +28,9 @@ import { randomBytes } from "node:crypto";
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const MAX_RECORD_BYTES = 1024 * 1024;
 
-type Loaded = { runDir: string; state: RunState; ledger: RunLedger; task: Task };
+export type Loaded = { runDir: string; state: RunState; ledger: RunLedger; task: Task };
 
-function loadRun(rt: Runtime, run: string): Loaded | Refusal {
+export function loadRun(rt: Runtime, run: string): Loaded | Refusal {
   if (!RUN_ID.test(run)) return refuse(msg("run.refused.no-run", { run }));
   const runDir = runDirOf(rt.ctx, run);
   if (!existsSync(join(runDir, "state.json")) || !existsSync(ledgerPath(runDir))) return refuse(msg("run.refused.no-run", { run }));
@@ -293,7 +294,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
 
     // Recovery: the runner was killed after it wrote the row but before it closed the attempt. Finish it.
     if (item.handoff === rel && existsSync(join(runDir, rel)) && sha256(readFileSync(join(runDir, rel))) === sha256(raw)) {
-      return finish(rt, loaded, attempt, rec, item, rel, [], []);
+      return finish(rt, loaded, attempt, rec, item, rel, [], null);
     }
     if (item.status !== "in progress") return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: item.status }), []);
 
@@ -385,6 +386,14 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), rec.injection_flags.map((f) => ({ code: "injection-flag", at: `${f.file}:${f.line}`, message: f.summary })));
     }
 
+    // 9. A QA pass is the clearance (plan section 3): it must rest on one staged tree, the one the security review passed on.
+    let cleared: Clearance | null = null;
+    if (rec.outcome === "pass" && attempt.stage === "qa") {
+      const c = clearanceFor(ctx.projectDir, ledger, loaded.state, attempt.id, rt.now);
+      if (!c.ok) return reject(msg("handoff.rejected.no-clearance", { stage: attempt.stage, reason: c.reason }), [{ code: "clearance", at: "qa", message: c.reason }]);
+      cleared = c.clearance;
+    }
+
     // Accepted. Copy the record into the run folder (never overwritten), then move the row, then close the attempt.
     const dest = join(runDir, rel);
     if (existsSync(dest) && sha256(readFileSync(dest)) !== sha256(raw)) return reject(msg("handoff.rejected.attempt-used", { attempt: attempt.id }), []);
@@ -397,7 +406,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const moved = transition(rt, runDir, tr);
     if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
     const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
-    return finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, []);
+    return finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared);
   });
 }
 
@@ -409,7 +418,7 @@ function safeRelativeTo(projectDir: string, p: string): string | null {
 }
 
 /** Everything after the row moved; idempotent, so the recovery path can run it again. */
-function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecord, item: WorkItem, rel: string, routedIn: Accepted["routed"], _unused: string[]): Ok<Accepted> | Refusal {
+function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecord, item: WorkItem, rel: string, routedIn: Accepted["routed"], cleared: Clearance | null): Ok<Accepted> | Refusal {
   const { runDir, task } = loaded;
   const ledger = loadLedger(runDir);
   const at = ledger.attempts.find((a) => a.id === attempt.id)!;
@@ -449,6 +458,17 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
       }
     }
   }
+  // The tree each review covered; a failed verdict drops both, so the next passes name the new tree (R1).
+  if (rec.outcome === "pass" && attempt.stage === "security-review") {
+    const t = currentTree(rt.ctx.projectDir, clearanceExclusions(projectLayout(rt.ctx.projectDir).docs));
+    if (t.ok) ledger.security_tree = { tree_hash: t.hash, attempt: attempt.id, at: rt.now.toISOString() };
+    else delete ledger.security_tree;
+  }
+  if (rec.outcome === "fail") {
+    delete ledger.security_tree;
+    if (ledger.clearance && !ledger.clearance.commit) delete ledger.clearance;
+  }
+  if (cleared) ledger.clearance = cleared;
   saveLedger(runDir, ledger);
   ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
@@ -471,6 +491,11 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
       return { ok: true, message: msg("handoff.rounds-exceeded", { ...p, rounds: rt.ctx.maxFixRounds }), ...base };
     }
     return { ok: true, message: msg("handoff.verdict-fail", { ...p, owners: [...new Set(routed.map((r) => r.owner))].join(", "), reopened: reopened.join(", ") || "none" }), ...base };
+  }
+  if (rec.outcome === "pass" && attempt.stage === "qa" && ledger.clearance?.attempt === attempt.id) {
+    taskEvent(rt, task.id, "cleared");
+    ev("clearance.record", { outcome: "cleared", detail: { tree: ledger.clearance.tree_hash.slice(0, 16), files: ledger.clearance.files } });
+    return { ok: true, message: msg("handoff.cleared", { ...p, tree: ledger.clearance.tree_hash.slice(0, 12) }), ...base };
   }
   if (awaiting.length > 0) {
     taskEvent(rt, task.id, "wait-for-user");

@@ -8,3 +8,6 @@ export { OPTIONAL_STAGES, REVIEW_STAGES, selectStages, type PlanProfile } from "
 export { APPROVAL_KINDS } from "./inputs.ts";
 export type { ControlRecord, Citation, Finding, InjectionFlag } from "./handoff.ts";
 export type { Ok, Refusal, Result, Problem } from "./types.ts";
+export { commitTask, type CommitInput, type Committed } from "./commit.ts";
+export { clearanceExclusions, currentTree } from "./clearance.ts";
+export type { Clearance } from "./attempts.ts";

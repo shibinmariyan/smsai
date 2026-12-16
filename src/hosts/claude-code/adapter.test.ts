@@ -345,3 +345,12 @@ test("R53: switching mode shows the change first (dry run writes nothing), then 
   assert.deepEqual(settingsCheck(dir).findings, []);
   uninstallProject({ projectDir: dir });
 });
+
+test("M1-3: developer paths become Edit/Write rules only when they pass the policy check; `**` never does", () => {
+  const g = claudeCodeSettings({ writablePaths: ["**"], developerPaths: ["src/**", "**", ".github/workflows/**", ".smsai/**"], mode: "committed" });
+  const allow = generatedAllowRules(g);
+  assert.ok(allow.includes("Edit(./src/**)") && allow.includes("Write(./src/**)"));
+  assert.ok(!allow.includes("Edit(./**)") && !allow.some((r) => r.includes("workflows") || r.includes(".smsai")));
+  assert.deepEqual(g.skippedWritable.map((s) => s.path).sort(), ["**", ".github/workflows/**", ".smsai/**"]);
+  assert.ok(!generatedAllowRules(claudeCodeSettings({ writablePaths: ["**"], mode: "committed" })).some((r) => r.includes("src/")), "none before confirmation");
+});

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serializeDocument } from "../docs/frontmatter.ts";
-import { fixture, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
+import { fixture, git, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
   assert.equal(r.code, 0, `${r.out}\n${r.err}`);
@@ -20,6 +20,8 @@ const factsHash = async (fx: Fx): Promise<string> => (await fx.json<{ sha256: st
 
 async function confirm(fx: Fx): Promise<void> {
   must(await fx.cli("init", "--confirm", "--hash", await factsHash(fx)));
+  // Confirming the source folders changes the generated settings (decision M1-3); sync writes them.
+  must(await fx.cli("sync"));
 }
 
 const doc = (id: string, body: string): string => serializeDocument({ id, title: id }, body);
@@ -113,6 +115,10 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   fx.write("docs/impl/IMPL-000001.md", doc("IMPL-000001", "# Implementation\n"));
   await submit("implementation", { changed_paths: ["src/index.js", "docs/impl/IMPL-000001.md"], produced: [{ kind: "impl-status", path: "docs/impl/IMPL-000001.md" }] });
 
+  // The change is staged before the reviews: the clearance names the staged tree (plan section 3, QA clearance).
+  fx.write("src/index.js", "export const hello = () => 'hello';\nexport const greet = (n) => `hello ${n}`;\n");
+  git(fx.dir, "add", "src/index.js");
+
   // security-review and qa cite real `smsai check` runs of confirmed commands
   const c1 = await fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
   assert.equal(c1.code, 0, c1.out + c1.err);
@@ -121,6 +127,8 @@ test("a small-tier run through the CLI: lld, implementation, security-review, qa
   assert.equal(c2.code, 0, c2.out + c2.err);
   const qa = await submit("qa", { outcome: "pass", check_runs: ["qa-1"] });
   assert.match(qa, /qa: passed/);
+  assert.match(qa, /Clearance recorded for tree/);
+  assert.match(must(await fx.cli("tasks")), /waiting for acceptance/);
   const st = must(await fx.cli("status"));
   assert.match(st, /4 of 4 rows finished/);
   assert.match(must(await fx.cli("log", "--verify")), /chain intact/);

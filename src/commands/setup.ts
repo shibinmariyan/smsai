@@ -1,12 +1,12 @@
 // `smsai setup`, `sync`, `uninstall` and `doctor` (plan section 7, "Installation and project setup"; R9, R23, R53, R54).
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadSmsaiConfig, type TeamConfig } from "../config/index.ts";
 import { readJson } from "../core/json-file.ts";
 import { verifyLog } from "../core/audit-log.ts";
 import { checkContent } from "../content/content.ts";
 import { verifyApprovals } from "../documents/index.ts";
-import { claudeCodeAdapter, CLAUDE_CODE } from "../hosts/claude-code/adapter.ts";
+import { claudeCodeAdapter, CLAUDE_CODE, developerWrites } from "../hosts/claude-code/adapter.ts";
 import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
@@ -137,9 +137,14 @@ export const doctor: Handler = (args, io) => {
   }
   if (team) {
     const mode = lock?.mode ?? "committed";
-    const g = claudeCodeSettings({ writablePaths: team.agents.agents.flatMap((a) => a.writable_paths), mode });
+    const devWrites = developerWrites((r) => (existsSync(join(project, r)) ? readFileSync(join(project, r), "utf8") : null));
+    const g = claudeCodeSettings({ writablePaths: team.agents.agents.flatMap((a) => a.writable_paths), developerPaths: devWrites.paths, mode });
     if (g.skippedWritable.some((s) => s.path === "**")) {
-      findings.push({ severity: "note", source: "writes", message: "developer writes come from the folders confirmed at init --confirm (not built yet); until then developers have no allowed write path" });
+      if (devWrites.state === "pending") {
+        findings.push({ severity: "note", source: "writes", message: `developer writes come from the folders confirmed at init --confirm: ${devWrites.reason}; until then developers have no allowed write path` });
+      } else {
+        findings.push({ severity: "note", source: "writes", message: `developer writes: ${devWrites.folders.length ? devWrites.folders.join(", ") : "no source folders were confirmed, so developers have no source write path"} (confirmed at init --confirm); IMPL folder ${devWrites.paths.at(-1)}` });
+      }
     }
     for (const s of g.skippedWritable.filter((x) => x.path !== "**")) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
   }

@@ -3,6 +3,7 @@
 // then commits with hooks off. Refusals never contain a secret value.
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { commitWithHooksOff, git, revParse, stagedAddedLines, stagedFiles, tryRevParse } from "../git/git.ts";
+import { scanDebugCode } from "./debug-scan.ts";
 import { isSecretFilePath, scanAddedLines, secretFileFinding, type FalsePositiveMark, type SecretFinding } from "./secret-scan.ts";
 import { commitTreeHash, stagedTreeHash } from "./tree-hash.ts";
 
@@ -13,7 +14,8 @@ export type RefusalCode =
   | "generated-lock-path"
   | "local-docs-path"
   | "pr-description"
-  | "secret-found";
+  | "secret-found"
+  | "debug-code";
 
 export interface Refusal {
   code: RefusalCode;
@@ -78,6 +80,12 @@ export function commitGate(input: CommitGateInput): CommitGateResult {
   findings.push(...scanAddedLines(added, { falsePositives: input.falsePositives }));
   if (findings.length) {
     refusals.push({ code: "secret-found", detail: `${findings.length} secret finding(s); see findings (file, line, kind only)`, paths: [...new Set(findings.map((f) => f.file))] });
+  }
+
+  // Debug code on added lines only (plan section 7, checks before the PR description; section 8 item 3).
+  const debug = scanDebugCode(added);
+  if (debug.length) {
+    refusals.push({ code: "debug-code", detail: `${debug.length} debug-code finding(s): ${debug.slice(0, 5).map((d) => d.message).join("; ")}`, paths: [...new Set(debug.map((d) => d.file))] });
   }
 
   let treeHash = "";
