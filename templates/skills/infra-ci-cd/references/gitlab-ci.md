@@ -5,7 +5,7 @@
   "reference": "gitlab-ci",
   "written_for": "GitLab CI current; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: docs.gitlab.com/releases lists GitLab 19 with no release date; body claim that only/except is not deprecated was not checked against GitLab CI docs"
 }
 ---
 # GitLab CI

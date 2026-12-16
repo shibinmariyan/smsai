@@ -5,7 +5,7 @@
   "reference": "docker",
   "written_for": "Docker Engine / Compose v2 file format; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for says Compose v2, but https://github.com/docker/compose/releases shows latest v5.8.1 and no v2.x on the first page of results; current major is v5"
 }
 ---
 # Docker and Compose

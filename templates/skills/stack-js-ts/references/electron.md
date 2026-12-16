@@ -4,8 +4,8 @@
   "skill": "stack-js-ts",
   "reference": "electron",
   "written_for": "Electron current stable with context isolation and sandboxing; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://github.com/electron/electron/releases; latest release seen: v45.7.0"
 }
 ---
 # Electron

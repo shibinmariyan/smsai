@@ -4,8 +4,8 @@
   "skill": "stack-js-ts",
   "reference": "tauri",
   "written_for": "Tauri 2.x; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://v2.tauri.app/release/ and https://github.com/tauri-apps/tauri/releases; latest release seen: 2.13.1 (3.0.0 alphas also published)"
 }
 ---
 # Tauri

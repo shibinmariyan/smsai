@@ -5,7 +5,7 @@
   "reference": "testing",
   "written_for": "pytest 8.x; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for pytest 8.x is outdated: https://docs.pytest.org/en/stable/changelog.html lists 9.2.0 (2026-10-27) as latest; the last 8.x shown is 8.4.2 (2025-09-03)"
 }
 ---
 # Python testing

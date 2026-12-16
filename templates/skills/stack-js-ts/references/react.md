@@ -5,7 +5,7 @@
   "reference": "react",
   "written_for": "React 18/19; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: React 19 is current (19.3.1, https://github.com/facebook/react/releases) but React 18 support status was not confirmed from source; releases page is paginated"
 }
 ---
 # React

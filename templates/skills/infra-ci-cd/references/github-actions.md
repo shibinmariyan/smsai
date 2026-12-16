@@ -4,8 +4,8 @@
   "skill": "infra-ci-cd",
   "reference": "github-actions",
   "written_for": "GitHub Actions current; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://blog.github.com/changelog/?label=actions; latest release seen: changelog entries dated 2026-12-16 (claim has no version)"
 }
 ---
 # GitHub Actions

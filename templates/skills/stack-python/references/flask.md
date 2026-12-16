@@ -5,7 +5,7 @@
   "reference": "flask",
   "written_for": "Flask 3.x with Werkzeug 3; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: Flask 3.x is current (latest 3.1.3, https://flask.palletsprojects.com/en/stable/changes/) but the Werkzeug 3 requirement was not confirmed from source"
 }
 ---
 # Flask

@@ -4,8 +4,8 @@
   "skill": "infra-ci-cd",
   "reference": "jenkins",
   "written_for": "Jenkins declarative pipeline; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://www.jenkins.io/changelog/; latest release seen: weekly 2.595 (2026-12-15)"
 }
 ---
 # Jenkins

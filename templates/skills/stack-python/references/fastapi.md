@@ -5,7 +5,7 @@
   "reference": "fastapi",
   "written_for": "FastAPI 0.115+ with Pydantic v2; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: release notes read do not state the minimum Pydantic version; latest seen 0.168.1 (https://github.com/fastapi/fastapi/releases); Pydantic v2 support appears around 0.100.0 but the notes were not fully read"
 }
 ---
 # FastAPI

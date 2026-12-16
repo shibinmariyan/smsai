@@ -5,7 +5,7 @@
   "reference": "angular",
   "written_for": "Angular 17-19 (standalone components, signals, new control flow); reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for Angular 17-19 is out of support: https://angular.dev/reference/releases lists v2 to v20 as end-of-life; active is Angular 22, LTS is Angular 21"
 }
 ---
 # Angular

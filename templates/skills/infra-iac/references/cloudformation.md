@@ -5,7 +5,7 @@
   "reference": "cloudformation",
   "written_for": "CloudFormation current; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: AWS CloudFormation user guide fetch returned only the page title, with no version or date content"
 }
 ---
 # CloudFormation

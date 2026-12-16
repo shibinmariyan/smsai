@@ -4,8 +4,8 @@
   "skill": "infra-iac",
   "reference": "pulumi",
   "written_for": "Pulumi 3.x; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://github.com/pulumi/pulumi/releases; latest release seen: v3.281.0"
 }
 ---
 # Pulumi

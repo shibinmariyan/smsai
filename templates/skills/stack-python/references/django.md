@@ -4,8 +4,8 @@
   "skill": "stack-python",
   "reference": "django",
   "written_for": "Django 5.x (5.2 LTS); reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://www.djangoproject.com/download/ and https://docs.djangoproject.com/en/dev/releases/; latest release seen: 6.1.5 (5.2 LTS latest patch 5.2.20, extended support to April 2028)"
 }
 ---
 # Django

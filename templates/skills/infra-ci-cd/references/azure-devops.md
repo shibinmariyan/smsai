@@ -4,8 +4,8 @@
   "skill": "infra-ci-cd",
   "reference": "azure-devops",
   "written_for": "Azure Pipelines YAML schema; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/?view=azure-pipelines (page updated 2026-09-23); latest release seen: n/a (claim has no version)"
 }
 ---
 # Azure Pipelines

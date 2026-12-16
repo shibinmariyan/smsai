@@ -4,8 +4,8 @@
   "skill": "infra-iac",
   "reference": "terraform",
   "written_for": "Terraform 1.x / OpenTofu 1.x; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://github.com/hashicorp/terraform/releases and https://github.com/opentofu/opentofu/releases; latest release seen: Terraform v1.17.3, OpenTofu v1.13.11"
 }
 ---
 # Terraform

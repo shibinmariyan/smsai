@@ -5,7 +5,7 @@
   "reference": "node-express",
   "written_for": "Node 20/22 LTS, Express 4 and 5; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for Node 20/22 LTS: Node 20 is end-of-life per https://nodejs.org/en/about/previous-releases (v22, v24, v26 listed as LTS); Express 5 is the current major (v5.3.0) per https://github.com/expressjs/express/releases"
 }
 ---
 # Node and Express

@@ -4,8 +4,8 @@
   "skill": "infra-containers",
   "reference": "helm",
   "written_for": "Helm 3; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://github.com/helm/helm/releases; latest release seen: v3.22.2 (3.x line; v4.3.3 is latest overall)"
 }
 ---
 # Helm

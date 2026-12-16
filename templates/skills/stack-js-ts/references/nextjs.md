@@ -5,7 +5,7 @@
   "reference": "nextjs",
   "written_for": "Next.js 14/15 App Router; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for Next.js 14/15: https://github.com/vercel/next.js/releases lists v16.5.2 as latest and v15.5.31; no 14.x release is listed"
 }
 ---
 # Next.js

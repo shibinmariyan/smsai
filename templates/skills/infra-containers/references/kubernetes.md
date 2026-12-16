@@ -5,7 +5,7 @@
   "reference": "kubernetes",
   "written_for": "Kubernetes 1.28+ API versions; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for includes 1.28, which is end-of-life since 2024-10-22 per https://kubernetes.io/releases/; supported minors are 1.35 to 1.38"
 }
 ---
 # Kubernetes

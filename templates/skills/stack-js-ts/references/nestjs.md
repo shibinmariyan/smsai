@@ -5,7 +5,7 @@
   "reference": "nestjs",
   "written_for": "NestJS 10/11; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for NestJS 10/11: https://github.com/nestjs/nest/releases lists v12.7.2 as latest and v11.2.14 as recent; v10 is not listed as current"
 }
 ---
 # NestJS

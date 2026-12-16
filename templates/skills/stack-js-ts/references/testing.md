@@ -5,7 +5,7 @@
   "reference": "testing",
   "written_for": "Vitest 2/3, Jest 29, node:test; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "written_for Vitest 2/3 and Jest 29 not current: latest Vitest is v5.1.2 (https://github.com/vitest-dev/vitest/releases) and latest Jest is v30.5.2 (https://github.com/jestjs/jest/releases); Jest 29 and Vitest 2/3 are not on the current release pages"
 }
 ---
 # JS/TS testing

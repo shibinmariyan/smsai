@@ -4,8 +4,8 @@
   "skill": "infra-iac",
   "reference": "bicep",
   "written_for": "Bicep current stable; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://github.com/Azure/bicep/releases; latest release seen: v0.50.24"
 }
 ---
 # Bicep

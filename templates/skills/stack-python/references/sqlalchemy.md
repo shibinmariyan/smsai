@@ -5,7 +5,7 @@
   "reference": "sqlalchemy",
   "written_for": "SQLAlchemy 2.0 style (typed `Mapped`, `select()`), Alembic; reviewed each SMSAI release",
   "verified": false,
-  "verified_note": "written_for not yet checked against the framework release notes; check before release (plan section 5 rule 6)"
+  "verified_note": "not checked: 2.0.x line is active (https://docs.sqlalchemy.org/en/20/changelog/changelog_20.html) but the 2.0-style guidance and Alembic claims were not checked against the migration docs"
 }
 ---
 # SQLAlchemy
