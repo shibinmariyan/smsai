@@ -20,6 +20,7 @@ export type SecretKind =
   | "connection-string-password"
   | "secret-assignment"
   | "template-real-value"
+  | "user-rule"
   | "secret-file";
 
 export interface SecretFinding {
@@ -31,6 +32,8 @@ export interface SecretFinding {
   hash: string;
   inTemplate: boolean;
   message: string;
+  /** Id of the user rule that matched (kind "user-rule" only). */
+  rule?: string;
 }
 
 export interface FalsePositiveMark {
@@ -44,9 +47,20 @@ export interface LineInput {
   text: string;
 }
 
+/** A user pattern that adds to the built-in ones (plan section 8 item 16: "a user rule can add patterns, never remove them"). Built by `secret-rules.ts`. */
+export interface UserSecretRule {
+  id: string;
+  re: RegExp;
+}
+
 export interface ScanOptions {
   falsePositives?: readonly FalsePositiveMark[];
+  /** Extra patterns; they only add findings. */
+  userRules?: readonly UserSecretRule[];
 }
+
+/** Longest line a user rule is run on: bounds the cost of a slow pattern. */
+export const USER_RULE_MAX_LINE = 2000;
 
 const SECRET_NAME_RES = SECRET_BASENAMES.map((g) => pathGlobToRegExp(g));
 
@@ -104,6 +118,7 @@ interface Match {
   kind: SecretKind;
   value: string;
   index: number;
+  rule?: string;
 }
 
 function realisticLiteral(value: string, quoted: boolean, strict: boolean): boolean {
@@ -119,12 +134,12 @@ function realisticLiteral(value: string, quoted: boolean, strict: boolean): bool
   return entropy(value) >= 2.5 && (hasDigit || mixedCase || /[^A-Za-z0-9]/.test(value));
 }
 
-function findInLine(text: string, template: boolean): Match[] {
+function findInLine(text: string, template: boolean, userRules: readonly UserSecretRule[] = []): Match[] {
   const found: Match[] = [];
   const taken: Array<[number, number]> = [];
   const overlaps = (s: number, e: number): boolean => taken.some(([a, b]) => s < b && e > a);
-  const add = (kind: SecretKind, value: string, index: number): void => {
-    found.push({ kind, value, index });
+  const add = (kind: SecretKind, value: string, index: number, rule?: string): void => {
+    found.push({ kind, value, index, ...(rule ? { rule } : {}) });
     taken.push([index, index + value.length]);
   };
   for (const { kind, re } of TOKEN_PATTERNS) {
@@ -157,6 +172,17 @@ function findInLine(text: string, template: boolean): Match[] {
       add("secret-assignment", value, idx);
     }
   }
+  if (userRules.length > 0 && text.length <= USER_RULE_MAX_LINE) {
+    for (const rule of userRules) {
+      for (const m of text.matchAll(rule.re)) {
+        // The first capture group is the secret when the rule has one; otherwise the whole match.
+        const value = m[1] ?? m[0];
+        if (value.length === 0) continue;
+        const idx = m.index + (m[1] !== undefined ? m[0].indexOf(m[1]) : 0);
+        if (!overlaps(idx, idx + value.length)) add("user-rule", value, idx, rule.id);
+      }
+    }
+  }
   return found;
 }
 
@@ -173,6 +199,7 @@ const MESSAGES: Record<SecretKind, string> = {
   "connection-string-password": "password in a connection string",
   "secret-assignment": "secret-like name assigned a literal value",
   "template-real-value": "template holds a real-looking value (placeholders only)",
+  "user-rule": "matches a secret pattern the project added",
   "secret-file": "file the project protects as secret (P1) is part of the change",
 };
 
@@ -185,14 +212,15 @@ export function scanLines(file: string, lines: readonly LineInput[], opts: ScanO
   const template = isTemplatePath(file);
   const out: SecretFinding[] = [];
   for (const { line, text } of lines) {
-    for (const m of findInLine(text, template)) {
+    for (const m of findInLine(text, template, opts.userRules)) {
       const f: SecretFinding = {
         file,
         line,
         kind: m.kind,
-        hash: hashOf(m.kind, m.value),
+        hash: hashOf(m.rule ? `user-rule:${m.rule}` : m.kind, m.value),
         inTemplate: template,
-        message: `${file}:${line}: ${MESSAGES[m.kind]}`,
+        message: `${file}:${line}: ${MESSAGES[m.kind]}${m.rule ? ` (rule ${m.rule})` : ""}`,
+        ...(m.rule ? { rule: m.rule } : {}),
       };
       if (!isMarkedFalsePositive(f, opts.falsePositives)) out.push(f);
     }
@@ -244,5 +272,5 @@ export function scanFiles(root: string, files: readonly string[], opts: ScanOpti
 
 /** One line per finding: file, line, kind. Never the value. */
 export function formatFindings(findings: readonly SecretFinding[]): string[] {
-  return findings.map((f) => `${f.file}:${f.line} ${f.kind} [${f.hash}]`);
+  return findings.map((f) => `${f.file}:${f.line} ${f.kind}${f.rule ? ` ${f.rule}` : ""} [${f.hash}]`);
 }

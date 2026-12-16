@@ -4,7 +4,7 @@
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { commitWithHooksOff, git, revParse, stagedAddedLines, stagedFiles, tryRevParse } from "../git/git.ts";
 import { scanDebugCode } from "./debug-scan.ts";
-import { isSecretFilePath, scanAddedLines, secretFileFinding, type FalsePositiveMark, type SecretFinding } from "./secret-scan.ts";
+import { isSecretFilePath, scanAddedLines, secretFileFinding, type FalsePositiveMark, type SecretFinding, type UserSecretRule } from "./secret-scan.ts";
 import { commitTreeHash, stagedTreeHash } from "./tree-hash.ts";
 
 export type RefusalCode =
@@ -38,6 +38,7 @@ export interface CommitGateInput {
   /** An existing empty folder; git hooks are pointed at it. */
   emptyHooksDir: string;
   falsePositives?: readonly FalsePositiveMark[];
+  userRules?: readonly UserSecretRule[];
   prDescriptionPath?: string;
 }
 
@@ -77,7 +78,7 @@ export function commitGate(input: CommitGateInput): CommitGateResult {
   const live = stagedFiles(input.repo, "ACMRT");
   const findings: SecretFinding[] = live.filter((p) => isSecretFilePath(p)).map((p) => secretFileFinding(p));
   const added = stagedAddedLines(input.repo).filter((a) => !isSecretFilePath(a.file));
-  findings.push(...scanAddedLines(added, { falsePositives: input.falsePositives }));
+  findings.push(...scanAddedLines(added, { falsePositives: input.falsePositives, ...(input.userRules ? { userRules: input.userRules } : {}) }));
   if (findings.length) {
     refusals.push({ code: "secret-found", detail: `${findings.length} secret finding(s); see findings (file, line, kind only)`, paths: [...new Set(findings.map((f) => f.file))] });
   }

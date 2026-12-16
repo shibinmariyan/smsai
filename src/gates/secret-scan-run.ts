@@ -5,13 +5,16 @@ import { existsSync, mkdirSync } from "node:fs";
 import { writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
 import { stagedFiles } from "../git/git.ts";
 import { checkPaths, CheckError, stampFields, type CheckRecord, type CheckResult } from "./check.ts";
-import { formatFindings, scanFiles } from "./secret-scan.ts";
+import { formatFindings, scanFiles, type FalsePositiveMark, type UserSecretRule } from "./secret-scan.ts";
 import { join } from "node:path";
 
 export interface SecretScanCheckOptions {
   projectDir: string;
   runDir: string;
   id: string;
+  /** Project's added patterns (`loadSecretRules`) and the user's approved false-positive marks (`marksFromApprovals`). */
+  userRules?: readonly UserSecretRule[];
+  falsePositives?: readonly FalsePositiveMark[];
 }
 
 /**
@@ -25,7 +28,7 @@ export function runSecretScanCheck(opts: SecretScanCheckOptions): CheckResult {
   const startedAt = new Date().toISOString();
   const stamp = stampFields({ projectDir: opts.projectDir, runDir: opts.runDir, checkKind: "secret-scan" });
   const files = stagedFiles(opts.projectDir);
-  const { findings, skipped } = scanFiles(opts.projectDir, files);
+  const { findings, skipped } = scanFiles(opts.projectDir, files, { ...(opts.userRules ? { userRules: opts.userRules } : {}), ...(opts.falsePositives ? { falsePositives: opts.falsePositives } : {}) });
   const lines = files.length === 0
     ? ["nothing is staged: there is nothing to scan"]
     : [`scanned ${files.length - skipped.length} staged file(s); skipped ${skipped.length} (binary, unreadable or over 2 MiB)`, ...formatFindings(findings), findings.length === 0 ? "no findings" : `${findings.length} finding(s)`];
