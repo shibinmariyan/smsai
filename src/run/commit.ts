@@ -21,6 +21,7 @@ import { loadRun, type Loaded } from "./engine.ts";
 import { msg } from "./messages.ts";
 import { activeRunTask, applyTaskEvent, loadTasks } from "./tasks.ts";
 import { staleDependencies } from "./gating.ts";
+import { traceProblems } from "./trace.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 
 export interface CommitInput {
@@ -207,6 +208,13 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       if (stale.length > 0) return refuse(msg("commit.refused.stale-documents", { first: oneLine(stale[0]!.message, 200) }), stale);
       const problems = sequenceProblems(loaded.state);
       if (problems.length > 0) return refuse(msg("commit.refused.sequence", { run: active.run, first: problems[0]! }), problems.map((m) => ({ code: "sequence", message: m })));
+
+      // R33 again before the commit (plan section 8 item 3): the QA phase, with the clearing QA attempt's own check runs; the
+      // trivial tier has no QA attempt, so only the "unknown id" phase applies.
+      const qa = trivial ? undefined : ledger0.attempts.find((a) => a.id === clearance.attempt);
+      const qaRec = qa?.handoff ? (JSON.parse(readFileSync(join(loaded.runDir, qa.handoff), "utf8")) as { check_runs?: string[] }) : undefined;
+      const trace = traceProblems({ projectDir: repo, runDir: loaded.runDir, stage: trivial ? "implementation" : "qa", attempt: clearance.attempt, checkRuns: qaRec?.check_runs ?? [] });
+      if (trace.length > 0) return refuse(msg("commit.refused.trace", { count: trace.length, first: oneLine(trace[0]!.message, 200) }), trace);
 
       const unlisted = unlistedStaged(repo, loaded.runDir, clearance.exclusions, projectLayout(repo).docs);
       if (unlisted.length > 0) {

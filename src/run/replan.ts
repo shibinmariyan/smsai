@@ -11,6 +11,7 @@ import { appendEvent } from "../core/audit-log.ts";
 import { writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
 import { applyTransition, renderTracker, type RunState, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, TIER_NAMES, type StageContract } from "../config/index.ts";
+import { inputAlternatives } from "../config/team.ts";
 import { join } from "node:path";
 import { loadRun } from "./engine.ts";
 import { withRunner } from "./context.ts";
@@ -151,7 +152,7 @@ export function replanRun(ctx: RunnerContext, input: ReplanInput): Ok<Replanned>
         continue;
       }
       if (it.status !== "done") continue;
-      const consumes = c.inputs.some((inp) => inp.split("|").some((alt) => changedKinds.has(alt)));
+      const consumes = c.inputs.some((inp) => inputAlternatives(inp).some((alt) => changedKinds.has(alt)));
       if (it.kind === "review" ? anyChange : consumes) {
         const why = it.kind === "review" ? "a review of work the re-plan changes" : "it reads what a stage added by the re-plan makes";
         next = applyTransition(next, { type: "reopen", n: it.n, reason: `re-plan (${input.planHash.slice(0, 12)}): ${why}` }, rt.now, () => true);

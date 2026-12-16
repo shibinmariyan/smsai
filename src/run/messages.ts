@@ -27,6 +27,7 @@ export const MESSAGES: readonly MessageDef[] = [
   def("task.status-changed", "info", "A task moved to a new status.", "Task {task} is now {status}.", ["task", "status"]),
 
   def("run.started", "info", "The run folder, tracker and first log entry were created.", "Run {run} started for {task} on the {tier} tier with {stages} stages.", ["run", "task", "tier", "stages"]),
+  def("run.skills-skipped", "info", "At run start a user skill no longer matches its recorded hash, or its files are gone.", "User skill(s) not loaded for this run: {skills}. The user adds them again with smsai skill add; the final report names them.", ["skills"]),
   def("run.started.recovered", "info", "A run start that was cut off was completed.", "Run {run} for {task} ({tier} tier, {stages} stages) was already created; the task now shows it running.", ["run", "task", "tier", "stages"]),
   def("run.queued", "info", "Another run is active, so this task was queued.", "Task {task} is queued: run for {active} is active.", ["task", "active"]),
   def("run.none-active", "info", "Resume was asked but no run is active.", "No run is active."),
@@ -112,6 +113,7 @@ export const MESSAGES: readonly MessageDef[] = [
   def("commit.refused.not-small", "refusal", "A trivial-tier change touches what makes a task not small, or has more files than the limit.", "Commit refused: the change is not small enough for the trivial tier: {first}. The user re-plans at a higher tier.", ["first"]),
   def("commit.refused.already", "refusal", "The run's commit exists already.", "Run {run} already made commit {sha}.", ["run", "sha"]),
   def("commit.refused.sequence", "refusal", "The run's recorded stage sequence is incomplete.", "Run {run} cannot commit: {first}.", ["run", "first"]),
+  def("commit.refused.trace", "refusal", "The traceability gate (R33) failed on the project's documents and tests at the commit.", "Commit refused: the traceability gate failed ({count} finding(s)): {first}. The author fixes the document or test; the stage that owns it runs again.", ["count", "first"]),
   def("commit.refused.unlisted", "refusal", "Staged changes exist that no accepted handoff of the run lists.", "Commit refused: {count} staged path(s) are listed by no accepted handoff of this run: {paths}. The stage that changed them must list them in a handoff, or the user unstages them.", ["count", "paths"]),
   def("commit.refused.stale-documents", "refusal", "A document the run depends on is void or built on a superseded parent.", "Commit refused: {first}. The document must be re-approved or replaced, and the work that depends on it run again.", ["first"]),
   def("commit.refused.gate", "refusal", "A commit gate refused: forbidden path, secret, debug code or staging problem.", "Commit refused: {first}.", ["first"]),

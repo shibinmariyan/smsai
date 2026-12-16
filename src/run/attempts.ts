@@ -93,6 +93,8 @@ export interface RunLedger {
   /** The tree the Security Reviewer's latest pass covered. */
   security_tree?: { tree_hash: string; attempt: string; at: string };
   clearance?: Clearance;
+  /** User skills as checked at run start (plan section 5, "Changes"): `changed` and `missing` ones are not loaded and the report says so. */
+  user_skills?: Array<{ name: string; status: "ok" | "changed" | "missing"; roles: string[] }>;
   /** The branch the runner created or found at run start. */
   branch?: RunBranch;
   /** R49: the run stopped because a change needed stages the plan lacks; nothing continues until the user re-plans. */

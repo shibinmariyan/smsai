@@ -96,6 +96,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 ### Runs
 
 - `run.started`: tell the user the run started, with its tier and stage count, then start the first stage.
+- `run.skills-skipped`: tell the user which user skills were not loaded because they changed or are missing, and that adding them again (`smsai skill add`, the user approves) is the only way to load them. Continue the run without them.
 - `run.started.recovered`: tell the user an interrupted run start was completed; continue with the next stage as `smsai status` shows.
 - `run.queued`: tell the user the task is queued behind the active run.
 - `run.none-active`: tell the user no run is active; offer to start one if a task waits.
@@ -183,6 +184,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `commit.refused.not-small`: the change is too big or too sensitive for the trivial tier. Tell the user the reason; the user re-plans at a higher tier.
 - `commit.refused.already`: report the commit id; nothing more to do.
 - `commit.refused.sequence`: report the missing step; the run must finish it first.
+- `commit.refused.trace`: a requirement or criterion lost its design item, task or passing test, or something cites an id that does not exist. Name the first finding; the stage that owns it runs again. Nothing is committed meanwhile.
 - `commit.refused.stale-documents`: a document the run depends on is void or built on a replaced one. Name it; the user re-approves or replaces it, and the work that depends on it runs again. Nothing is committed meanwhile.
 - `commit.refused.gate`: relay the message and its problems unchanged; the owners fix the files named (a fix changes the tree and voids the clearance).
 - `commit.refused.voided`: tell the user the clearance is void; the Security Reviewer and the QA Engineer run again on the new tree.

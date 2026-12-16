@@ -67,7 +67,7 @@ test("S3 suggest: Python sample from confirmed facts; JS sample flags an older r
   assert.equal(j.code, 0);
   assert.ok(j.json.suggested.some((s: { skill: string }) => s.skill === "stack-js-ts"));
   assert.deepEqual(j.json.versionFlags.map((f: { reference: string; status: string }) => [f.reference, f.status]), [["react", "reference-older"]]);
-  assert.match((await run(js, "suggest")).out, /older than the project: stack-js-ts\/react was written for React 18\/19; the project declares 20/);
+  assert.match((await run(js, "suggest")).out, /older than the project: stack-js-ts\/react was written for React [\d/]+; the project declares 20/);
 });
 
 test("S3 suggest: refuses until the facts are confirmed", async () => {

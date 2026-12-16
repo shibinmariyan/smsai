@@ -1,7 +1,7 @@
 // Stage-graph check per tier (R49): every stage exists, no duplicates or cycles, mandatory stages present
 // (except trivial), and every required input is made by an earlier stage of the tier or comes from a user source.
 import { type Issue } from "./schema.ts";
-import { MANDATORY_STAGES, TIER_NAMES, USER_SOURCES, type AgentsFile, type StageContract, type StagesFile, type TiersFile } from "./team.ts";
+import { MANDATORY_STAGES, TIER_NAMES, inputAlternatives, isOptionalInput, USER_SOURCES, type AgentsFile, type StageContract, type StagesFile, type TiersFile } from "./team.ts";
 
 /** Problems with one tier's stage order; paths read `tiers.<tier>.stages[<i>]`. */
 export function checkTierGraph(tier: string, order: readonly string[], stages: readonly StageContract[]): Issue[] {
@@ -26,7 +26,9 @@ export function checkTierGraph(tier: string, order: readonly string[], stages: r
   for (const [id, i] of position) {
     const stage = byId.get(id)!;
     stage.inputs.forEach((input, n) => {
-      const alternatives = input.split("|");
+      // Optional (`?kind`): no source is required, so it can neither be missing nor form a cycle.
+      if (isOptionalInput(input)) return;
+      const alternatives = inputAlternatives(input);
       if (alternatives.some((a) => USER_SOURCES.includes(a))) return;
       const producers = alternatives.flatMap((a) => makers.get(a) ?? []);
       for (const p of producers) if (p !== i) edges.set(i, (edges.get(i) ?? new Set()).add(p));

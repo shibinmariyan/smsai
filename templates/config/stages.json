@@ -197,7 +197,8 @@
       "id": "lld",
       "inputs": [
         "tdd|request",
-        "plan"
+        "plan",
+        "?db-design"
       ],
       "needed_from_user": [
         "Approval of the LLDs."

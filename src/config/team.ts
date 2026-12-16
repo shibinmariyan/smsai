@@ -51,7 +51,12 @@ const idString: Schema = { type: "string", pattern: ID };
 const text: Schema = { type: "string", minLength: 1 };
 const version: Schema = { type: "integer", min: TEAM_SCHEMA_VERSION, max: TEAM_SCHEMA_VERSION };
 const GLOB = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))(?!.*\\)\S+$/;
-export const INPUT_PATTERN = /^[a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*$/;
+/** An input is alternatives (`a|b`), or one optional kind (`?a`): used when the run made it, never reported missing. */
+export const INPUT_PATTERN = /^(?:[a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)*|\?[a-z][a-z0-9-]*)$/;
+/** True for an optional input entry (`?kind`). */
+export const isOptionalInput = (input: string): boolean => input.startsWith("?");
+/** The kinds an input entry names (without the optional marker). */
+export const inputAlternatives = (input: string): string[] => input.replace(/^\?/, "").split("|");
 
 export const STAGES_SCHEMA: Schema = {
   type: "object",

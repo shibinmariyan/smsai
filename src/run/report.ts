@@ -16,6 +16,8 @@ export interface ReportExtras {
   usage: string[];
   /** Still-open entries of the questions register. */
   openQuestions: string[];
+  /** Approvals of the run and the seconds from view to approval (plan section 3, "Measure it"). */
+  approvals?: string[];
 }
 
 export type ReportOutcome = "accepted" | "aborted";
@@ -129,6 +131,15 @@ export function renderReport(i: ReportInput): string {
     "## Verdicts",
     ...bullets(verdicts, "no review ran"),
     "",
+    "## User skills",
+    ...bullets(
+      [
+        ...(ledger.user_skills ?? []).filter((u) => u.status === "ok").map((u) => `${u.name} loaded for ${u.roles.join(", ")}`),
+        ...(ledger.user_skills ?? []).filter((u) => u.status !== "ok").map((u) => `${u.name} not loaded: ${u.status === "changed" ? "its files changed since it was added (hash differs from smsai.json)" : "its files are missing"}`),
+      ],
+      "no user skills were added",
+    ),
+    "",
     "## Skipped and why",
     ...bullets(skipped, "nothing was skipped"),
     "",
@@ -141,6 +152,9 @@ export function renderReport(i: ReportInput): string {
     "## Enforcement level of the host",
     `- ${extras.enforcement.host}: ${extras.enforcement.level}${extras.enforcement.note ? ` (${extras.enforcement.note})` : ""}`,
     `- mode: ${extras.mode}`,
+    "",
+    "## Approvals",
+    ...bullets(extras.approvals ?? [], "not recorded"),
     "",
     "## Usage",
     ...bullets(extras.usage, "not available on this host"),

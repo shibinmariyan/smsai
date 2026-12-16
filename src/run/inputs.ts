@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, normalize, relative, sep } from "node:path";
 import type { StageContract } from "../config/index.ts";
+import { inputAlternatives, isOptionalInput } from "../config/team.ts";
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
 import { FACTS_PATH } from "../init/facts.ts";
@@ -107,11 +108,17 @@ export function pinInputs(ctx: RunnerContext, ledger: RunLedger, task: Task, con
   const seen = new Set<string>();
   for (const name of contract.inputs) {
     let found: PinnedInput[] = [];
-    for (const alt of name.split("|")) {
-      found = resolveAlternative(ctx, ledger, task, name, alt);
-      if (found.length > 0) break;
+    if (isOptionalInput(name)) {
+      // Choice: an optional input counts only when this run's own stage made it, not a document of the same kind from earlier work.
+      const kind = inputAlternatives(name)[0]!;
+      for (const p of new Set(ledger.produced.filter((d) => d.kind === kind).map((d) => d.path))) found.push(...filePin(ctx, name, kind, p));
+    } else {
+      for (const alt of inputAlternatives(name)) {
+        found = resolveAlternative(ctx, ledger, task, name, alt);
+        if (found.length > 0) break;
+      }
+      if (found.length === 0) missing.push(name);
     }
-    if (found.length === 0) missing.push(name);
     for (const p of found) if (!seen.has(p.ref)) (seen.add(p.ref), pins.push(p));
   }
   return { pins, missing };

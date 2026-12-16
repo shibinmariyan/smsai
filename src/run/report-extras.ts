@@ -1,8 +1,10 @@
 // What the final report needs from outside the run: the host's enforcement level, the mode, usage and open questions.
 // Read-only: it reads the host settings, Claude Code's session records and the questions register, and changes nothing.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { logDir } from "../core/audit-log.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
-import { readQuestions, QUESTIONS_FILE } from "../documents/index.ts";
+import { readQuestions, QUESTIONS_FILE, VIEWS_FILE } from "../documents/index.ts";
 import { readLock } from "../setup/lock.ts";
 import { attributeUsage, estimateCost, loadPricing, readClaudeCodeUsage, type Tokens } from "../usage/index.ts";
 import type { RunLedger } from "./attempts.ts";
@@ -12,7 +14,62 @@ import type { ReportExtras } from "./report.ts";
 const num = (n: number | null): string => (n === null ? "unknown" : String(n));
 const tok = (t: Tokens): string => `input ${num(t.input)}, output ${num(t.output)}, cache read ${num(t.cacheRead)}, cache write ${num(t.cacheWrite)}`;
 
-export function collectReportExtras(projectDir: string, ledger: RunLedger, now: Date): ReportExtras {
+interface ApprovalEvent { at: string; task?: string; detail?: { subject?: string; ref?: string; hash?: string } }
+
+/**
+ * Approvals of the run and the seconds between the runner showing the view and the approval (plan section 3, "Measure it").
+ * Approvals come from the audit log (plan approvals by task; the documents approved since the run started); view times from
+ * `views.json` (documents) and the user's approvals file (plan, flags, assumptions). A view the runner has no time for is
+ * reported as such. The plan sets no limit for "fast", so none is flagged here (open in the final report of this change).
+ */
+export function approvalLines(projectDir: string, ledger: RunLedger, approvalsFile?: string): string[] {
+  const smsaiDir = join(projectDir, ".smsai");
+  const events: ApprovalEvent[] = [];
+  const dir = logDir(smsaiDir);
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir).filter((n) => /^audit-\d{4}-\d{2}\.jsonl$/.test(n)).sort()) {
+      for (const line of readFileSync(join(dir, f), "utf8").split("\n")) {
+        if (!line.includes('"approval.record"')) continue;
+        try {
+          const e = JSON.parse(line) as ApprovalEvent & { event?: string };
+          if (e.event === "approval.record") events.push(e);
+        } catch {
+          /* a damaged line is the integrity check's to report */
+        }
+      }
+    }
+  }
+  const mine = events.filter((e) => (e.task !== undefined ? e.task === ledger.task : e.at >= ledger.created));
+  let views: Array<{ doc: string; hash: string; at: string }> = [];
+  try {
+    views = (JSON.parse(readFileSync(join(smsaiDir, VIEWS_FILE), "utf8")) as { views?: typeof views }).views ?? [];
+  } catch {
+    /* no views file */
+  }
+  let shown: Array<{ subject: string; ref: string; sha256: string; at: string }> = [];
+  try {
+    if (approvalsFile) shown = (JSON.parse(readFileSync(approvalsFile, "utf8")) as { shown?: typeof shown }).shown ?? [];
+  } catch {
+    /* no approvals file */
+  }
+  const out = mine.map((e) => {
+    const d = e.detail ?? {};
+    const subject = d.subject ?? "?";
+    const ref = d.ref ?? "?";
+    const prefix = d.hash ?? "";
+    const before = (t: string): boolean => t <= e.at;
+    const times = (subject.startsWith("document")
+      ? views.filter((v) => v.doc === ref && v.hash.startsWith(prefix) && before(v.at)).map((v) => v.at)
+      : shown.filter((v) => v.subject === subject && v.ref === ref && v.sha256.startsWith(prefix) && before(v.at)).map((v) => v.at)
+    ).sort();
+    const first = times[0];
+    const secs = first ? Math.max(0, Math.round((Date.parse(e.at) - Date.parse(first)) / 1000)) : null;
+    return `${subject} ${ref}: approved at ${e.at}, ${secs === null ? "no recorded view time" : `${secs} s after the view was first shown`}`;
+  });
+  return [`${out.length} approval(s) recorded`, ...out];
+}
+
+export function collectReportExtras(projectDir: string, ledger: RunLedger, now: Date, approvalsFile?: string): ReportExtras {
   const layout = projectLayout(projectDir);
 
   // Enforcement level: the same check `smsai doctor` runs for the host.
@@ -56,5 +113,11 @@ export function collectReportExtras(projectDir: string, ledger: RunLedger, now: 
   } catch {
     /* no register */
   }
-  return { mode: layout.mode, enforcement, usage, openQuestions: questions };
+  let approvals: string[] = [];
+  try {
+    approvals = approvalLines(projectDir, ledger, approvalsFile);
+  } catch (e) {
+    approvals = [`not available: ${(e as Error).message.split("\n")[0]}`];
+  }
+  return { mode: layout.mode, enforcement, usage, openQuestions: questions, approvals };
 }

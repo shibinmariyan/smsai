@@ -191,7 +191,7 @@ test("R22: a planted secret is refused with file, line and kind but never its va
   // file outside the cleared tree: the SEC report, written after the review (plan section 3, "What is cleared").
   const run = await cleared();
   const fake = ["AKIA", "IOSFODNN7EXAMPLQ"].join("");
-  run.fx.write("docs/security/SEC-000001.md", `# Security review\n\nkey = "${fake}"\n`);
+  run.fx.write("docs/security/SEC-000001.md", `---json\n{"id":"SEC-000001","title":"SEC-000001"}\n---\n# Security review\n\nkey = "${fake}"\n`);
   git(run.fx.dir, "add", "docs/security/SEC-000001.md");
   const r = await run.fx.cli(...COMMIT);
   assert.equal(r.code, 1, r.out);
@@ -284,4 +284,15 @@ test("plan section 3: a security review or QA handoff without its report is reje
   });
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /must produce its security-report document/);
+});
+
+test("R33 before the commit (plan section 8 item 3): a document citing an id that does not exist after the clearance refuses the commit", async () => {
+  const run = await cleared();
+  const { fx } = run;
+  fx.write("docs/lld/LLD-000002.md", `---json\n{"id":"LLD-000002","title":"x"}\n---\n# L\n\n- BR-GHOST-001\n`);
+  const r = await fx.cli(...COMMIT);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /traceability gate failed/);
+  assert.match(r.out, /BR-GHOST-001/);
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0", "nothing was committed");
 });

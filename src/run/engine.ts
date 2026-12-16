@@ -3,7 +3,7 @@
 // (lock, detective check, new copy), every status change through the tracker, and every call returns
 // data plus one catalog message.
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts";
 import { pathGlobToRegExp } from "../core/glob.ts";
@@ -15,9 +15,10 @@ import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from ".
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { traceProblems } from "./trace.ts";
+import { verifyUserSkills } from "../skills/user.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
 import { seal } from "./integrity.ts";
-import { msg } from "./messages.ts";
+import { msg, type RunnerMessage } from "./messages.ts";
 import { checkProfile, REVIEW_STAGES, selectStages, type PlanProfile } from "./profile.ts";
 import { ensureTaskBranch } from "./branch.ts";
 import { evaluateTrivial } from "./trivial.ts";
@@ -100,7 +101,7 @@ export interface RunStartInput {
 
 export const runIdFor = (task: string): string => `run-${task}`;
 
-export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: string; items: WorkItem[]; omitted: Array<{ stage: string; reason: string }>; tracker: string; recovered: boolean; branch?: RunBranch }> | Refusal {
+export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: string; items: WorkItem[]; omitted: Array<{ stage: string; reason: string }>; tracker: string; recovered: boolean; branch?: RunBranch; skillsNote?: RunnerMessage }> | Refusal {
   return withRunner(ctx, (rt) => {
     const tasks = loadTasks(rt.smsaiDir);
     const task = tasks.tasks.find((t) => t.id === input.task);
@@ -168,6 +169,7 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
       state = { schema: 1, run, task: task.id, items };
       mkdirSync(runDir, { recursive: true });
       saveLedger(runDir, {
+        user_skills: verifyUserSkills(ctx.projectDir),
         schema: 1, run, task: task.id, tier: input.tier, plan_hash: input.planHash, profile: input.profile,
         omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [], ...(branch ? { branch } : {}),
       });
@@ -182,7 +184,10 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     t.tier = input.tier;
     saveTasks(rt.smsaiDir, fresh);
     appendEvent(rt.smsaiDir, rt.lock, { event: "task.status", task: task.id, run, outcome: "running", detail: { event: "run-started" } }, rt.now);
-    return { ok: true, message: interrupted ? msg("run.started.recovered", { run, task: task.id, tier: input.tier, stages: state.items.length }) : msg("run.started", { run, task: task.id, tier: input.tier, stages: state.items.length }), run, items: state.items, omitted: loadLedger(runDir).omitted, tracker: renderTracker(state), recovered: interrupted, ...(branch ? { branch } : {}) };
+    const notLoaded = loadLedger(runDir).user_skills?.filter((u) => u.status !== "ok") ?? [];
+    if (notLoaded.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "skills.skipped", run, task: task.id, outcome: "skipped", detail: { skills: notLoaded.map((u) => `${u.name}:${u.status}`).join(",") } }, rt.now);
+    const skillsNote = notLoaded.length > 0 ? msg("run.skills-skipped", { skills: notLoaded.map((u) => `${u.name} (${u.status})`).join(", ") }) : undefined;
+    return { ok: true, message: interrupted ? msg("run.started.recovered", { run, task: task.id, tier: input.tier, stages: state.items.length }) : msg("run.started", { run, task: task.id, tier: input.tier, stages: state.items.length }), ...(skillsNote ? { skillsNote } : {}), run, items: state.items, omitted: loadLedger(runDir).omitted, tracker: renderTracker(state), recovered: interrupted, ...(branch ? { branch } : {}) };
   });
 }
 
@@ -728,7 +733,7 @@ export function resumeRun(ctx: RunnerContext): Ok<ResumePoint> | Refusal {
 function endRun(rt: Runtime, run: string, outcome: "accepted" | "aborted"): { ok: true; report: string } | Refusal {
   const loaded = loadRun(rt, run);
   if ("ok" in loaded) return loaded;
-  const extras = collectReportExtras(rt.ctx.projectDir, loaded.ledger, rt.now);
+  const extras = collectReportExtras(rt.ctx.projectDir, loaded.ledger, rt.now, join(dirname(rt.ctx.externalRoot), "approvals", `${rt.ctx.projectId}.json`));
   const report = writeFinalReport(rt.ctx.projectDir, { runDir: loaded.runDir, state: loaded.state, ledger: loaded.ledger, task: loaded.task, outcome, at: rt.now, extras });
   appendEvent(rt.smsaiDir, rt.lock, { event: "report.write", run, task: loaded.task.id, outcome, detail: { path: report } }, rt.now);
   return { ok: true, report };
