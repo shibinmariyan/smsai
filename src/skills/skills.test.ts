@@ -90,10 +90,10 @@ test("name must match the folder; a bad front matter is reported with its path",
 test("unverifiedReferences lists references whose verified is not true", () => {
   const dir = copy();
   const all = unverifiedReferences(dir);
-  assert.equal(all.length, 25);
+  assert.ok(all.some((r) => r.skill === "stack-python" && r.reference === "fastapi"), "fixture: fastapi starts unverified");
   edit(join(dir, "stack-python", "references", "fastapi.md"), '"verified": false', '"verified": true');
   const after = unverifiedReferences(dir);
-  assert.equal(after.length, 24);
+  assert.equal(after.length, all.length - 1);
   assert.equal(after.some((r) => r.skill === "stack-python" && r.reference === "fastapi"), false);
   assert.equal(typeof after[0]!.note, "string");
 });
