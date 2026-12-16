@@ -6,3 +6,4 @@ export { approvalView, renderApprovalView, recordView, wasShown, lastShownBody, 
 export { addQuestion, answerQuestion, waiveQuestion, closeQuestion, isBlocked, readQuestions, QUESTIONS_FILE, type Question } from "./questions.ts";
 export { scanTestSource, scanTestFiles, type TestInfo } from "./test-scan.ts";
 export { traceGate, type TracePhase, type TraceResult, type TraceFinding, type PassingTest } from "./trace.ts";
+export { downstreamOf, staleApprovals, gateDocument, checkDownstream, writeReapproval, hasValidApproval, DEPENDENCY_KEYS, REAPPROVAL_TYPES, WORK_TYPES, type StaleItem, type RepositoryCheck, type Reapproval } from "./downstream.ts";
