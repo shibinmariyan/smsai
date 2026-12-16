@@ -196,6 +196,10 @@ export function scrubAccount(text) {
     try { j = JSON.parse(line); } catch { return line; }
     if (j?.type !== "system") return line;
     for (const k of ACCOUNT_LIST_KEYS) {
+      // Idempotent: a list already scrubbed keeps its original count.
+      const done = (v) => typeof v === "string" && / removed: account inventory\]$/.test(v);
+      if (Array.isArray(j[k]) && j[k].length === 1 && done(j[k][0])) continue;
+      if (done(j[k])) continue;
       if (Array.isArray(j[k])) j[k] = [`[${j[k].length} removed: account inventory]`];
       else if (j[k] && typeof j[k] === "object") j[k] = `[removed: account inventory]`;
     }
