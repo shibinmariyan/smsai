@@ -552,6 +552,14 @@ smsai remove skill api-conventions from role dev-1
 
 One Node core holds the workflow, gates, policy and handoffs. Each host gets a thin adapter: a generator that writes its native files from the JSON config: agent definitions with their tool lists, skills, instruction files, and the host's own **permission settings** (allowlists, deny rules) and **sandbox settings**. **No hooks or plugins.** Nothing of ours runs inside a tool call, so nothing can fail open, time out or block the host's own tools. `smsai setup` shows the changes to host files and asks before writing them; `smsai uninstall` removes them.
 
+**SMSAI Core and modules (decision A1).** SMSAI has two layers:
+- **SMSAI Core:** orchestration (the runner, task statuses, the stage engine), governance (policy layers, core protections, gates), approvals, token budgeting and usage, and the audit log. It is the same for every module and every host. The Lead, the orchestrating agent, belongs to the Core.
+- **Modules:** each one declares its roles, stages, required stages, the evidence each review stage must cite, and its skills, in config. The Core enforces what a module declares. It never names a role or a stage in its own code.
+  - **Engineering module:** the current team (Architect, Analyst, DB Engineer, Developers, Infra Engineer, Security Reviewer, QA Engineer) and its stage flow (section 3). Its Security Reviewer reviews each change before the commit.
+  - **Security module (M7, decision A2):** audits a whole repository rather than one change. It is planned after the M0–M6 series is delivered, with its own plan.
+
+Every module writes findings to the one findings and bugs store (section 3), so no finding is stored twice and every finding has a single owner. A module adds no runtime dependency to the Core.
+
 ### Installation and project setup
 
 **One folder for SMSAI, thin files for each host.** The Node core is installed once per machine (`npm i -g smsai@<version>`). Everything SMSAI keeps for a project lives in one folder, `.smsai/`, the only source of truth:
@@ -985,6 +993,7 @@ Each milestone has an exit check. Work on the next one starts only after the pre
 | M4 | Codex, Copilot, OpenCode | Each host's capability row is verified (in M0 or during M1–M3, decision K4) before its adapter is built. The end-to-end test passes on each at the level its probe proves; no host is listed as enforced without that proof. |
 | M5 | Cursor, Gemini CLI, Antigravity | Cursor's model-driven rows are probed before its adapter is built (decision V3). The end-to-end test passes at each host's verified level, and the report states the level. Windsurf and other hosts come after 2.2.0 (decision V1). |
 | M6 | Benchmarks | Tokens, cost, time and rework per completed run, compared across hosts on the same tasks. Cost per cleared commit includes failed and abandoned runs, and the completion rate is reported next to it. |
+| M7 | Security module | **Starts only after the M0–M6 series is delivered:** 2.2.0 released and the M6 benchmark report published (decision A2). Its first deliverable is its own plan (scope, threat model, expected behaviour, requirements, exit checks), approved before any code. Phase 1 is a static audit of the whole repository: security assessment, static analysis, dependency, secret and configuration checks through user-approved check commands, findings management in the shared findings store, and remediation verification, which re-runs the check that raised a finding. Phase 2, runtime verification, is planned only after phase 1 ships. It runs in isolated execution, only against local targets the user starts, never against a real environment, and states its isolation level on each host. |
 
 ### Releases (target: 2.2.0)
 
@@ -1002,6 +1011,7 @@ Each milestone has an exit check. Work on the next one starts only after the pre
 - **Why pre-releases until 2.0.0.** Before 2.0.0, schemas may change without a migration; from 2.0.0 on, every schema change migrates forward. M1 and M2 still change schemas.
 - **Each host enters at its verified level.** A host whose probe shows less than *enforced* ships at its lower level, stated in the release notes and in every run's report; it does not hold the release. A host whose adapter cannot pass the end-to-end test at any level is dropped from that release and named in the changelog, not shipped untested.
 - **M6 benchmarks are not a release gate.** They are published as a report after 2.2.0. Each run still records its tokens from M1 on (section 9).
+- **The Security module (M7) is not part of 2.2.0.** Its release version is set in its own plan (decision A2).
 
 **Release gates.** A release is tagged only when all of these pass, with their evidence linked in the changelog:
 
@@ -1015,6 +1025,7 @@ Each milestone has an exit check. Work on the next one starts only after the pre
 **Critical path to 2.2.0.** M0 → M1 → M2 → M3 → M4 → M5, one milestone at a time (section 11). What runs alongside, without breaking that order:
 - **Host probes run early.** Copilot, Gemini CLI and Antigravity are probed during M1–M3 (decision K4), by the user from a terminal, so M4 and M5 start with verified rows instead of discovering a host's limits there. A disappointing probe changes that host's level; it does not hold the milestone in progress.
 - **The adapter boundary is fixed in M1.** The host adapter interface (section 7) is designed in M1 against the four rows verified in M0, so M4 and M5 add adapters and do not reopen the core.
+- **The module boundary is fixed before M4 (decision A1).** After the M3 work is committed and before M4 starts, the role and stage names written into the Core's code (`MANDATORY_STAGES` in `src/config/team.ts`, and the `"qa"` and `"security-review"` checks in `src/run/engine.ts`) move into the Engineering module's config. Exit check: the full suite still passes, and a test fails if the Core's code names any role or stage.
 - **No dates are set.** Estimates are added when M0 closes, from the time M0 really took, not before.
 
 ## 12. Working rules
@@ -1070,6 +1081,8 @@ Each milestone has an exit check. Work on the next one starts only after the pre
 | M1-4 | The Architect may change "the project facts file" (section 4), but it lives in `.smsai/`, which agents never write (P6). Which wins? | **Decided 2026-12-15 (user):** P6. The Architect proposes fact changes in its handoff; the runner applies them and the user confirms. Agents never write `.smsai/`. |
 | V4 | OpenCode has no OS sandbox (M0, 1.18.34): how is it supported? | **Open (raised 2026-12-14 from the probe):** (a) support it as *partly enforced*: rules for every tool call, detective controls for what allowed commands do, and the report's first line says so; no extra work. (b) SMSAI starts OpenCode inside its own OS sandbox (bubblewrap on Linux, `sandbox-exec` on macOS; no equivalent found yet for Windows), which would bring it to *enforced* on Linux and macOS, at the cost of building and maintaining a sandbox layer for one host, and of SMSAI starting the host (as decision W1 would need). **Recommended: (a) for 2.1.0**, (b) only if users ask for OpenCode at the enforced level. The plan records OpenCode as partly enforced until this is decided. |
 | C3 | Product name | **Decided:** Becomes blocking with C1: the SMSAI name needs a trademark check (USPTO, EUIPO, WIPO Global Brand Database, or counsel) before anything public or paid. |
+| A1 | Split SMSAI into a Core and modules? | **Decided 2026-12-16 (user):** yes. SMSAI Core (orchestration, governance, approvals, token budgeting, audit) plus modules that declare their roles, stages and skills in config (section 7). The current team becomes the Engineering module. The refactor that takes role and stage names out of the Core's code runs after the M3 commit and before M4 (section 11, critical path). Rejected: a full module or plugin system now, because it would be built for one module before it is needed, the same mistake that stalled v0.5. |
+| A2 | Add a Security module, and when? | **Decided 2026-12-16 (user):** yes, as M7, started only after the M0–M6 series is delivered (section 11). Its own plan comes first. Reasons: runtime verification conflicts with today's non-goals and threat model (no real environments, no services), needs isolation that not every host can enforce (OpenCode has no sandbox, decision V4), and would delay 2.2.0. Boundaries: the Engineering module's Security Reviewer gates each change; the Security module audits a whole repository; both write to the one findings store. Phase 1 is static only; phase 2 (runtime) only against local targets the user starts. |
 
 ## 14. Prior art
 
