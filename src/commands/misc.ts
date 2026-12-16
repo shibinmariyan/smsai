@@ -5,6 +5,10 @@ import { withLock } from "../core/lock.ts";
 import { readJson } from "../core/json-file.ts";
 import { runCheck, CheckError, type CheckResult } from "../gates/check.ts";
 import { runSecretScanCheck } from "../gates/secret-scan-run.ts";
+import { describeFlags } from "../gates/injection.ts";
+import { falsePositiveViews } from "../gates/secret-rules.ts";
+import { scanFiles } from "../gates/secret-scan.ts";
+import { stagedFiles } from "../git/git.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
 import {
   addQuestion, allocateId, approvalView, lastShownBody, loadDocuments, recordView, reindex as reindexDocs, renderApprovalView, QUESTIONS_FILE,
@@ -22,7 +26,7 @@ import { ruleView } from "./rule.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { activeRun } from "./run.ts";
 import {
-  docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, sha256, smsaiHome, UsageError,
+  docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
   type Handler, type Io,
 } from "./common.ts";
 
@@ -40,7 +44,21 @@ export const check: Handler = async (args, io) => {
     const runDir = join(project, ".smsai", "runs", run);
     if (!existsSync(runDir)) return print(io, values.json, refusal("check.no-run", `There is no run ${run}.`));
     const id = values.id ?? nextCheckId(runDir);
-    return withCheckErrors(io, () => printCheck(io, values.json, id, runSecretScanCheck({ projectDir: project, runDir, id })));
+    // The project's own patterns and the user's false-positive marks apply; a rules file that does not parse stops the scan (R22).
+    const sec = secretSupport(io, project);
+    const loaded = sec.load();
+    if (loaded.problems.length > 0) return print(io, values.json, refusal("check.secret-rules", `The project's secret rules are not valid (${loaded.problems.length} problem(s)); the scan did not run.`, loaded.problems.map((p) => ({ code: "secret-rules", at: p.at, message: p.message }))));
+    const staged = stagedFiles(project);
+    const marks = sec.marks(scanFiles(project, staged, { userRules: loaded.rules }).findings);
+    const code = await withCheckErrors(io, () => printCheck(io, values.json, id, runSecretScanCheck({ projectDir: project, runDir, id, userRules: loaded.rules, falsePositives: marks })));
+    // Each open finding is shown with the command that marks it, and recorded as shown (`approve secret` counts only for that).
+    const open = scanFiles(project, staged, { userRules: loaded.rules, falsePositives: marks }).findings;
+    const views = falsePositiveViews(open);
+    if (views.length > 0) {
+      sec.shown(views);
+      if (!values.json) for (const v of views) io.out(`  ${v.line}`);
+    }
+    return code;
   }
   if (command.length === 0) throw new UsageError("usage: smsai check [--run <id>] [--id <check id>] -- <command> [args...] | check --secret-scan [--run <id>] [--id <check id>]");
   const project = projectDirOf(values);
@@ -138,7 +156,7 @@ export const approvalViewCmd: Handler = (args, io) => {
     const h = flagsHash(rec.injection_flags);
     withLock(smsaiDir, { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "flags", ref: attempt, sha256: h }, now));
     io.out(`Approval view: injection flags of ${attempt}\nFlags hash (sha256): ${h}\n`);
-    for (const f of rec.injection_flags) io.out(`  ${f.file}:${f.line}: ${f.summary}`);
+    for (const f of describeFlags(project, rec)) io.out(`  ${f.text}`);
     return 0;
   }
   if (/^R-[0-9a-f]{8}$/.test(first)) return requestView(io, project, first, values.json, now);

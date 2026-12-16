@@ -10,9 +10,11 @@ import { loadTeamConfig, loadSmsaiConfig, DEFAULT_DOCS_DIR, type TeamConfig } fr
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
 import { FACTS_PATH } from "../init/facts.ts";
-import { loadDocuments, readQuestions, QUESTIONS_FILE } from "../documents/index.ts";
+import { loadDocuments, readQuestions, wasShown, QUESTIONS_FILE } from "../documents/index.ts";
+import { loadSecretRules, marksFromApprovals } from "../gates/secret-rules.ts";
+import { unseenApprovals, unseenDocumentApprovals } from "../gates/record-check.ts";
 import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
-import type { LoadedRule } from "../run/context.ts";
+import type { LoadedRule, SecretSupport } from "../run/context.ts";
 import type { PolicyFile } from "../policy/layers.ts";
 import { inspectRule } from "../policy/rules.ts";
 import { parseBudgets, readClaudeCodeUsage } from "../usage/index.ts";
@@ -260,6 +262,38 @@ function loadedRules(projectDir: string): LoadedRule[] {
   return out;
 }
 
+/** Approval records as the runner reads them (the user's approvals and the views shown), for the checks that need both. */
+export function approvalRecords(io: Io, projectDir: string): { approvals: ApprovalRecord[]; shown: ShownRecord[] } {
+  const f = readApprovals(approvalsPath(io, projectDir));
+  return { approvals: f.approvals, shown: f.shown };
+}
+
+/** The secret scan's user side for this project: rules file, the user's false-positive marks, and the shown records. */
+export function secretSupport(io: Io, projectDir: string): SecretSupport {
+  return {
+    load: () => loadSecretRules(projectDir),
+    marks: (findings) => marksFromApprovals(findings, readApprovals(approvalsPath(io, projectDir)).approvals),
+    shown: (views) => {
+      const now = new Date();
+      for (const v of views) if (!wasShownRecord(io, projectDir, v.subject, v.ref, v.sha256)) recordShown(io, projectDir, { subject: v.subject, ref: v.ref, sha256: v.sha256 }, now);
+    },
+  };
+}
+
+/** R58: approvals (the user's records and document front matter) that no recorded view backs. Empty when all are backed. */
+export function unseenApprovalProblems(io: Io, projectDir: string): Problem[] {
+  const { approvals, shown } = approvalRecords(io, projectDir);
+  const out = unseenApprovals(approvals, shown);
+  try {
+    const smsaiDir = join(projectDir, ".smsai");
+    const docs = loadDocuments(docsDirOf(projectDir)).docs.map((d) => ({ id: d.id, approvedHash: d.approved?.hash }));
+    out.push(...unseenDocumentApprovals(docs, (id, hash) => wasShown(smsaiDir, id, hash)));
+  } catch {
+    /* unreadable documents are reported by `doctor`, not here */
+  }
+  return out;
+}
+
 /** The runner context every runner command uses. */
 export function runnerContext(io: Io, projectDir: string, command: string): RunnerContext {
   const real = realpathSync(projectDir);
@@ -275,6 +309,8 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     loadRules: () => loadedRules(projectDir),
     budgets: () => budgetsOf(projectDir),
     usageRecords: () => readClaudeCodeUsage(projectDir),
+    secrets: secretSupport(io, projectDir),
+    unseenApprovals: () => unseenApprovalProblems(io, projectDir),
     command,
   });
 }

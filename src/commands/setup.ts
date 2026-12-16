@@ -11,7 +11,13 @@ import { skippedUserSkills } from "../hosts/claude-code/skills.ts";
 import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
-import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
+import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, unseenApprovalProblems, UsageError, type Handler, type Io } from "./common.ts";
+import { reconcileBugs } from "../bugs/index.ts";
+import { loadSecretRules } from "../gates/secret-rules.ts";
+import { detectCollisions } from "../documents/index.ts";
+import { baseAddedDocs } from "../git/base-docs.ts";
+import { confirmedFacts } from "../run/branch.ts";
+import { projectLayout } from "../run/clearance.ts";
 import { BudgetConfigError, parseBudgets } from "../usage/index.ts";
 
 export const ADAPTERS = [claudeCodeAdapter];
@@ -199,6 +205,37 @@ export const doctor: Handler = (args, io) => {
   if (existsSync(join(smsaiDir, "logs"))) {
     const l = verifyLog(smsaiDir);
     for (const p of l.problems) findings.push({ severity: "stop", source: "log", message: p.problem, file: `${p.file}:${p.line}` });
+  }
+
+  // 4b. Governance records: bug files against the runner's record (R36), the project's secret rules (R22), approvals no view backs (R58)
+  // and document ids that collide with the base branch (R39). Document ids are renumbered only on the user's say-so; the plan defines no
+  // command for it, so doctor reports the collision and what the plan says should happen to it.
+  if (existsSync(smsaiDir)) {
+    try {
+      const r = reconcileBugs({ projectDir: project, docsDir: docsDirOf(project) });
+      for (const p of r.problems) findings.push({ severity: "stop", source: "bugs", message: `${p.id}: ${p.message}` });
+      for (const id of r.adopted) findings.push({ severity: "note", source: "bugs", message: `${id} was filed by an agent or teammate and is now registered as new` });
+      for (const id of r.repaired) findings.push({ severity: "note", source: "bugs", message: `${id} was completed from the runner's record after an interrupted write` });
+    } catch (e) {
+      findings.push({ severity: "stop", source: "bugs", message: (e as Error).message });
+    }
+    for (const p of loadSecretRules(project).problems) findings.push({ severity: "stop", source: "secret-rules", message: `${p.at}: ${p.message}`, file: join(smsaiDir, "secret-rules.json") });
+    try {
+      for (const u of unseenApprovalProblems(io, project)) findings.push({ severity: "stop", source: "approvals", message: `${u.at ?? ""}: ${u.message}` });
+    } catch (e) {
+      findings.push({ severity: "stop", source: "approvals", message: (e as Error).message });
+    }
+    try {
+      const base = confirmedFacts(project).base;
+      const layout = projectLayout(project);
+      if (base && layout.mode === "committed") {
+        for (const c of detectCollisions(docsDirOf(project), baseAddedDocs(project, base, layout.docs))) {
+          findings.push({ severity: "stop", source: "ids", message: `${c.id} is also a different document on ${base} (R39); ${c.action === "renumber-local" ? "the newer, unapproved one is renumbered after the user confirms" : "this one is approved and keeps its number, so the user decides what happens to the other"}`, file: c.path });
+        }
+      }
+    } catch (e) {
+      findings.push({ severity: "note", source: "ids", message: `the id check against the base branch could not run: ${(e as Error).message.split("\n")[0]}` });
+    }
   }
 
   // 5. The shipped pack: cards, Lead messages, templates.

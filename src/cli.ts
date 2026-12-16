@@ -16,6 +16,7 @@ import { commit } from "./commands/commit.ts";
 import { skill } from "./commands/skill.ts";
 import { rule } from "./commands/rule.ts";
 import { usageCmd } from "./commands/usage.ts";
+import { bug } from "./commands/bug.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
@@ -38,16 +39,20 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   usage report --run <id> [--write] [--export] | estimate --tier <tier>   (tokens and estimated cost per stage; budgets from smsai.json)
   rule add <path> [--role r]... [--stage s]... --hash <h> | remove <id> | list       (instructed rules; add and remove are the user's decision)
   policy add <path> --hash <h> | remove <id> | requests | explain <command|write|read|domain> <value>
+  approve secret <file:line> --hash <sha256>   (the user marks one finding as not a secret; the commit refusal or check --secret-scan prints the exact command)
   approve request <R-id> --hash <sha256>   (the user's own approval of a policy allow or deny-removal request; view it first with approval-view <R-id>)
   approval-view <policy.json> | <rule.md> | <R-id>   (shows what a policy file, a rule or a request would do)
   doctor --verify-approvals   (documents only: approvals and what is stale downstream)
+  bug new --title <t> --severity <critical|high|medium|low> --step <s>... --expected <e> --actual <a> [--environment <e>] [--attachments <a>] [--owner <role>] [--ticket <t>] [--by <user|qa|security>] [--security]
+  bug show <id> | list [--status <s>] | check | fix <id>      (the Lead files user-reported bugs; QA and Security file out-of-scope ones with --by and --owner)
+  bug event <id> <triage|cannot-reproduce|duplicate|wont-fix|reopen> [--of <BUG id>] [--note <t>] | set <id> [--priority <p>] [--ticket <t>] | adopt <id>   (the user's decisions)
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
-  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule,
+  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug,
 };
 
 function readStdin(): string {

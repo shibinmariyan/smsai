@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hashBody, serializeDocument } from "../docs/frontmatter.ts";
-import { DOC_FOLDERS, type DocType } from "../documents/index.ts";
+import { approvalView, DOC_FOLDERS, recordView, type DocType } from "../documents/index.ts";
 import { fixture, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
@@ -12,12 +12,14 @@ const must = (r: { code: number; out: string; err: string }): string => {
   return r.out;
 };
 
-function put(fx: Fx, id: string, meta: Record<string, unknown>, body: string, approve = false): string {
+function put(fx: Fx, id: string, meta: Record<string, unknown>, body: string, approve = false, view = true): string {
   const type = id.split("-")[0] as DocType;
   const rel = `docs/${DOC_FOLDERS[type]}/${id}.md`;
   const m = approve ? { ...meta, approved: { by: "u", at: "2026-12-16T00:00:00Z", hash: hashBody(body) } } : meta;
   mkdirSync(join(fx.dir, "docs", DOC_FOLDERS[type]), { recursive: true });
   writeFileSync(join(fx.dir, rel), serializeDocument({ id, title: id, ...m }, body));
+  // R58: an approval counts only for a view the runner printed, so a hand-made approved document has its view recorded too.
+  if (approve && view) recordView(join(fx.dir, ".smsai"), approvalView(join(fx.dir, rel)), "2026-12-15T00:00:00Z");
   return rel;
 }
 const hashOf = async (fx: Fx, id: string): Promise<string> => must(await fx.cli("approval-view", id)).match(/Body hash \(sha256\): ([0-9a-f]{64})/)![1]!;
@@ -26,16 +28,18 @@ test("doctor --verify-approvals prints each stale reason and fails; approving th
   const fx = fixture(SAMPLE_PROJECT);
   must(await fx.cli("setup"));
   put(fx, "BRD-000001", {}, "brd one\n", true);
-  put(fx, "TDD-000001", { brd: "BRD-000001" }, "tdd one\n", true);
+  put(fx, "TDD-000001", { brd: "BRD-000001" }, "tdd one\n", true, false);
   const ok = await fx.cli("doctor", "--verify-approvals");
-  assert.equal(ok.code, 0, ok.out);
+  assert.equal(ok.code, 1, ok.out);
+  assert.match(ok.out, /TDD-000001 is approved at [0-9a-f]{12} but no view of that hash was ever shown/);
   put(fx, "BRD-000002", { supersedes: "BRD-000001" }, "brd two\n", true);
   const bad = await fx.cli("doctor", "--verify-approvals");
   assert.equal(bad.code, 1);
   assert.match(bad.out, /TDD-000001 is built on BRD-000001 \([0-9a-f]{64}\), which BRD-000002 supersedes; it needs re-approval/);
   const j = JSON.parse((await fx.cli("doctor", "--verify-approvals", "--json")).out) as { ok: boolean; findings: Array<{ source: string }> };
   assert.equal(j.ok, false);
-  assert.deepEqual(j.findings.map((f) => f.source), ["downstream"]);
+  // the hand-made TDD approval has no view (R58), so the approvals check reports it next to what is stale
+  assert.deepEqual(j.findings.map((f) => f.source), ["downstream", "approvals"]);
 
   // the hash must have been shown first, as for any approval
   const h = hashBody("tdd one\n");

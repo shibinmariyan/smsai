@@ -8,9 +8,12 @@
     "qa": "",
     "test": ""
   },
+  "filed_by": "<user, qa, security or a role id>",
   "priority": "<set by the user>",
+  "security": false,
   "severity": "<severity>",
   "status": "new",
+  "suggested_owner": "<role id, with the reason>",
   "ticket": "<ticket id if the team uses a tracker, else empty>",
   "title": "<title>"
 }

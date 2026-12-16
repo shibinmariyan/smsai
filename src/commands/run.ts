@@ -65,7 +65,7 @@ export const task: Handler = (args, io) => {
   }
   if (!(TASK_EVENTS as readonly string[]).includes(event)) throw new UsageError(`--event must be one of ${TASK_EVENTS.join(", ")}`);
   const r = taskEventCommand(runnerContext(io, projectDirOf(values), "smsai task"), id, event as TaskEvent);
-  return print(io, values.json, r);
+  return print(io, values.json, r, r.ok && r.bugNote ? [r.bugNote.text] : []);
 };
 
 export const runCmd: Handler = (args, io) => {
@@ -156,6 +156,7 @@ export const handoff: Handler = (args, io) => {
         `outcome: ${r.outcome}`,
         ...(r.accepted ? [`step: ${r.accepted.text}`] : []),
         ...(r.budgetNote ? [r.budgetNote.text] : []),
+        ...(r.bugNote ? [r.bugNote.text] : []),
         ...r.awaitingApproval.map((d) => `  awaiting approval: ${d}`),
         ...r.routed.map((x) => `  finding ${x.finding} goes to ${x.owner} (${x.stage})`),
         ...(r.reopened.length ? [`  reopened: ${r.reopened.join(", ")}`] : []),

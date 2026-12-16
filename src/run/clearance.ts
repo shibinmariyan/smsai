@@ -24,10 +24,11 @@ export function projectLayout(projectDir: string): { docs: string; mode: "commit
 
 /**
  * Files the runner generates after review, which stay out of the hash (plan section 3, "What is cleared"): the document
- * indexes and the SEC and QA reports. The tracker lives in `.smsai/`, which is never committed.
+ * indexes, the SEC and QA reports, and the bug files (whose statuses the runner moves after the tree was staged: `verified` at
+ * the clearance, `fixed` at the commit; `reconcileBugs` checks them against the runner's record instead). The tracker lives in `.smsai/`, which is never committed.
  */
 export function clearanceExclusions(docs: string): string[] {
-  return [`${docs}*/index.md`, `${docs}security/SEC-*.md`, `${docs}qa/QA-*.md`];
+  return [`${docs}*/index.md`, `${docs}security/SEC-*.md`, `${docs}qa/QA-*.md`, `${docs}bugs/BUG-*.md`];
 }
 
 export type TreeState = { ok: true; hash: string; files: number } | { ok: false; kind: "nothing" | "unstaged" | "error"; reason: string };

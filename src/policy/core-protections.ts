@@ -58,7 +58,8 @@ export const PROTECTED_COMMANDS: readonly ProtectedCommand[] = [
   ...cmd("P6", "is the user's decision, or changes the controls",
     "smsai approve | R-1", "smsai skip | db-review --reason x", "smsai accept | T-1", "smsai init --confirm |", "smsai db-read | Q-1",
     "smsai upgrade |", "smsai skill confirm | --hash x", "smsai skill add | x", "smsai skill remove | x", "smsai rule add | x", "smsai rule remove | x",
-    "smsai policy add | x", "smsai policy remove | x"),
+    "smsai policy add | x", "smsai policy remove | x",
+    "smsai bug event | BUG-000001 triage", "smsai bug set | BUG-000001 --priority high", "smsai bug adopt | BUG-000001"),
 ];
 
 /** Interpreters and shells: allowed only with fixed arguments, never bare, with a wildcard, or with an inline-code flag. */

@@ -6,6 +6,8 @@ import { PROTECTED_AREAS } from "../policy/core-protections.ts";
 import { verifyCheckEvidence } from "../gates/check.ts";
 import { scanDebugCode } from "../gates/debug-scan.ts";
 import { isSecretFilePath, scanAddedLines } from "../gates/secret-scan.ts";
+import type { SecretSupport } from "./context.ts";
+import { prepareSecretScan, showFindings } from "./secrets.ts";
 import { stagedAddedLines, stagedFiles } from "../git/git.ts";
 import { excluder } from "../gates/tree-hash.ts";
 import type { Clearance } from "./attempts.ts";
@@ -68,7 +70,7 @@ export type TrivialResult = { ok: true; clearance: Clearance } | { ok: false; re
  * confirmed lint, type-check and test command one passing run of exactly that command must be cited, and it must have
  * run on this staged tree: the record's tree hash (R61; replaces the earlier file-time comparison) equals the tree hash now.
  */
-export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRuns: readonly string[]; attempt: string; at: Date; maxFiles: number }): TrivialResult {
+export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRuns: readonly string[]; attempt: string; at: Date; maxFiles: number; secrets?: SecretSupport }): TrivialResult {
   const exclusions = clearanceExclusions(projectLayout(o.projectDir).docs);
   const tree = currentTree(o.projectDir, exclusions);
   if (!tree.ok) return { ok: false, reasons: [tree.reason] };
@@ -78,8 +80,13 @@ export function evaluateTrivial(o: { projectDir: string; runDir: string; checkRu
   reasons.push(...small.problems);
 
   const added = stagedAddedLines(o.projectDir).filter((a) => !isSecretFilePath(a.file));
-  const secrets = scanAddedLines(added);
-  if (secrets.length > 0) reasons.push(`secret scan: ${secrets.length} finding(s), first ${secrets[0]!.file}:${secrets[0]!.line} (${secrets[0]!.kind})`);
+  const prep = prepareSecretScan(o.secrets, added);
+  if (!prep.ok) reasons.push(`secret rules are not valid: ${prep.problems[0]!.at ?? ""}: ${prep.problems[0]!.message}`);
+  const secrets = scanAddedLines(added, prep.ok ? { userRules: prep.userRules, falsePositives: prep.marks } : {});
+  if (secrets.length > 0) {
+    reasons.push(`secret scan: ${secrets.length} finding(s), first ${secrets[0]!.file}:${secrets[0]!.line} (${secrets[0]!.kind})`);
+    reasons.push(...showFindings(o.secrets, secrets).map((v) => v.message));
+  }
   const debug = scanDebugCode(added);
   if (debug.length > 0) reasons.push(`debug-code scan: ${debug.length} finding(s), first ${debug[0]!.file}:${debug[0]!.line}`);
 

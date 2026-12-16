@@ -29,6 +29,10 @@ import { lldTasks } from "./lld-tasks.ts";
 import { checkRunBudgets } from "./budget.ts";
 import { policyHash } from "../policy/layers.ts";
 import { ruleApplies } from "../policy/rules.ts";
+import { describeFlags } from "../gates/injection.ts";
+import { bugHook, bugProblems, failedRuns } from "./bug-hooks.ts";
+import { bugOfTask, loadBug } from "../bugs/index.ts";
+import { bugPathsOf } from "./bug-hooks.ts";
 
 /** Review stages whose pass must cite at least one check run (plan section 8 item 20: QA Engineer, Security Reviewer). */
 export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-review"];
@@ -87,8 +91,13 @@ export function addTask(ctx: RunnerContext, request: string): Ok<{ task: Task }>
 }
 
 /** A named runner event moves a task (the CLI maps its commands to these). */
-export function taskEventCommand(ctx: RunnerContext, task: string, event: TaskEvent): Ok<{ task: Task; promoted?: string }> | Refusal {
-  return withRunner(ctx, (rt) => applyTaskEvent(rt, task, event));
+export function taskEventCommand(ctx: RunnerContext, task: string, event: TaskEvent): Ok<{ task: Task; promoted?: string; bugNote?: RunnerMessage }> | Refusal {
+  return withRunner(ctx, (rt) => {
+    const r = applyTaskEvent(rt, task, event);
+    // R36: the merge of the task's branch closes the bug it fixes.
+    const note = r.ok && event === "merged" ? bugHook(rt, task, "closed").note : undefined;
+    return r.ok && note ? { ...r, bugNote: note } : r;
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -135,6 +144,12 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     if (!(TIER_NAMES as readonly string[]).includes(input.tier)) return refuse(msg("run.refused.tier-unknown", { tier: input.tier }));
     const profileIssues = checkProfile(input.profile);
     if (profileIssues.length > 0) return refuse(msg("run.refused.profile"), profileIssues.map((i) => ({ code: "profile", at: i.path, message: i.message })));
+
+    // The project's secret rules load at run start; a file that does not parse or breaks a cap refuses the start (R22).
+    const secretRules = ctx.secrets?.load();
+    if (secretRules && secretRules.problems.length > 0) {
+      return refuse(msg("run.refused.secret-rules", { count: secretRules.problems.length, first: `${secretRules.problems[0]!.at}: ${secretRules.problems[0]!.message}`.slice(0, 200) }), secretRules.problems.map((p) => ({ code: "secret-rules", at: p.at, message: p.message })));
+    }
 
     // R49: a tier whose stage graph is invalid never starts, whole or after the optional stages are left out.
     const contracts = ctx.config.stages.stages;
@@ -292,6 +307,14 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
       .filter((r) => ruleApplies(r.rule, { role: agent, stage, text: task.request }, (g, p) => pathGlobToRegExp(g).test(p)))
       .map((r) => ({ id: r.id, path: r.path, sha256: r.sha256 }));
 
+    // R36: the implementation stage of a bug-tier task starts the fix; the bug must have a failing reproduction on record.
+    if (ledger.tier === "bug" && stage === "implementation") {
+      const h = bugHook(rt, task.id, "fix-started");
+      if (h.refusedWith) {
+        const bug = bugOfTask(rt.smsaiDir, task.id) ?? "";
+        return refuse(msg("stage.refused.bug-not-reproduced", { stage, bug, status: loadBug(bugPathsOf(rt.ctx.projectDir), bug)?.status ?? "unknown" }), [{ code: "bug-not-reproduced", at: bug, message: h.refusedWith }]);
+      }
+    }
     // A new attempt supersedes any open one of this stage (resume after a kill, or a retry): the old id is now stale.
     const superseded = ledger.attempts.filter((a) => a.item === item.n && a.status === "open");
     for (const a of superseded) a.status = "superseded";
@@ -333,6 +356,8 @@ export interface Accepted {
   evidence: "observed" | "reported";
   /** A budget reached its warning level after this step (the run continues). */
   budgetNote?: RunnerMessage;
+  /** A runner event for the bug linked to the task could not be recorded, or no failing reproduction was cited (R36). */
+  bugNote?: RunnerMessage;
   /** A budget reached its pause level: `message` is the pause, and this is what the step itself would have said. */
   accepted?: RunnerMessage;
 }
@@ -471,6 +496,10 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const cites = checkCitations(rec, runDir, { projectDir: ctx.projectDir, knownId: ctx.knownId });
     if (cites.length > 0) return reject(msg("handoff.rejected.citation", { stage: attempt.stage, count: cites.length, first: `${cites[0]!.at}: ${cites[0]!.message}` }), cites);
 
+    // 6b. R36: at the end of every stage the bug files are compared with the runner's record; an edited status or history refuses.
+    const bugs = bugProblems(rt);
+    if (bugs.length > 0) return reject(msg("handoff.rejected.bugs", { stage: attempt.stage, count: bugs.length, first: oneLine(`${bugs[0]!.at ?? ""}: ${bugs[0]!.message}`, 200) }), bugs);
+
     // 6c. The traceability gate (R33) at the end of the stage; the phase depends on the stage (trace.ts). A QA pass is cleared
     // only when every acceptance criterion has a test that passed under the QA attempt's own `smsai check` run.
     if (rec.outcome === "done" || rec.outcome === "pass") {
@@ -502,7 +531,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
 
     // 8. The user has seen the injection flags.
     if (rec.injection_flags.length > 0 && !ctx.approvals.isApproved({ subject: "flags", ref: attempt.id, sha256: flagsHash(rec.injection_flags), task: task.id, run })) {
-      return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), rec.injection_flags.map((f) => ({ code: "injection-flag", at: `${f.file}:${f.line}`, message: f.summary })));
+      return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), describeFlags(ctx.projectDir, rec).map((l) => ({ code: "injection-flag", message: l.text })));
     }
 
     // 8b. Security review and QA end with their report (plan section 3, Documents: SEC and QA reports, one section per round).
@@ -524,7 +553,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
 
     // 9b. The trivial tier's only developer stage ends in the runner gates: the same staged-tree binding as a QA clearance, but never called one.
     if (ctx.gitChecks && rec.outcome === "done" && ledger.tier === "trivial" && attempt.stage === "implementation") {
-      const g = evaluateTrivial({ projectDir: ctx.projectDir, runDir, checkRuns: rec.check_runs, attempt: attempt.id, at: rt.now, maxFiles: ctx.trivialMaxFiles });
+      const g = evaluateTrivial({ projectDir: ctx.projectDir, runDir, checkRuns: rec.check_runs, attempt: attempt.id, at: rt.now, maxFiles: ctx.trivialMaxFiles, ...(ctx.secrets ? { secrets: ctx.secrets } : {}) });
       if (!g.ok) return reject(msg("handoff.rejected.trivial-gates", { stage: attempt.stage, first: oneLine(g.reasons[0]!, 160) }), g.reasons.map((r) => ({ code: "trivial-gates", at: "implementation", message: r })));
       cleared = g.clearance;
     }
@@ -665,9 +694,20 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
   if (rec.outcome === "pass") ev("verdict", { outcome: "pass", detail: { attempt: attempt.id, checks: rec.check_runs.length } });
 
+  // R36: runner events for the bug linked to the task (bug tier only). A refusal is a note; the step stands.
+  let bugNote: RunnerMessage | undefined;
+  if (ledger.tier === "bug" && rec.outcome === "done" && attempt.stage === "test-spec") {
+    const bug = bugOfTask(rt.smsaiDir, task.id);
+    if (bug) {
+      if (failedRuns(runDir, rec.check_runs).length > 0) bugNote = bugHook(rt, task.id, "reproduced").note;
+      else bugNote = msg("bug.not-reproduced", { bug });
+    }
+  }
+  if (ledger.tier === "bug" && rec.outcome === "pass" && attempt.stage === "qa" && ledger.clearance?.attempt === attempt.id) bugNote = bugHook(rt, task.id, "verified").note;
+
   const finalItem = state.items.find((i) => i.n === item.n)!;
   const awaiting = rec.outcome === "done" || rec.outcome === "pass" ? (rec.produced ?? []).filter((d) => APPROVAL_KINDS.includes(d.kind)).map((d) => safeRelative(d.path)!) : [];
-  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported" };
+  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported", ...(bugNote ? { bugNote } : {}) };
   const p = { stage: attempt.stage, agent: attempt.agent };
 
   if (rec.outcome === "blocked") {

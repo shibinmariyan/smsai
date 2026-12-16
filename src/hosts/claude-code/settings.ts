@@ -19,9 +19,13 @@ export const RUNNER_ALLOW = [
   "Bash(smsai rule list)", "Bash(smsai rule list:*)", "Bash(smsai usage report:*)", "Bash(smsai usage estimate:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai next-id:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
   "Bash(smsai commit:*)",
+  "Bash(smsai bug new:*)", "Bash(smsai bug show:*)", "Bash(smsai bug list)", "Bash(smsai bug list:*)", "Bash(smsai bug check)", "Bash(smsai bug check:*)", "Bash(smsai bug fix:*)",
   "Bash(smsai skill suggest:*)", "Bash(smsai skill check:*)", "Bash(smsai skill list:*)", "Bash(smsai skill release-check:*)",
   "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
 ];
+
+/** Plan section 3 (merge conflicts are led by the user) and core protection P4; R37. The user runs these, never an agent. */
+export const GIT_DENIED = ["git merge", "git rebase", "git pull"] as const;
 
 /**
  * Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44) and
@@ -69,6 +73,8 @@ export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
     ...HOME_SECRETS.flatMap((p) => [`Read(${p})`, `Edit(${p})`, `Write(${p})`]),
     "Read(//proc/**)",
     "Bash(env)", "Bash(env:*)", "Bash(printenv)", "Bash(printenv:*)",
+    // R37 (plan section 3 "Merge conflicts are led by the user", core protection P4): agents never merge, rebase or pull.
+    ...GIT_DENIED.map((c) => `Bash(${c}:*)`),
     // P4 and P6 areas: code that runs later, and the controls themselves (R26, R54).
     ...PROTECTED_AREAS.flatMap((a) => {
       const pat = rel(a.dir ? `${a.path}/**` : a.path);

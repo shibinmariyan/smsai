@@ -8,12 +8,14 @@ import { appendEvent } from "../core/audit-log.ts";
 import { acquireLock, LockBusyError, type Lock } from "../core/lock.ts";
 import type { TeamConfig } from "../config/index.ts";
 import type { Layer } from "../policy/layers.ts";
+import type { LoadedSecretRules } from "../gates/secret-rules.ts";
+import type { FalsePositiveMark, SecretFinding, UserSecretRule } from "../gates/secret-scan.ts";
 import type { Rule } from "../policy/rules.ts";
 import type { BudgetsConfig, UsageReadResult } from "../usage/index.ts";
 import { checkIntegrity, markPending, seal } from "./integrity.ts";
 import { msg } from "./messages.ts";
 import { activeRunTask, loadTasks } from "./tasks.ts";
-import { refuse, type Ok, type Refusal } from "./types.ts";
+import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 
 /**
  * The approval store is built later (B2). The runner only asks it one question: does a user approval record
@@ -35,6 +37,20 @@ export interface ApprovalQuery {
 }
 export interface ApprovalStore {
   isApproved(query: ApprovalQuery): boolean;
+}
+
+/**
+ * What the secret scan needs from the user's side (plan section 8 item 16): the patterns the project added, the false-positive
+ * marks the user approved, and a place to record that the user was shown the findings. Filled by the command layer; absent in
+ * unit tests, which then scan with the built-in patterns only.
+ */
+export interface SecretSupport {
+  /** `.smsai/secret-rules.json`; a file with problems loads no rules and stops the run. */
+  load(): LoadedSecretRules;
+  /** Marks for the findings the user has approved as false positives (file, line and value hash must match). */
+  marks(findings: readonly SecretFinding[]): FalsePositiveMark[];
+  /** Record these views as shown: `smsai approve secret` counts only for a view the runner printed. */
+  shown(views: ReadonlyArray<{ subject: string; ref: string; sha256: string }>): void;
 }
 
 /** Documents of one kind that exist for the current run (the document package, B2, supplies the real one). */
@@ -67,6 +83,10 @@ export interface RunnerContext {
   budgets?: () => BudgetsConfig;
   /** The host's usage records. Absent: not available (only the counted fallback limits apply). */
   usageRecords?: () => UsageReadResult;
+  /** The secret scan's user rules, false-positive marks and shown records. Absent: built-in patterns only, no marks. */
+  secrets?: SecretSupport;
+  /** Approvals no recorded view backs (R58): checked at every runner call next to the integrity check. Absent: not checked. */
+  unseenApprovals?: () => Problem[];
   /** Most staged files the trivial tier may commit (plan section 3: "the limit in config (default 3)"). */
   trivialMaxFiles: number;
   now: () => Date;
@@ -99,6 +119,8 @@ export interface ContextOptions {
   loadRules?: () => LoadedRule[];
   budgets?: () => BudgetsConfig;
   usageRecords?: () => UsageReadResult;
+  secrets?: SecretSupport;
+  unseenApprovals?: () => Problem[];
   now?: () => Date;
   command?: string;
 }
@@ -122,6 +144,8 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.loadRules ? { loadRules: o.loadRules } : {}),
     ...(o.budgets ? { budgets: o.budgets } : {}),
     ...(o.usageRecords ? { usageRecords: o.usageRecords } : {}),
+    ...(o.secrets ? { secrets: o.secrets } : {}),
+    ...(o.unseenApprovals ? { unseenApprovals: o.unseenApprovals } : {}),
     maxFixRounds: o.maxFixRounds ?? 3,
     gitChecks: o.gitChecks ?? true,
     trivialMaxFiles: o.trivialMaxFiles ?? 3,
@@ -163,6 +187,9 @@ export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtim
     const active = activeRunTask(loadTasks(smsaiDir));
     const report = checkIntegrity(ctx, active?.run ?? null);
     if (!report.ok) return refuse(report.message!, report.problems);
+    // R58: an approval no view backs stops the run next to the integrity check, until the user has looked.
+    const unseen = ctx.unseenApprovals?.() ?? [];
+    if (unseen.length > 0) return refuse(msg("integrity.stopped.approvals", { count: unseen.length, first: `${unseen[0]!.at ?? ""}: ${unseen[0]!.message}`.slice(0, 200) }), unseen);
     if (report.interrupted) {
       appendEvent(smsaiDir, lock, { event: "integrity.recovered", detail: { files: report.forgiven } }, rt.now);
     }

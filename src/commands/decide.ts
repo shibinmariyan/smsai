@@ -16,6 +16,7 @@ import {
 import { activeRun } from "./run.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { flatten } from "../policy/layers.ts";
+import { FALSE_POSITIVE_SUBJECT } from "../gates/secret-rules.ts";
 
 export const approve: Handler = (args, io) => {
   const { values, positionals } = parse(args, { hash: { type: "string" }, tier: { type: "string" } });
@@ -44,6 +45,7 @@ export const approve: Handler = (args, io) => {
   }
 
   if (first === "request") return approveRequest(io, project, requireArg(second, "request id (R-xxxxxxxx)"), hash, values.json);
+  if (first === "secret") return approveSecret(io, project, requireArg(second, "`<file>:<line>`"), hash, values.json);
   if (first === "assumption") return approveAssumption(io, project, requireArg(second, "`<document path>#<A-id>`"), hash, values.json);
 
   const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>`, `assumption <path>#<A-id>` or `request <R-id>`");
@@ -100,6 +102,28 @@ function approveRequest(io: Parameters<Handler>[1], project: string, id: string,
     addApprovalRecord(io, project, { subject: "request", ref: id, sha256: hash, task: "" }, rt.now);
     appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", detail: { subject: "request", ref: id, hash: hash.slice(0, 16), by: userName(io), entry: found.what.slice(0, 200) } }, rt.now);
     return { ok: true as const, message: cliMessage("approve.recorded", `Approved request ${id} (${found.what}) at ${hash.slice(0, 12)}. It applies for you only.`) };
+  });
+  return print(io, json, r);
+}
+
+/**
+ * The user marks one secret-scan finding as not a secret (plan section 8 item 16, R22). The reference is `<file>:<line>`; the hash
+ * pins it to that file, line and the finding's value (`markHash`), so a changed line is scanned again. It counts only for a view the
+ * runner printed (the commit refusal or `check --secret-scan` lists the exact command).
+ */
+function approveSecret(io: Parameters<Handler>[1], project: string, ref: string, hash: string, json: boolean | undefined): number {
+  const at = ref.lastIndexOf(":");
+  const path = at > 0 ? safeRelative(ref.slice(0, at)) : null;
+  const line = at > 0 ? Number(ref.slice(at + 1)) : NaN;
+  if (!path || !Number.isInteger(line) || line < 1) throw new UsageError("a finding is named `<project-relative file>:<line>`, as the commit refusal or `smsai check --secret-scan` prints it");
+  if (!wasShownRecord(io, project, FALSE_POSITIVE_SUBJECT, `${path}:${line}`, hash)) {
+    return print(io, json, refusal("approve.not-shown", `${path}:${line} was never shown at this hash. A finding is shown by the commit refusal or by \`smsai check --secret-scan\`; an approval counts only for a view the runner printed.`));
+  }
+  const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
+    const task = loadTasks(rt.smsaiDir).tasks.find((t) => t.run !== undefined && ["running", "waiting for user", "waiting for acceptance"].includes(t.status))?.id ?? "";
+    addApprovalRecord(io, project, { subject: FALSE_POSITIVE_SUBJECT, ref: `${path}:${line}`, sha256: hash, task, ...(task ? { run: `run-${task}` } : {}) }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", ...(task ? { task } : {}), detail: { subject: FALSE_POSITIVE_SUBJECT, ref: `${path}:${line}`.slice(0, 200), hash: hash.slice(0, 16), by: userName(io) } }, rt.now);
+    return { ok: true as const, message: cliMessage("approve.recorded", `Marked ${path}:${line} as not a secret at ${hash.slice(0, 12)}. It holds only while that line is unchanged.`) };
   });
   return print(io, json, r);
 }

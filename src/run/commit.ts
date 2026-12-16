@@ -9,7 +9,7 @@ import { loadRunState, recordTransition, type RunState } from "../core/tracker.t
 import { MANDATORY_STAGES } from "../config/index.ts";
 import { commitGate, findCommitForClearance, type Refusal as GateRefusal } from "../gates/commit-gate.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
-import { currentBranch, GitError, stagedFiles, tryRevParse, trialMerge } from "../git/git.ts";
+import { currentBranch, GitError, stagedAddedLines, stagedFiles, tryRevParse, trialMerge } from "../git/git.ts";
 import { excluder } from "../gates/tree-hash.ts";
 import { safeRelative } from "./inputs.ts";
 import { loadLedger, saveLedger, type Clearance } from "./attempts.ts";
@@ -22,6 +22,9 @@ import { msg } from "./messages.ts";
 import { activeRunTask, applyTaskEvent, loadTasks } from "./tasks.ts";
 import { staleDependencies } from "./gating.ts";
 import { traceProblems } from "./trace.ts";
+import { bugHook, bugProblems, linksFromRun } from "./bug-hooks.ts";
+import { prepareSecretScan, showFindings } from "./secrets.ts";
+import type { RunnerMessage } from "./messages.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 
 export interface CommitInput {
@@ -42,6 +45,8 @@ export interface Committed {
   /** Project-relative path of the PR description, or why it was not written. */
   pr: string;
   warnings: string[];
+  /** R36: the runner could not record `fixed` for the bug linked to the task; the commit stands. */
+  bugNote?: RunnerMessage;
 }
 
 const oneLine = (s: string, n = 200): string => s.replace(/[\r\n]+/g, " ").slice(0, n);
@@ -143,7 +148,9 @@ function record(rt: Runtime, loaded: Loaded, clearance: Clearance, sha: string, 
   appendEvent(rt.smsaiDir, rt.lock, { event: recovered ? "commit.recover" : "commit.make", run: ledger.run, task: loaded.task.id, outcome: "committed", detail: { sha, tree: clearance.tree_hash.slice(0, 16), branch } }, rt.now);
   const warnings: string[] = [];
   const pr = writePr(rt, input, warnings, clearance.kind === "runner-gates");
-  const base = { sha, tree: clearance.tree_hash, pr, warnings };
+  // R36: the commit moves the linked bug to fixed, with where the work is (task branch, documents).
+  const bugNote = ledger.tier === "bug" ? bugHook(rt, loaded.task.id, "fixed", linksFromRun(ledger, branch)).note : undefined;
+  const base = { sha, tree: clearance.tree_hash, pr, warnings, ...(bugNote ? { bugNote } : {}) };
   return recovered
     ? { ok: true, message: msg("commit.recovered", { sha, task: loaded.task.id, branch }), ...base }
     : { ok: true, message: msg("commit.made", { sha, task: loaded.task.id, pr }), ...base };
@@ -209,6 +216,10 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       const problems = sequenceProblems(loaded.state);
       if (problems.length > 0) return refuse(msg("commit.refused.sequence", { run: active.run, first: problems[0]! }), problems.map((m) => ({ code: "sequence", message: m })));
 
+      // R36: the bug files agree with the runner's record before anything is committed.
+      const bugs = bugProblems(rt);
+      if (bugs.length > 0) return refuse(msg("commit.refused.bugs", { count: bugs.length, first: oneLine(`${bugs[0]!.at ?? ""}: ${bugs[0]!.message}`, 200) }), bugs);
+
       // R33 again before the commit (plan section 8 item 3): the QA phase, with the clearing QA attempt's own check runs; the
       // trivial tier has no QA attempt, so only the "unknown id" phase applies.
       const qa = trivial ? undefined : ledger0.attempts.find((a) => a.id === clearance.attempt);
@@ -229,13 +240,18 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       writeFileSync(messageFile, trivial
         ? `${input.title.trim()}\n\nTask: ${active.id}\nRun: ${active.run}\nTier: trivial (runner gates only: no security review, no QA clearance)\nGated tree: ${clearance.tree_hash}\n`
         : `${input.title.trim()}\n\nTask: ${active.id}\nRun: ${active.run}\nCleared tree: ${clearance.tree_hash}\n`);
+      // The secret scan's user side: the project's added patterns and the user's approved false-positive marks.
+      const scan = prepareSecretScan(ctx.secrets, stagedAddedLines(repo));
+      if (!scan.ok) return refuse(msg("run.refused.secret-rules", { count: scan.problems.length, first: oneLine(`${scan.problems[0]!.at ?? ""}: ${scan.problems[0]!.message}`, 200) }), scan.problems);
       const gate = commitGate({
+        ...(scan.userRules.length > 0 ? { userRules: scan.userRules } : {}), falsePositives: scan.marks,
         repo, clearedTreeHash: clearance.tree_hash, exclusions: clearance.exclusions, mode: layout.mode,
         generatedLockPaths: generatedLockPaths(repo), ...(layout.mode === "local" ? { localDocsDir: layout.docs } : {}),
         messageFile, emptyHooksDir: join(loaded.runDir, "empty-hooks"),
       });
       if (!gate.ok) {
-        const probs = gateProblems(gate.refusals, gate.findings);
+        // The user is shown each open finding and how to mark a false positive; that view is what `approve secret` counts.
+        const probs = [...gateProblems(gate.refusals, gate.findings), ...showFindings(ctx.secrets, gate.findings)];
         if (gate.refusals.some((r) => r.code === "tree-hash-mismatch")) {
           voidClearance(rt, loaded, trivial ? "the staged tree is not the tree the runner gates passed on" : "the staged tree is not the cleared tree");
           return trivial ? refuse(msg("commit.refused.voided-gates"), probs) : refuse(msg("commit.refused.voided"), probs);

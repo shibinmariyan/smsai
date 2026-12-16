@@ -8,6 +8,7 @@ import { tempDir } from "../../test-support/tmp.ts";
 const ASK = [
   "Bash(smsai approve:*)", "Bash(smsai skip:*)", "Bash(smsai accept:*)", "Bash(smsai init --confirm:*)", "Bash(smsai db-read:*)",
   "Bash(smsai upgrade:*)", "Bash(smsai skill:*)", "Bash(smsai rule:*)", "Bash(smsai policy add:*)", "Bash(smsai policy remove:*)",
+  "Bash(smsai bug event:*)", "Bash(smsai bug set:*)", "Bash(smsai bug adopt:*)",
 ];
 const ALLOW = ["Bash(npm test)", "Bash(smsai status)", "Bash(smsai check:*)"];
 
