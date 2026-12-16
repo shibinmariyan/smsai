@@ -1,13 +1,33 @@
 // Writes the init scan results: `.smsai/facts.json` (draft facts) and `.smsai/map/` (summary.md and
 // map.json), with the runner's safe JSON writer (keys sorted, atomic).
 import { join } from "node:path";
-import { writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
-import { buildCodeMap, type CodeMap } from "./codemap.ts";
+import { parseJson, writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
+import { readFileSync, existsSync } from "node:fs";
+import { buildCodeMap, type CodeMap, type ParsedFile } from "./codemap.ts";
 import { DEFAULT_LIMITS, indexProject, nodeIO, type ScanIO, type ScanLimits } from "./files.ts";
 import { scanProject, type InitFacts } from "./scan.ts";
 
 export const FACTS_PATH = ".smsai/facts.json";
 export const MAP_DIR = ".smsai/map";
+/** Per-file parse results of the code map, keyed by content hash; lets `init --refresh` parse only changed files. */
+export const PARSE_CACHE_PATH = ".smsai/map/parse-cache.json";
+
+export function loadParseCache(root: string): Map<string, ParsedFile> {
+  const p = join(root, PARSE_CACHE_PATH);
+  const out = new Map<string, ParsedFile>();
+  if (!existsSync(p)) return out;
+  try {
+    const v = parseJson(readFileSync(p, "utf8"), PARSE_CACHE_PATH) as { schema?: unknown; files?: Record<string, ParsedFile> };
+    if (v.schema === 1 && v.files && typeof v.files === "object") for (const [k, e] of Object.entries(v.files)) out.set(k, e);
+  } catch {
+    // a damaged cache only costs a full parse
+  }
+  return out;
+}
+
+export function writeParseCache(root: string, cache: Map<string, ParsedFile>): void {
+  writeJsonAtomic(join(root, PARSE_CACHE_PATH), { schema: 1, files: Object.fromEntries(cache) });
+}
 
 export function writeFacts(root: string, facts: InitFacts): string {
   const path = join(root, FACTS_PATH);
@@ -70,8 +90,10 @@ export function runInitScan(root: string, opts: { io?: ScanIO; limits?: Partial<
   const limits: ScanLimits = { ...DEFAULT_LIMITS, ...opts.limits };
   const index = indexProject(root, io, limits);
   const facts = scanProject({ root, io, limits, index });
-  const map = buildCodeMap({ root, io, limits, index });
+  const cache = new Map<string, ParsedFile>();
+  const map = buildCodeMap({ root, io, limits, index, cache });
   const f = writeFacts(root, facts);
   const m = writeCodeMap(root, map);
+  writeParseCache(root, cache);
   return { facts, map, paths: { facts: f, mapSummary: m.summary, mapJson: m.json } };
 }

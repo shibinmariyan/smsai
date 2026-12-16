@@ -64,6 +64,25 @@ export interface MapOptions {
   /** Output caps. */
   maxEdges?: number;
   maxUnresolved?: number;
+  /**
+   * Per-file parse results keyed by path, used and updated in place. A file whose content hash matches its entry is not
+   * parsed again (refresh, plan section 7); entries of files no longer mapped are removed. Imports are resolved on every
+   * build because a new or removed file can change how an unchanged file's imports resolve.
+   */
+  cache?: Map<string, ParsedFile>;
+  /** Filled in when given: what was parsed again and what came from the cache. */
+  stats?: MapBuildStats;
+}
+
+export interface ParsedFile {
+  hash: string;
+  imports: RawImport[];
+  entry: "python __main__" | "python main guard" | null;
+}
+export interface MapBuildStats {
+  parsed: string[];
+  reused: number;
+  removed: string[];
 }
 
 const JS_EXT = /\.(?:[cm]?[jt]sx?)$/;
@@ -78,7 +97,7 @@ function langOf(path: string): MapModule["language"] | null {
   return null;
 }
 
-interface RawImport {
+export interface RawImport {
   specifier: string | null;
   kind: MapEdge["kind"];
   line: number;
@@ -129,12 +148,19 @@ export function buildCodeMap(opts: MapOptions): CodeMap {
       continue;
     }
     modules.push({ path, language, source: path });
-    const imports = language === "py" ? pyImports(r.text) : jsImports(r.text);
-    if (language === "py" && /^if\s+__name__\s*==\s*["']__main__["']\s*:/m.test(r.text)) {
-      entryPoints.push({ path, kind: baseOf(path) === "__main__.py" ? "python __main__" : "python main guard", source: path });
-    } else if (language === "py" && baseOf(path) === "__main__.py") {
-      entryPoints.push({ path, kind: "python __main__", source: path });
+    let parsed = opts.cache?.get(path);
+    if (parsed && parsed.hash === r.hash) {
+      if (opts.stats) opts.stats.reused++;
+    } else {
+      const entry: ParsedFile["entry"] =
+        language === "py" && /^if\s+__name__\s*==\s*["']__main__["']\s*:/m.test(r.text) ? (baseOf(path) === "__main__.py" ? "python __main__" : "python main guard")
+          : language === "py" && baseOf(path) === "__main__.py" ? "python __main__" : null;
+      parsed = { hash: r.hash, imports: language === "py" ? pyImports(r.text) : jsImports(r.text), entry };
+      opts.cache?.set(path, parsed);
+      opts.stats?.parsed.push(path);
     }
+    const imports = parsed.imports;
+    if (parsed.entry) entryPoints.push({ path, kind: parsed.entry, source: path });
     for (const imp of imports) {
       if (imp.specifier === null) {
         pushUnresolved({ from: path, line: imp.line, specifier: null, reason: "dynamic import with a computed specifier" });
@@ -153,6 +179,10 @@ export function buildCodeMap(opts: MapOptions): CodeMap {
         pushUnresolved({ from: path, line: imp.line, specifier: specifierText(imp), reason: targets.reason });
       }
     }
+  }
+  if (opts.cache) {
+    const mappedNow = new Set(modules.map((m) => m.path));
+    for (const k of [...opts.cache.keys()]) if (!mappedNow.has(k)) (opts.cache.delete(k), opts.stats?.removed.push(k));
   }
   if (edgesDropped > 0) truncated.push(`${edgesDropped} edges not listed (limit ${maxEdges})`);
   if (unresolvedDropped > 0) truncated.push(`${unresolvedDropped} unresolved imports not listed (limit ${maxUnresolved})`);

@@ -7,6 +7,7 @@ import {
   DEFAULT_LIMITS, GuardedReader, baseOf, dirOf, indexProject, isTestFile, nodeIO,
   type ProjectIndex, type ScanIO, type ScanLimits,
 } from "./files.ts";
+import { detectBranchPattern } from "./branch-pattern.ts";
 import { proposeSourceFolders } from "./source-folders.ts";
 import { TEMPLATE_PATH } from "../policy/core-protections.ts";
 
@@ -55,7 +56,12 @@ export interface InitFacts {
   envTemplates: Array<Fact<string>>;
   instructionFiles: Array<Fact<string>>;
   prTemplates: Array<Fact<string>>;
-  git: { baseBranch: Fact<string> | null; branchSamples: Fact<string[]> | null };
+  git: {
+    baseBranch: Fact<string> | null;
+    branchSamples: Fact<string[]> | null;
+    /** Template with the placeholders `{task}` and `{slug}` (for example `feature/{task}-{slug}`), derived only from existing branch names (see branch-pattern.ts); null when no consistent pattern is evident. */
+    branchPattern: Fact<string> | null;
+  };
   /** Folders where developers write (decision M1-3): proposed from source files found; the user confirms or edits them at `init --confirm`. Value is the allow pattern. */
   sourceFolders: Array<Fact<string>>;
   /** Source files directly in the project root, for which no folder is proposed. */
@@ -103,7 +109,7 @@ export function scanProject(opts: ScanOptions): InitFacts {
   const facts: InitFacts = {
     schema: 1, stacks: [], packageManagers: [], workspaceTools: [], commands: [], testFrameworks: [], testLocations: [],
     docker: [], ci: [], ciBranches: [], infrastructure: [], migrations: [], envTemplates: [], instructionFiles: [],
-    prTemplates: [], sourceFolders: [], rootSource: null, git: { baseBranch: null, branchSamples: null }, notRead: [],
+    prTemplates: [], sourceFolders: [], rootSource: null, git: { baseBranch: null, branchSamples: null, branchPattern: null }, notRead: [],
     limits: { filesIndexed: files.length, indexTruncated: index.truncated, depthLimitedFolders: index.depthLimited, filesRead: 0, bytesRead: 0, readBudgetExhausted: false },
   };
 
@@ -334,6 +340,13 @@ export function scanProject(opts: ScanOptions): InitFacts {
   if (refs !== null) {
     const names = [...new Set(refs.split("\n").map((s) => s.trim().replace(/^origin\//, "")).filter((s) => s && s !== "origin" && s !== "HEAD" && !s.endsWith("/HEAD")))];
     if (names.length > 0) facts.git.branchSamples = { value: names.slice(0, 20), status: "detected", source: "git for-each-ref refs/heads refs/remotes" };
+    const bp = detectBranchPattern(names, facts.git.baseBranch?.value);
+    if (bp) {
+      facts.git.branchPattern = {
+        value: bp.pattern, status: "detected", source: "git for-each-ref refs/heads refs/remotes",
+        note: `${bp.matching.length} of ${bp.candidates} existing branches match, e.g. ${bp.matching.slice(0, 3).join(", ")}`,
+      };
+    }
   }
 
   facts.limits.filesRead = reader.paths.length;
