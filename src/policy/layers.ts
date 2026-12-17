@@ -12,7 +12,7 @@ export const VALUE_KEY: Record<ListName, string> = { commands: "pattern", write_
 
 export interface PolicyEntry { reason: string; [key: string]: unknown }
 export type PolicyLists = Partial<Record<ListName, PolicyEntry[]>>;
-export interface PolicyFile { schema: 1; allow?: PolicyLists; deny?: PolicyLists }
+export interface PolicyFile { schema: 1; /** The SMSAI versions this file is written for; a file the installed SMSAI does not fit loads only its deny entries. */ requires_smsai?: string; allow?: PolicyLists; deny?: PolicyLists }
 export type Section = "allow" | "deny";
 
 export interface FlatEntry {

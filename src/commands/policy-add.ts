@@ -13,7 +13,7 @@ import { parseJson, writeJsonAtomic } from "../core/json-file.ts";
 import { checkPolicy } from "../policy/check.ts";
 import { scanLines } from "../gates/secret-scan.ts";
 import { buildPolicy, decide, flatten, removalHash, requestId, type FlatEntry, type ListName, type PolicyFile } from "../policy/layers.ts";
-import { UsageError, cliMessage, loadOrgPolicy, loadPackPolicy, parse, print, projectDirOf, refusal, sha256, userName, type Handler, type Io, type Outcome } from "./common.ts";
+import { UsageError, cliMessage, loadOrgPolicy, loadPackPolicy, packageVersion, parse, print, projectDirOf, refusal, sha256, userName, type Handler, type Io, type Outcome } from "./common.ts";
 import { loadLayers, logEvent, policyPath, readGovernance, readProjectPolicy, requestApproved, writeGovernance, type PolicyRecord, type RemovalRecord } from "./governance.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -146,7 +146,7 @@ export const policyChat: Handler = (args: string[], io: Io) => {
       if (!kind || positionals.length < 2) throw new UsageError(USAGE);
       const value = positionals.slice(1).join(" ");
       const project = projectDirOf(values);
-      const d = decide(loadLayers(io, project, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io) }), { kind, value });
+      const d = decide(loadLayers(io, project, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io), installed: packageVersion() }), { kind, value });
       if (values.json) io.out(JSON.stringify(d, null, 2));
       else {
         io.out(`${d.decision}: decided by ${d.layer} (${d.rule}): ${d.reason}`);

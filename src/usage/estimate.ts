@@ -103,3 +103,18 @@ export function estimateUncalibrated(q: { stage: string; characters: number; def
 export function estimateStage(samples: StageSample[], q: { stage: string; taskTier: string; modelTier?: string; characters?: number; defaults?: StageDefaults | undefined; price?: ModelPrice | undefined }): StageEstimate {
   return estimateFromHistory(samples, q) ?? estimateUncalibrated({ stage: q.stage, characters: q.characters ?? NaN, defaults: q.defaults, price: q.price });
 }
+
+const rangeText = (r: Range | null, unit: string, digits: number): string => (r === null ? "no estimate" : r.low === r.high ? `${r.low.toFixed(digits)} ${unit}` : `${r.low.toFixed(digits)}-${r.high.toFixed(digits)} ${unit}`);
+
+/** One line per stage plus a total, for the work-plan view; always labelled an estimate, a stage with none says so and is left out of the total. */
+export function renderEstimateLines(tier: string, rows: readonly StageEstimate[]): string[] {
+  const out = [`Estimate (not a bill; no prompt caching assumed) for the stages of tier ${tier}, from recorded runs of the same tier:`];
+  for (const r of rows) out.push(`  ${r.stage}: ${rangeText(r.tokens, "tokens", 0)}${r.cost ? `, ${rangeText(r.cost, "cost", 4)}` : ""} [${r.basis}]${r.basis === "none" ? "" : ` ${r.note}`}`);
+  const with_ = rows.filter((r) => r.tokens !== null);
+  if (with_.length > 0) {
+    const low = with_.reduce((n, r) => n + r.tokens!.low, 0);
+    const high = with_.reduce((n, r) => n + r.tokens!.high, 0);
+    out.push(`  total of the ${with_.length} stage(s) with an estimate: ${rangeText({ low, high }, "tokens", 0)}${with_.length < rows.length ? `; ${rows.length - with_.length} stage(s) have no estimate and are not counted` : ""}; stages this plan skips are still in the list`);
+  } else out.push("  no stage has an estimate yet: there are no recorded runs of this tier");
+  return out;
+}

@@ -47,7 +47,7 @@ test("abort: the final report is written, the run folder is removed, and the bra
   assert.match(report, /Outcome: aborted/);
   assert.match(report, /Commit: none/);
   assert.match(report, /lld not finished \(planned\): the task was aborted/);
-  assert.match(report, /2 request\(s\) in the run's time window: input 150, output 25/);
+  assert.match(report, /total: 2 request\(s\), input 150, output 25/);
   assert.match(report, /no price for this model|estimated cost/);
   assert.match(report, /## Enforcement level of the host\n- claude-code: (enforced|not enforced)/);
   assert.match(report, /\| 1 \| lld \|/);

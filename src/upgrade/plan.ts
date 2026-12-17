@@ -14,11 +14,12 @@ import { readLock } from "../setup/lock.ts";
 import { syncProject, type HostAdapter } from "../setup/index.ts";
 import type { Action } from "../setup/types.ts";
 import { activeRunTask, loadTasks } from "../run/tasks.ts";
+import { findIncompatible, type IncompatibleItem } from "./compat.ts";
 import { changeKind, rangeFor, satisfies, type ChangeKind } from "./semver.ts";
 import { inspectSchema, migrateFile, pathOf, REGISTRY, type Registry } from "./schemas.ts";
 
 export interface Effect { target: string; op: Action["op"]; direction: "tightening" | "loosening" | "other"; summary: string }
-export interface IncompatibleItem { kind: "skill" | "rule"; name: string; file: string; requires: string }
+export type { IncompatibleItem };
 
 export interface UpgradeView {
   recorded: string;
@@ -49,27 +50,6 @@ export function classifyEntry(a: Pick<Action, "op" | "target">): Effect["directi
   const removes = a.op === "remove";
   if (!adds && !removes) return "other";
   return (m[1] === "allow") === adds ? "loosening" : "tightening";
-}
-
-function incompatibleItems(projectDir: string, installed: string): IncompatibleItem[] {
-  const out: IncompatibleItem[] = [];
-  const check = (kind: IncompatibleItem["kind"], name: string, file: string): void => {
-    try {
-      const meta = parseDocument(readFileSync(join(projectDir, file), "utf8"), file).meta;
-      const r = meta["requires_smsai"];
-      if (typeof r === "string" && !satisfies(installed, r)) out.push({ kind, name, file, requires: r });
-    } catch { /* not a front-matter file; the skill and rule checks report it */ }
-  };
-  const skills = join(projectDir, ".smsai", "skills", "project");
-  if (existsSync(skills)) {
-    for (const d of readdirSync(skills).sort()) {
-      const f = join(".smsai", "skills", "project", d, "SKILL.md");
-      if (existsSync(join(projectDir, f))) check("skill", d, f);
-    }
-  }
-  const rules = join(projectDir, ".smsai", "rules");
-  if (existsSync(rules)) for (const f of readdirSync(rules).sort()) if (f.endsWith(".md")) check("rule", f.replace(/\.md$/, ""), join(".smsai", "rules", f));
-  return out;
 }
 
 export function planUpgrade(o: PlanOptions): UpgradeView {
@@ -114,7 +94,7 @@ export function planUpgrade(o: PlanOptions): UpgradeView {
   const view: Omit<UpgradeView, "hash"> = {
     recorded: cfg.smsai_version, installed: o.installed, kind,
     requires: { from: cfg.requires, to: kind === "same" || kind === "downgrade" ? cfg.requires : rangeFor(o.installed) },
-    files, host, policy, incompatible: incompatibleItems(o.projectDir, o.installed), run, stops, notes: [],
+    files, host, policy, incompatible: findIncompatible(o.projectDir, o.installed), run, stops, notes: [],
   };
   return { ...view, hash: createHash("sha256").update(JSON.stringify(view)).digest("hex") };
 }
@@ -131,7 +111,7 @@ export function renderView(v: UpgradeView): string[] {
   }
   l.push(v.policy.length ? "  pack policy changes on the host (each marked):" : "  pack policy changes: none");
   for (const p of v.policy) l.push(`    ${p.direction.toUpperCase()}: ${p.summary}${p.direction === "loosening" ? " (needs your approval like any loosening)" : ""}`);
-  for (const i of v.incompatible) l.push(`  NOT LOADED after the upgrade: ${i.kind} ${i.name} (${i.file}) requires SMSAI ${i.requires}`);
+  for (const i of v.incompatible) l.push(`  NOT LOADED after the upgrade: ${i.kind} ${i.name} (${i.file}) requires SMSAI ${i.requires}${i.kind === "policy" ? " (its allow entries are not loaded; its deny entries still apply)" : ""}`);
   if (v.run) l.push(v.run.effect === "stops" ? `  run ${v.run.id} (started on ${v.run.started}) STOPS: finish it on that version or abort it` : `  run ${v.run.id} continues; its state is migrated at the next runner call`);
   for (const s of v.stops) l.push(`  REFUSED: ${s}`);
   l.push(`  view hash: ${v.hash}`);

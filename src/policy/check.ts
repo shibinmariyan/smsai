@@ -6,6 +6,7 @@
 // Allowlists limit mistakes; the sandbox is the boundary (plan section 8, item 10). Generated
 // deny rules for the core protections sit above every allow, so broad patterns such as
 // `src/**` stay safe; this check refuses entries that aim at protected things or can't be bounded.
+import { rangeProblem } from "../upgrade/compat.ts";
 import { commandGlobToRegExp, normalizeCommand, pathGlobToRegExp } from "../core/glob.ts";
 import {
   ENV_RUNNERS, INLINE_CODE_FLAGS, INTERPRETERS, NODE_PACKAGE_MANAGERS, PACKAGE_RUNNERS, PROTECTED_AREAS, PROTECTED_COMMANDS,
@@ -27,7 +28,7 @@ const LISTS = {
   domains: "domain",
 } as const;
 type ListName = keyof typeof LISTS;
-const TOP_LEVEL = new Set(["schema", "allow", "deny"]);
+const TOP_LEVEL = new Set(["schema", "requires_smsai", "allow", "deny"]);
 
 function programName(token: string): string {
   const base = token.replace(/\\/g, "/").split("/").at(-1) ?? token;
@@ -305,6 +306,8 @@ export function checkPolicy(policy: unknown): Finding[] {
   const obj = policy as Record<string, unknown>;
   if (obj.schema !== 1) findings.push({ at: "schema", rule: "schema", message: 'must be 1 ("schema": 1)' });
   for (const key of Object.keys(obj)) if (!TOP_LEVEL.has(key)) findings.push({ at: key, rule: "schema", message: "unknown field" });
+  const rp = rangeProblem(obj["requires_smsai"]);
+  if (rp) findings.push({ at: "requires_smsai", rule: "schema", message: rp });
 
   for (const section of ["allow", "deny"] as const) {
     const sec = obj[section];

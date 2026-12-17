@@ -57,7 +57,7 @@ export function failedRuns(runDir: string, ids: readonly string[]): string[] {
     // (record, argv, log) and then reports only the non-zero exit. `v.ok` is true only for exit 0, so it cannot be required here.
     const v = verifyCheckEvidence(runDir, id);
     const r = v.record;
-    const failedOnly = !v.ok && r !== undefined && r.exitCode !== 0 && !r.timedOut && !r.spawnError && v.reason === `command failed with exit code ${r.exitCode}`;
+    const failedOnly = !v.ok && r !== undefined && r.exitCode !== 0 && !r.timedOut && !r.spawnError && v.reason?.startsWith(`command failed with exit code ${r.exitCode}`) === true;
     return failedOnly && r.checkKind !== "secret-scan";
   });
 }

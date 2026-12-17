@@ -3,6 +3,7 @@
 // another reason: none is reported as passed; each shows pre-existing, not runnable, timed out or not reproduced."
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { loadTeamConfig } from "../config/index.ts";
 import { runCheck } from "../gates/check.ts";
 import { tempDir } from "../test-support/tmp.ts";
 import { approveDoc, fixture, implDone, lldDone, must, record, refused, startRun, submit, withReport } from "./r-gaps-support.ts";
@@ -31,9 +32,9 @@ for (const c of CASES) {
 }
 
 for (const c of CASES) {
-  const todo = c.id === "base-fail" ? { todo: "R47: a failing run is reported as `command failed with exit code 1`; nothing compares with the base commit, so it is never labelled pre-existing" } : {};
-  test(`R47: ${c.id}: the refusal says why (${c.label.source})`, todo, async () => {
-    const fx = fixture();
+  test(`R47: ${c.id}: the refusal says why (${c.label.source})`, async () => {
+    // The run-start baseline runs the project's suite on the base commit; for "base-fail" that suite is the failing command itself.
+    const fx = c.id === "base-fail" ? fixture(loadTeamConfig(), { baselineSuite: () => ({ command: c.command, home: tempDir() }) }) : fixture();
     const { run } = startRun(fx);
     approveDoc(fx, lldDone(fx, run));
     implDone(fx, run);

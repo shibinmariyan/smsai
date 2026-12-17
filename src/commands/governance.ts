@@ -3,6 +3,7 @@
 //   .smsai/policy.json         the project policy layer (tightening entries apply; allow entries are requests)
 //   .smsai/governance.json     who added what and when: source layer, id, hash. `remove` works only on what is recorded here.
 // Approvals of allow requests live in ~/.smsai/approvals/<project>.json (subject "request"), written by `smsai approve`.
+import { excludedBy } from "../upgrade/compat.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
@@ -86,11 +87,18 @@ export function requestApproved(io: Io, project: string, e: Pick<FlatEntry, "id"
 }
 
 /** The layers as the decision order sees them: the pack and organisation files when present, then the project file with its approvals. */
-export function loadLayers(io: Io, project: string, opts: { pack?: PolicyFile | null; organisation?: PolicyFile | null } = {}): Layer[] {
+export function loadLayers(io: Io, project: string, opts: { pack?: PolicyFile | null; organisation?: PolicyFile | null; installed?: string } = {}): Layer[] {
+  // `requires_smsai` on a policy file: when the installed SMSAI is outside the range, the file's allow entries are not loaded.
+  // Its deny entries still apply: dropping a deny would loosen the policy, and an unreadable range is treated the same way.
+  const fit = (p: PolicyFile | null): PolicyFile | null => {
+    if (!p || opts.installed === undefined || excludedBy(p.requires_smsai, opts.installed) === null) return p;
+    const { allow: _dropped, ...rest } = p;
+    return rest;
+  };
   return [
-    { name: "organisation", policy: opts.organisation ?? null },
+    { name: "organisation", policy: fit(opts.organisation ?? null) },
     { name: "pack", policy: opts.pack ?? null },
-    { name: "project", policy: readProjectPolicy(project), approved: (e) => requestApproved(io, project, e),
+    { name: "project", policy: fit(readProjectPolicy(project)), approved: (e) => requestApproved(io, project, e),
       removalApproved: (e) => { const h = removalHash(e.list as ListName, e.value); return requestApproved(io, project, { id: requestId(h), hash: h }); } },
   ];
 }

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic, writeFileAtomic } from "../core/json-file.ts";
 import { stampFor } from "./stamp.ts";
+import { isPreExisting, PRE_EXISTING_NOTE } from "./baseline.ts";
 
 export interface CheckRecord {
   id: string;
@@ -241,6 +242,8 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
 export interface EvidenceVerdict {
   ok: boolean;
   reason?: string;
+  /** The command failed and the run-start baseline shows the same command already failing on the base commit (R47). */
+  preExisting?: boolean;
   record?: CheckRecord;
 }
 
@@ -265,7 +268,10 @@ export function verifyCheckEvidence(runDir: string, id: string): EvidenceVerdict
   if (!existsSync(paths.log)) return { ok: false, reason: "output log is missing", record };
   if (record.spawnError) return { ok: false, reason: "command could not start (not runnable)", record };
   if (record.timedOut) return { ok: false, reason: "command timed out", record };
-  if (record.exitCode !== 0) return { ok: false, reason: `command failed with exit code ${record.exitCode}`, record };
+  if (record.exitCode !== 0) {
+    const pre = isPreExisting(runDir, record.argv);
+    return { ok: false, reason: `command failed with exit code ${record.exitCode}${pre ? ` (${PRE_EXISTING_NOTE})` : ""}`, ...(pre ? { preExisting: true } : {}), record };
+  }
   return { ok: true, record };
 }
 

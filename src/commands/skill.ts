@@ -185,7 +185,7 @@ export const skill: Handler = (args, io) => {
       const project = projectDirOf(values);
       const states = verifyUserSkills(project);
       const recs = userSkillRecords(project);
-      const lines = states.map((s) => `  ${s.name}: ${s.status}${s.status === "ok" ? "" : " (not loaded until added again)"}; roles ${s.roles.join(", ")}; sha256 ${recs[s.name]?.sha256}`);
+      const lines = states.map((s) => `  ${s.name}: ${s.status}${s.status === "ok" ? "" : s.status === "incompatible" ? ` (needs SMSAI ${s.requires}; not loaded on this version)` : " (not loaded until added again)"}; roles ${s.roles.join(", ")}; sha256 ${recs[s.name]?.sha256}`);
       return done(io, values.json, "skill.list", `user skills: ${states.length}`, lines, { skills: states });
     }
     case "release-check": {

@@ -1,6 +1,7 @@
 // Instructed rules (plan section 8, item 12): Markdown with JSON front matter. Guidance only; a rule can never grant anything.
 import { createHash } from "node:crypto";
 import { FrontMatterError, parseDocument } from "../docs/frontmatter.ts";
+import { rangeProblem } from "../upgrade/compat.ts";
 import { scanLines } from "../gates/secret-scan.ts";
 import { PROTECTED_AREAS, PROTECTED_COMMANDS } from "./core-protections.ts";
 
@@ -9,13 +10,15 @@ export const RULE_MAX_TOKENS = 3000;
 export const MAX_RULE_BYTES = 256 * 1024;
 export const RULE_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
-const FIELDS = new Set(["schema", "id", "owner", "version", "title", "roles", "stages", "triggers"]);
+const FIELDS = new Set(["schema", "id", "owner", "version", "title", "roles", "stages", "triggers", "requires_smsai"]);
 
 export interface Rule {
   id: string;
   owner: string;
   version: string;
   title: string;
+  /** The SMSAI versions this rule is written for (`requires_smsai`); absent: any. */
+  requires_smsai?: string;
   /** Empty means every role / every stage. */
   roles: string[];
   stages: string[];
@@ -76,6 +79,8 @@ export function inspectRule(bytes: Buffer, file = "rule.md"): RuleInspection {
   if (keywords === null || paths === null || Object.keys(t).some((k) => k !== "keywords" && k !== "paths")) {
     r.problems.push('front matter: "triggers" is { "keywords": [...], "paths": [...] }');
   }
+  const rp = rangeProblem(m["requires_smsai"]);
+  if (rp) r.problems.push(`front matter: ${rp}`);
   if (m["title"] !== undefined && typeof m["title"] !== "string") r.problems.push('front matter: "title" must be a string');
   if (doc.body.trim() === "") r.problems.push("the rule has no text");
   const tokens = Math.ceil(doc.body.length / 4);
@@ -87,6 +92,7 @@ export function inspectRule(bytes: Buffer, file = "rule.md"): RuleInspection {
     r.rule = {
       id: m["id"] as string, owner: m["owner"] as string, version: m["version"] as string,
       title: typeof m["title"] === "string" ? m["title"] : (m["id"] as string),
+      ...(typeof m["requires_smsai"] === "string" ? { requires_smsai: m["requires_smsai"] } : {}),
       roles: roles!, stages: stages!, triggers: { keywords: keywords!, paths: paths! },
       sha256: createHash("sha256").update(bytes).digest("hex"), body: doc.body,
     };

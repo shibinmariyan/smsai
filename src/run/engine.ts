@@ -9,6 +9,8 @@ import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts"
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { createRun, insertTaskRows, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
+import { removeDbResults } from "../db/read.ts";
+import { readBaseline, runBaseline } from "../gates/baseline.ts";
 import { verifyCheckEvidence, type CheckRecord } from "../gates/check.ts";
 import { loadLedger, saveLedger, ledgerPath, type Attempt, type Clearance, type PinnedInput, type RunBranch, type RunLedger } from "./attempts.ts";
 import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from "./clearance.ts";
@@ -191,12 +193,19 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
       state = { schema: 1, run, task: task.id, items };
       mkdirSync(runDir, { recursive: true });
       saveLedger(runDir, {
-        user_skills: verifyUserSkills(ctx.projectDir),
+        user_skills: verifyUserSkills(ctx.projectDir, ctx.versions?.installed),
+        ...(ctx.incompatibleItems ? { incompatible: ctx.incompatibleItems() } : {}),
         schema: 1, run, task: task.id, tier: input.tier, plan_hash: input.planHash, profile: input.profile,
         omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [], ...(branch ? { branch } : {}),
         ...(ctx.versions ? { started_with: startedWith(ctx.versions) } : {}),
       });
       createRun(rt.smsaiDir, rt.lock, runDir, state, rt.now);
+    }
+
+    // R47: the full suite runs once on the base commit (the branch was just made from it, on a clean tree) and the result is recorded.
+    if (ctx.baselineSuite && !readBaseline(runDir) && loadLedger(runDir).attempts.length === 0) {
+      const b = runBaseline(runDir, ctx.baselineSuite(), rt.now);
+      appendEvent(rt.smsaiDir, rt.lock, { event: "baseline.recorded", run, task: task.id, outcome: b.status, detail: { argv: b.argv.join(" ").slice(0, 200) } }, rt.now);
     }
 
     const fresh = loadTasks(rt.smsaiDir);
@@ -213,6 +222,8 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
       const rules = ctx.loadRules ? ctx.loadRules().map((r) => r.id).join(",") : "";
       appendEvent(rt.smsaiDir, rt.lock, { event: "policy.hash", run, task: task.id, detail: { sha256: policyHash(layers), rules } }, rt.now);
     }
+    const incompatible = loadLedger(runDir).incompatible ?? [];
+    if (incompatible.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "items.incompatible", run, task: task.id, outcome: "skipped", detail: { items: incompatible.map((i) => `${i.kind}:${i.name}:${i.requires}`).join(",").slice(0, 300) } }, rt.now);
     const notLoaded = loadLedger(runDir).user_skills?.filter((u) => u.status !== "ok") ?? [];
     if (notLoaded.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "skills.skipped", run, task: task.id, outcome: "skipped", detail: { skills: notLoaded.map((u) => `${u.name}:${u.status}`).join(",") } }, rt.now);
     const skillsNote = notLoaded.length > 0 ? msg("run.skills-skipped", { skills: notLoaded.map((u) => `${u.name} (${u.status})`).join(", ") }) : undefined;
@@ -650,6 +661,10 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   }
   const ev = (event: string, extra: { outcome?: string; detail?: Record<string, string | number | boolean> } = {}): void =>
     void appendEvent(rt.smsaiDir, rt.lock, { event, run: ledger.run, task: task.id, stage: attempt.stage, agent: attempt.agent, ...extra }, rt.now);
+
+  // R21: database read results never outlive the stage that asked for them.
+  const removedDb = removeDbResults(runDir, attempt.stage);
+  if (removedDb.length > 0) ev("db.results-removed", { detail: { files: removedDb.length } });
 
   let routed = routedIn;
   const reopened: string[] = [];

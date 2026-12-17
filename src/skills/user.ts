@@ -11,6 +11,15 @@ import { isP1Path } from "../init/files.ts";
 import { PROTECTED_AREAS, PROTECTED_COMMANDS } from "../policy/core-protections.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
 import { validateSkills } from "./skills.ts";
+import { excludedBy, installedVersion } from "../upgrade/compat.ts";
+
+function requiresOfSkill(file: Buffer | undefined): unknown {
+  try {
+    return file ? parseDocument(file.toString("utf8"), "SKILL.md").meta["requires_smsai"] : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Plan section 5: "Where it goes". */
 export const PROJECT_SKILLS_DIR = ".smsai/skills/project";
@@ -242,10 +251,10 @@ export function removeUserSkill(project: string, name: string, role?: string): R
   return { ok: true, name, remainingRoles: remaining, deleted: remaining.length === 0 };
 }
 
-export interface UserSkillState { name: string; status: "ok" | "changed" | "missing"; roles: string[] }
+export interface UserSkillState { name: string; status: "ok" | "changed" | "missing" | "incompatible"; roles: string[]; /** The `requires_smsai` range that excludes the installed SMSAI (status "incompatible"). */ requires?: string }
 
 /** Run-start check (plan: "compares each user skill with its recorded hash"): `changed` and `missing` skills are not loaded. */
-export function verifyUserSkills(project: string): UserSkillState[] {
+export function verifyUserSkills(project: string, installed: string | undefined = installedVersion()): UserSkillState[] {
   const out: UserSkillState[] = [];
   for (const [name, rec] of Object.entries(userSkillRecords(project)).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const dir = join(project, PROJECT_SKILLS_DIR, name);
@@ -263,7 +272,13 @@ export function verifyUserSkills(project: string): UserSkillState[] {
       }
     };
     walk("");
-    out.push({ name, status: hashSkillFiles(files) === rec.sha256 ? "ok" : "changed", roles: rec.roles });
+    if (hashSkillFiles(files) !== rec.sha256) {
+      out.push({ name, status: "changed", roles: rec.roles });
+      continue;
+    }
+    // `requires_smsai` (plan section 7, "User-added items"): a skill the installed SMSAI does not fit is not loaded.
+    const excluded = installed === undefined ? null : excludedBy(requiresOfSkill(files.get("SKILL.md")), installed);
+    out.push(excluded === null ? { name, status: "ok", roles: rec.roles } : { name, status: "incompatible", roles: rec.roles, requires: excluded });
   }
   return out;
 }

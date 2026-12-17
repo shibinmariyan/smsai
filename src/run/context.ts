@@ -8,6 +8,8 @@ import { appendEvent } from "../core/audit-log.ts";
 import { acquireLock, LockBusyError, type Lock } from "../core/lock.ts";
 import type { TeamConfig } from "../config/index.ts";
 import type { Layer } from "../policy/layers.ts";
+import type { IncompatibleItem } from "../upgrade/compat.ts";
+import type { BaselineSuite } from "../gates/baseline.ts";
 import type { LoadedSecretRules } from "../gates/secret-rules.ts";
 import type { FalsePositiveMark, SecretFinding, UserSecretRule } from "../gates/secret-scan.ts";
 import type { Rule } from "../policy/rules.ts";
@@ -86,6 +88,10 @@ export interface RunnerContext {
   usageRecords?: () => UsageReadResult;
   /** The secret scan's user rules, false-positive marks and shown records. Absent: built-in patterns only, no marks. */
   secrets?: SecretSupport;
+  /** The full-suite command for the run-start baseline (R47); null: the project has no suite. Absent: no baseline is run or recorded. */
+  baselineSuite?: () => BaselineSuite | null;
+  /** Skills, rules and policy files whose `requires_smsai` excludes the installed SMSAI (R10): recorded at run start, named in the report. Absent: not checked. */
+  incompatibleItems?: () => IncompatibleItem[];
   /** Approvals no recorded view backs (R58): checked at every runner call next to the integrity check. Absent: not checked. */
   unseenApprovals?: () => Problem[];
   /** The installed SMSAI version, for the version checks and the run's version record (R10). Absent: no version check. */
@@ -123,6 +129,8 @@ export interface ContextOptions {
   budgets?: () => BudgetsConfig;
   usageRecords?: () => UsageReadResult;
   secrets?: SecretSupport;
+  baselineSuite?: () => BaselineSuite | null;
+  incompatibleItems?: () => IncompatibleItem[];
   unseenApprovals?: () => Problem[];
   versions?: VersionSupport;
   now?: () => Date;
@@ -149,6 +157,8 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.budgets ? { budgets: o.budgets } : {}),
     ...(o.usageRecords ? { usageRecords: o.usageRecords } : {}),
     ...(o.secrets ? { secrets: o.secrets } : {}),
+    ...(o.baselineSuite ? { baselineSuite: o.baselineSuite } : {}),
+    ...(o.incompatibleItems ? { incompatibleItems: o.incompatibleItems } : {}),
     ...(o.unseenApprovals ? { unseenApprovals: o.unseenApprovals } : {}),
     ...(o.versions ? { versions: o.versions } : {}),
     maxFixRounds: o.maxFixRounds ?? 3,
@@ -171,7 +181,7 @@ export interface Runtime {
 }
 
 /** The catalog message for a refused version decision (literal ids, so the catalog test can see them). */
-function versionMessage(d: Exclude<VersionDecision, { ok: true }>): RunnerMessage {
+export function versionMessage(d: Exclude<VersionDecision, { ok: true }>): RunnerMessage {
   switch (d.id) {
     case "version.refused.requires": return msg("version.refused.requires", d.params);
     case "version.refused.upgrade-needed": return msg("version.refused.upgrade-needed", d.params);

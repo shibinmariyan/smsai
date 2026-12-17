@@ -5,6 +5,7 @@
 // `add` without --hash, or with a wrong one, changes nothing and prints what the dialog is deciding (and the hash to pass).
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { excludedBy, frontMatterRequires, installedVersion } from "../upgrade/compat.ts";
 import { withLock } from "../core/lock.ts";
 import { isP1Path } from "../init/files.ts";
 import { inspectRule, type Rule } from "../policy/rules.ts";
@@ -112,7 +113,7 @@ export const rule: Handler = (args: string[], io: Io) => {
       if (values.json) io.out(JSON.stringify({ rules: states }, null, 2));
       else {
         io.out(`rules: ${states.length}`);
-        for (const s of states) io.out(`  ${s.id} ${s.version} [project, instructed]: ${s.status}${s.status === "ok" ? "" : " (not loaded until added again)"}; roles ${s.roles.join(", ") || "all"}; stages ${s.stages.join(", ") || "all"}; added by ${s.by}`);
+        for (const s of states) io.out(`  ${s.id} ${s.version} [project, instructed]: ${s.status}${s.status === "ok" ? "" : s.status === "incompatible" ? ` (needs SMSAI ${s.requires}; not loaded on this version)` : " (not loaded until added again)"}; roles ${s.roles.join(", ") || "all"}; stages ${s.stages.join(", ") || "all"}; added by ${s.by}`);
       }
       return 0;
     }
@@ -121,13 +122,16 @@ export const rule: Handler = (args: string[], io: Io) => {
   }
 };
 
-export interface RuleState extends RuleRecord { status: "ok" | "changed" | "missing" }
+export interface RuleState extends RuleRecord { status: "ok" | "changed" | "missing" | "incompatible"; /** The `requires_smsai` range that excludes the installed SMSAI. */ requires?: string }
 
 /** Added rules and whether each file still has its recorded hash. A changed or missing rule is not applied. */
-export function listRules(project: string): RuleState[] {
-  return readGovernance(project).items.filter((i): i is RuleRecord => i.kind === "rule").map((rec) => {
+export function listRules(project: string, installed: string | undefined = installedVersion()): RuleState[] {
+  return readGovernance(project).items.filter((i): i is RuleRecord => i.kind === "rule").map((rec): RuleState => {
     const f = rulePath(project, rec.id);
-    const status = !existsSync(f) ? "missing" : sha256(readFileSync(f)) === rec.sha256 ? "ok" : "changed";
-    return { ...rec, status };
+    if (!existsSync(f)) return { ...rec, status: "missing" };
+    if (sha256(readFileSync(f)) !== rec.sha256) return { ...rec, status: "changed" };
+    // `requires_smsai`: a rule the installed SMSAI does not fit is not applied (plan section 7, "User-added items").
+    const excluded = installed === undefined ? null : excludedBy(frontMatterRequires(f), installed);
+    return excluded === null ? { ...rec, status: "ok" } : { ...rec, status: "incompatible", requires: excluded };
   });
 }

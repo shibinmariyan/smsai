@@ -56,7 +56,7 @@ export function claudeSkillFiles(skill: Skill, source: string): FileSpec[] {
 }
 
 /** User skills that are recorded but cannot be generated: the files no longer match the recorded sha256, or are gone. */
-export interface SkippedUserSkill { name: string; status: "changed" | "missing"; roles: string[]; message: string }
+export interface SkippedUserSkill { name: string; status: "changed" | "missing" | "incompatible"; roles: string[]; message: string }
 
 /**
  * For `smsai doctor`: user skills whose copy under `.smsai/skills/project/` no longer matches the recorded hash (not
@@ -64,10 +64,12 @@ export interface SkippedUserSkill { name: string; status: "changed" | "missing";
  */
 export function skippedUserSkills(projectDir: string): SkippedUserSkill[] {
   return verifyUserSkills(projectDir)
-    .filter((s): s is UserSkillState & { status: "changed" | "missing" } => s.status !== "ok")
+    .filter((s): s is UserSkillState & { status: "changed" | "missing" | "incompatible" } => s.status !== "ok")
     .map((s) => ({
       name: s.name, status: s.status, roles: s.roles,
-      message: s.status === "changed"
+      message: s.status === "incompatible"
+        ? `user skill "${s.name}" needs SMSAI ${s.requires ?? "(unreadable range)"}; this is not that version, so it is not generated for the host.`
+        : s.status === "changed"
         ? `user skill "${s.name}" changed since it was added (sha256 differs from smsai.json); it is not generated for the host. Add it again with \`smsai skill add\`.`
         : `user skill "${s.name}" is recorded in smsai.json but ${PROJECT_SKILLS_DIR}/${s.name}/ is missing; it is not generated for the host.`,
     }));

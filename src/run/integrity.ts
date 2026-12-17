@@ -37,7 +37,7 @@ export function recordFiles(runDir: string): Record<string, string> {
     const p = join(runDir, rel);
     if (existsSync(p) && statSync(p).isFile()) out[rel] = sha(readFileSync(p));
   };
-  for (const f of ["state.json", "attempts.json", "ledger.json"]) add(f);
+  for (const f of ["state.json", "attempts.json", "ledger.json", "baseline.json"]) add(f);
   for (const dir of ["handoffs", "approvals"]) {
     const d = join(runDir, dir);
     if (!existsSync(d)) continue;

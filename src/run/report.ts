@@ -3,6 +3,7 @@
 // audit log stay. Nothing in it is taken from an agent's say-so except what a handoff record states, and it says so.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
+import { isPreExisting, readBaseline } from "../gates/baseline.ts";
 import { writeFileAtomic } from "../core/json-file.ts";
 import { renderTracker, type RunState } from "../core/tracker.ts";
 import type { RunLedger } from "./attempts.ts";
@@ -42,7 +43,8 @@ function readChecks(runDir: string): CheckLine[] {
     if (!f.endsWith(".json")) continue;
     try {
       const r = JSON.parse(readFileSync(join(dir, f), "utf8")) as { id: string; argv: string[]; exitCode: number; timedOut?: boolean; spawnError?: string | null };
-      out.push({ id: r.id, argv: r.argv.join(" "), exit: r.spawnError ? "could not start" : r.timedOut ? "timed out" : `exit ${r.exitCode}` });
+      const pre = !r.spawnError && !r.timedOut && r.exitCode !== 0 && isPreExisting(runDir, r.argv);
+      out.push({ id: r.id, argv: r.argv.join(" "), exit: `${r.spawnError ? "could not start" : r.timedOut ? "timed out" : `exit ${r.exitCode}`}${pre ? " (pre-existing: also failed on the base commit)" : ""}` });
     } catch {
       out.push({ id: f.replace(/\.json$/, ""), argv: "(unreadable record)", exit: "unknown" });
     }
@@ -111,6 +113,10 @@ export function renderReport(i: ReportInput): string {
     ...(ledger.personal_data ?? []).map((r) => `personal data warning (${r.kind}) at ${r.file}:${r.line} (${r.stage}, attempt ${r.attempt}); the value is not shown`),
   ];
   const checks = readChecks(i.runDir);
+  const base = readBaseline(i.runDir);
+  const baseline = !base ? ["not recorded for this run"] : base.status === "no suite" ? ["not runnable: the project has no suite on record; nothing is reported as passed"] : [
+    `\`${base.argv.join(" ")}\` on the base commit: ${base.status === "not runnable" ? `not runnable${base.note ? ` (${base.note})` : ""}` : base.status === "failed" ? `failed (exit ${base.exitCode}); the same failure later is pre-existing, not new` : base.status}`,
+  ];
   const tokens = state.items.reduce((n, x) => n + (x.tokens ?? 0), 0);
 
   return [
@@ -136,9 +142,15 @@ export function renderReport(i: ReportInput): string {
     ...bullets(
       [
         ...(ledger.user_skills ?? []).filter((u) => u.status === "ok").map((u) => `${u.name} loaded for ${u.roles.join(", ")}`),
-        ...(ledger.user_skills ?? []).filter((u) => u.status !== "ok").map((u) => `${u.name} not loaded: ${u.status === "changed" ? "its files changed since it was added (hash differs from smsai.json)" : "its files are missing"}`),
+        ...(ledger.user_skills ?? []).filter((u) => u.status !== "ok").map((u) => `${u.name} not loaded: ${u.status === "changed" ? "its files changed since it was added (hash differs from smsai.json)" : u.status === "incompatible" ? `it needs SMSAI ${u.requires ?? "(unreadable range)"}, which this is not (requires_smsai)` : "its files are missing"}`),
       ],
       "no user skills were added",
+    ),
+    "",
+    "## Rules and policies not loaded (requires_smsai)",
+    ...bullets(
+      (ledger.incompatible ?? []).filter((i) => i.kind !== "skill").map((i) => `${i.kind === "policy" ? `${i.name} policy file` : `${i.kind} ${i.name}`} (${i.file}) needs SMSAI ${i.requires}: ${i.kind === "policy" ? "its allow entries were not loaded; its deny entries still applied" : "not loaded"}`),
+      "none",
     ),
     "",
     "## Skipped and why",
@@ -160,6 +172,9 @@ export function renderReport(i: ReportInput): string {
     "## Usage",
     ...bullets(extras.usage, "not available on this host"),
     ...(tokens > 0 ? [`- tokens recorded by the tracker: ${tokens}`] : []),
+    "",
+    "## Baseline suite (run at run start, on the base commit)",
+    ...bullets(baseline, "not recorded"),
     "",
     "## Observed check runs",
     "Only `smsai check` runs are observed evidence; anything else an agent says it ran is reported, not observed.",

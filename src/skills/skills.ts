@@ -1,5 +1,6 @@
 // Skill loader and validator (S2). A skill is `<dir>/<name>/SKILL.md` with JSON front matter (plan section 5 and 6) and
 // optional `references/<ref>.md`, each with its own front matter. Sizes use a characters/4 ESTIMATE, not a tokenizer count.
+import { rangeProblem } from "../upgrade/compat.ts";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "../docs/frontmatter.ts";
@@ -91,7 +92,7 @@ const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
-const SKILL_KEYS = new Set(["schema", "name", "description", "version", "owner", "triggers", "detected_by", "references", "always_on", "always_on_cost"]);
+const SKILL_KEYS = new Set(["schema", "name", "description", "version", "owner", "triggers", "detected_by", "references", "always_on", "always_on_cost", "requires_smsai"]);
 const REFERENCE_KEYS = new Set(["schema", "skill", "reference", "written_for", "verified", "verified_note"]);
 
 function validateSkill(s: Skill, out: SkillIssue[]): void {
@@ -121,6 +122,8 @@ function validateSkill(s: Skill, out: SkillIssue[]): void {
   }
   if (m.detected_by !== undefined && !isStringArray(m.detected_by)) err(`"detected_by" must be an array of strings`);
   if (m.references !== undefined && !isStringArray(m.references)) err(`"references" must be an array of strings`);
+  const rp = rangeProblem(m.requires_smsai);
+  if (rp) err(rp);
   for (const k of Object.keys(m)) if (!SKILL_KEYS.has(k)) warn(`unknown front matter key "${k}"`);
 
   // Always-on: boolean, only `handoff`, and it must record its cost (plan section 5).

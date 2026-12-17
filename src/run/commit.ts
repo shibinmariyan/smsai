@@ -25,6 +25,7 @@ import { activeRunTask, applyTaskEvent, loadTasks } from "./tasks.ts";
 import { staleDependencies } from "./gating.ts";
 import { traceProblems } from "./trace.ts";
 import { bugHook, bugProblems, linksFromRun } from "./bug-hooks.ts";
+import { commitPersonalWarnings } from "./personal.ts";
 import { prepareSecretScan, showFindings } from "./secrets.ts";
 import type { RunnerMessage } from "./messages.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
@@ -150,6 +151,7 @@ function record(rt: Runtime, loaded: Loaded, clearance: Clearance, sha: string, 
   appendEvent(rt.smsaiDir, rt.lock, { event: recovered ? "commit.recover" : "commit.make", run: ledger.run, task: loaded.task.id, outcome: "committed", detail: { sha, tree: clearance.tree_hash.slice(0, 16), branch } }, rt.now);
   const warnings: string[] = [];
   const pr = writePr(rt, input, warnings, clearance.kind === "runner-gates");
+  warnings.push(...commitPersonalWarnings(rt.ctx.projectDir, sha)); // R5: file and line only, never a refusal
   // R36: the commit moves the linked bug to fixed, with where the work is (task branch, documents).
   const bugNote = ledger.tier === "bug" ? bugHook(rt, loaded.task.id, "fixed", linksFromRun(ledger, branch)).note : undefined;
   const base = { sha, tree: clearance.tree_hash, pr, warnings, ...(bugNote ? { bugNote } : {}) };

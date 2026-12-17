@@ -1,7 +1,7 @@
 // Shared plumbing of the CLI commands: argument parsing, output, the runner context and the approval store.
 // Exit codes: 0 done, 1 refused (a gate or check said no), 2 usage or unreadable input (plan section 2).
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,8 @@ import { readJson, writeJsonAtomic } from "../core/json-file.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
 import { FACTS_PATH } from "../init/facts.ts";
 import { loadDocuments, readQuestions, wasShown, QUESTIONS_FILE } from "../documents/index.ts";
+import { findIncompatible } from "../upgrade/compat.ts";
+import type { BaselineSuite } from "../gates/baseline.ts";
 import { loadSecretRules, marksFromApprovals } from "../gates/secret-rules.ts";
 import { unseenApprovals, unseenDocumentApprovals } from "../gates/record-check.ts";
 import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
@@ -303,6 +305,22 @@ export function unseenApprovalProblems(io: Io, projectDir: string): Problem[] {
   return out;
 }
 
+/** The suite for the run-start baseline (R47): the first `test` command of the confirmed facts, run in its folder; null when there is none. */
+export function baselineSuiteOf(io: Io, projectDir: string): BaselineSuite | null {
+  if (!factsConfirmed(projectDir)) return null;
+  let facts: { commands?: Array<{ value: { kind: string; command: string; cwd?: string } }> };
+  try {
+    facts = readJson(join(projectDir, FACTS_PATH)) as typeof facts;
+  } catch {
+    return null;
+  }
+  const test = facts.commands?.find((c) => c.value.kind === "test");
+  if (!test) return null;
+  const home = join(smsaiHome(io), "projects", defaultProjectId(realpathSync(projectDir)), "check-home");
+  mkdirSync(home, { recursive: true });
+  return { command: test.value.command, ...(test.value.cwd ? { cwd: join(projectDir, test.value.cwd) } : { cwd: projectDir }), home };
+}
+
 /** The runner context every runner command uses. */
 export function runnerContext(io: Io, projectDir: string, command: string): RunnerContext {
   const real = realpathSync(projectDir);
@@ -314,11 +332,13 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     projectId: defaultProjectId(real),
     initialised: () => factsConfirmed(projectDir),
     knownId: knownIdFn(projectDir),
-    policyLayers: () => loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io) }),
+    policyLayers: () => loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io), installed: packageVersion() }),
     loadRules: () => loadedRules(projectDir),
     budgets: () => budgetsOf(projectDir),
     usageRecords: () => readClaudeCodeUsage(projectDir),
     secrets: secretSupport(io, projectDir),
+    baselineSuite: () => baselineSuiteOf(io, projectDir),
+    incompatibleItems: () => findIncompatible(projectDir, packageVersion(), join(smsaiHome(io), "org", "policy.json")),
     unseenApprovals: () => unseenApprovalProblems(io, projectDir),
     versions: { installed: packageVersion() },
     command,

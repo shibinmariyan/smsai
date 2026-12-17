@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { withLock } from "../core/lock.ts";
 import { readJson } from "../core/json-file.ts";
 import { runCheck, CheckError, type CheckResult } from "../gates/check.ts";
+import { isPreExisting, PRE_EXISTING_NOTE } from "../gates/baseline.ts";
 import { runSecretScanCheck } from "../gates/secret-scan-run.ts";
 import { describeFlags } from "../gates/injection.ts";
 import { falsePositiveViews } from "../gates/secret-rules.ts";
@@ -25,6 +26,8 @@ import { inspectPolicyFile, policyView } from "./policy-add.ts";
 import { ruleView } from "./rule.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { activeRun } from "./run.ts";
+import { renderEstimateLines } from "../usage/index.ts";
+import { tierEstimates } from "./usage.ts";
 import {
   docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
   type Handler, type Io,
@@ -50,7 +53,7 @@ export const check: Handler = async (args, io) => {
     if (loaded.problems.length > 0) return print(io, values.json, refusal("check.secret-rules", `The project's secret rules are not valid (${loaded.problems.length} problem(s)); the scan did not run.`, loaded.problems.map((p) => ({ code: "secret-rules", at: p.at, message: p.message }))));
     const staged = stagedFiles(project);
     const marks = sec.marks(scanFiles(project, staged, { userRules: loaded.rules }).findings);
-    const code = await withCheckErrors(io, () => printCheck(io, values.json, id, runSecretScanCheck({ projectDir: project, runDir, id, userRules: loaded.rules, falsePositives: marks })));
+    const code = await withCheckErrors(io, () => printCheck(io, values.json, id, runSecretScanCheck({ projectDir: project, runDir, id, userRules: loaded.rules, falsePositives: marks }), runDir));
     // Each open finding is shown with the command that marks it, and recorded as shown (`approve secret` counts only for that).
     const open = scanFiles(project, staged, { userRules: loaded.rules, falsePositives: marks }).findings;
     const views = falsePositiveViews(open);
@@ -79,7 +82,7 @@ export const check: Handler = async (args, io) => {
   return withCheckErrors(io, async () => printCheck(io, values.json, id, await runCheck({
     projectDir: known.value.cwd ? join(project, known.value.cwd) : project, runDir, id, command, home,
     ...(values["timeout-ms"] ? { timeoutMs: Number(values["timeout-ms"]) } : {}),
-  })));
+  }), runDir));
 };
 
 function nextCheckId(runDir: string): string {
@@ -89,12 +92,13 @@ function nextCheckId(runDir: string): string {
   return `chk-${String(n).padStart(3, "0")}`;
 }
 
-function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult): number {
+function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult, runDir: string): number {
   const rec = r.record;
-  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
+  const preExisting = rec.exitCode !== 0 && !rec.timedOut && !rec.spawnError && isPreExisting(runDir, rec.argv);
+  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, ...(preExisting ? { preExisting: true } : {}), id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
   if (json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
   else {
-    io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}`}`);
+    io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}${preExisting ? ` (${PRE_EXISTING_NOTE})` : ""}`}`);
     if (r.tail) io.out(r.tail);
   }
   return result.ok ? 0 : 1;
@@ -126,7 +130,7 @@ export const reindex: Handler = (args, io) => {
 };
 
 export const approvalViewCmd: Handler = (args, io) => {
-  const { values, positionals } = parse(args, { record: { type: "string" } });
+  const { values, positionals } = parse(args, { record: { type: "string" }, tier: { type: "string" } });
   const project = projectDirOf(values);
   const smsaiDir = join(project, ".smsai");
   const first = requireArg(positionals[0], "document id, path, `plan <task>` (text on stdin) or `flags <attempt> --record <f>`");
@@ -147,6 +151,12 @@ export const approvalViewCmd: Handler = (args, io) => {
     const t = loadTasks(smsaiDir).tasks.find((x) => x.id === task);
     if (t?.status === "planning") taskEventCommand(runnerContext(io, project, "smsai approval-view"), task, "plan-presented");
     io.out(`Approval view: plan of ${task}\nPlan hash (sha256): ${h}\n\n${text.trimEnd()}\n`);
+    // The runner's own estimate per stage (plan section 9 item 4), printed after the plan text and outside its hash.
+    if (values.tier) {
+      const rows = tierEstimates(project, values.tier);
+      if (!rows) throw new UsageError(`unknown tier "${values.tier}"`);
+      io.out(renderEstimateLines(values.tier, rows).join("\n") + "\n");
+    }
     return 0;
   }
   if (first === "flags") {

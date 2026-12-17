@@ -21,6 +21,20 @@ function budgets(project: string) {
 
 const fmtRange = (e: StageEstimate): string => (e.tokens === null ? "no estimate" : e.tokens.low === e.tokens.high ? `${Math.round(e.tokens.low)} tokens` : `${Math.round(e.tokens.low)}-${Math.round(e.tokens.high)} tokens`);
 
+/** Per-stage estimates for a task tier from the project's recorded runs (shared by `usage estimate` and the plan view). Null for an unknown tier. */
+export function tierEstimates(project: string, tier: string, excludeRun?: string): StageEstimate[] | null {
+  const team = loadTeam(project);
+  const def = (team.tiers.tiers as Record<string, { stages: string[] } | undefined>)[tier];
+  if (!def) return null;
+  const agentOf = (id: string) => team.agents.agents.find((a) => a.id === id);
+  const stageAgent = (stage: string) => team.stages.stages.find((s) => s.id === stage)?.agent;
+  const samples = collectSamples(join(project, ".smsai", "runs"), (a) => agentOf(a)?.model_tier).filter((x) => x.run !== excludeRun);
+  return def.stages.map((stage) => {
+    const mt = agentOf(stageAgent(stage) ?? "")?.model_tier;
+    return estimateStage(samples, { stage, taskTier: tier, ...(mt ? { modelTier: mt } : {}) });
+  });
+}
+
 export const usageCmd: Handler = (args, io) => {
   const { values, positionals } = parse(args, OPTS);
   const project = projectDirOf(values);
@@ -49,16 +63,8 @@ export const usageCmd: Handler = (args, io) => {
 
   if (sub === "estimate") {
     if (!values.tier) throw new UsageError("usage: smsai usage estimate --tier <tier> [--json]");
-    const team = loadTeam(project);
-    const def = (team.tiers.tiers as Record<string, { stages: string[] } | undefined>)[values.tier];
-    if (!def) throw new UsageError(`unknown tier "${values.tier}"`);
-    const agentOf = (id: string) => team.agents.agents.find((a) => a.id === id);
-    const stageAgent = (stage: string) => team.stages.stages.find((s) => s.id === stage)?.agent;
-    const samples = collectSamples(join(project, ".smsai", "runs"), (a) => agentOf(a)?.model_tier);
-    const rows = def.stages.map((stage) => {
-      const mt = agentOf(stageAgent(stage) ?? "")?.model_tier;
-      return estimateStage(samples, { stage, taskTier: values.tier!, ...(mt ? { modelTier: mt } : {}) });
-    });
+    const rows = tierEstimates(project, values.tier);
+    if (!rows) throw new UsageError(`unknown tier "${values.tier}"`);
     if (values.json) io.out(JSON.stringify({ label: "estimate", tier: values.tier, stages: rows }, null, 2));
     else {
       io.out(`estimate (not a bill) for tier ${values.tier}, from recorded runs only:`);

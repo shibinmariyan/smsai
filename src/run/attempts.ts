@@ -95,7 +95,9 @@ export interface RunLedger {
   security_tree?: { tree_hash: string; attempt: string; at: string };
   clearance?: Clearance;
   /** User skills as checked at run start (plan section 5, "Changes"): `changed` and `missing` ones are not loaded and the report says so. */
-  user_skills?: Array<{ name: string; status: "ok" | "changed" | "missing"; roles: string[] }>;
+  user_skills?: Array<{ name: string; status: "ok" | "changed" | "missing" | "incompatible"; roles: string[]; requires?: string }>;
+  /** Items whose `requires_smsai` excludes the installed SMSAI, named in the final report (R10). Skills are in `user_skills`. */
+  incompatible?: Array<{ kind: "skill" | "rule" | "policy"; name: string; file: string; requires: string }>;
   /** The SMSAI version and file schemas the run started with (plan section 7, "Runs in progress"; R10). Absent in runs from before it existed. */
   started_with?: RunVersions;
   /** Set when a later patch or minor SMSAI migrated the run's files: the version and schemas it now stands on. */

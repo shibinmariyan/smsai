@@ -6,13 +6,18 @@ import { logDir } from "../core/audit-log.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { readQuestions, QUESTIONS_FILE, VIEWS_FILE } from "../documents/index.ts";
 import { readLock } from "../setup/lock.ts";
-import { attributeUsage, estimateCost, loadPricing, readClaudeCodeUsage, type Tokens } from "../usage/index.ts";
+import { loadSmsaiConfig } from "../config/index.ts";
+import { buildUsageReport, collectSamples, estimateStage, loadPricing, parseBudgets, readClaudeCodeUsage, renderUsageReport, type BudgetsConfig, type StageEstimate } from "../usage/index.ts";
+import { loadRunState } from "../core/tracker.ts";
 import type { RunLedger } from "./attempts.ts";
 import { projectLayout } from "./clearance.ts";
 import type { ReportExtras } from "./report.ts";
 
-const num = (n: number | null): string => (n === null ? "unknown" : String(n));
-const tok = (t: Tokens): string => `input ${num(t.input)}, output ${num(t.output)}, cache read ${num(t.cacheRead)}, cache write ${num(t.cacheWrite)}`;
+/** An estimate for each stage of this run, from the project's other recorded runs of the same tier (this run is left out). */
+function collectStageEstimates(projectDir: string, ledger: RunLedger): StageEstimate[] {
+  const samples = collectSamples(join(projectDir, ".smsai", "runs")).filter((x) => x.run !== ledger.run);
+  return [...new Set(loadRunState(join(projectDir, ".smsai", "runs", ledger.run)).items.filter((i) => i.kind === "stage").map((i) => i.name))].map((stage) => estimateStage(samples, { stage, taskTier: ledger.tier }));
+}
 
 interface ApprovalEvent { at: string; task?: string; detail?: { subject?: string; ref?: string; hash?: string } }
 
@@ -84,24 +89,22 @@ export function collectReportExtras(projectDir: string, ledger: RunLedger, now: 
     enforcement = { host: "claude-code", level: "unknown", note: (e as Error).message.split("\n")[0] ?? "" };
   }
 
-  // Usage: Claude Code's own records, attributed to the run's time window.
+  // Usage (plan section 9 items 4 and 5): the per-stage usage report from the host's own records, with the stage estimates
+  // beside the observed figures. The estimates come from the other recorded runs of the same tier, not from this one.
   let usage: string[];
   try {
-    const records = readClaudeCodeUsage(projectDir);
-    if (!records.available) usage = [`not available on this host: ${records.reason}`];
-    else {
-      const a = attributeUsage(records, [{ id: ledger.run, start: ledger.created, end: now.toISOString() }]);
-      if ("available" in a) usage = [`not available on this host: ${a.reason}`];
-      else {
-        const w = a.windows[0]!;
-        const cost = estimateCost(w.byModel, loadPricing());
-        usage = [
-          `${w.requestCount} request(s) in the run's time window: ${tok(w.tokens)}`,
-          `estimated cost (an estimate, never a bill${cost.complete ? "" : "; incomplete"}): ${cost.total === null ? "not available" : `${cost.total} ${cost.currency}`}`,
-          ...(a.untimed.requestCount > 0 ? [`${a.untimed.requestCount} request(s) had no timestamp and are not counted`] : []),
-        ];
-      }
+    const runDir = join(projectDir, ".smsai", "runs", ledger.run);
+    const cfgPath = join(projectDir, ".smsai", "smsai.json");
+    let budgets: BudgetsConfig = {};
+    try {
+      budgets = parseBudgets(existsSync(cfgPath) ? loadSmsaiConfig(cfgPath).budgets : undefined);
+    } catch {
+      /* a budget that does not parse stopped the run already; the report still shows usage */
     }
+    const estimates: Record<string, StageEstimate> = {};
+    for (const s of collectStageEstimates(projectDir, ledger)) estimates[s.stage] = s;
+    const report = buildUsageReport({ runDir, records: readClaudeCodeUsage(projectDir), pricing: loadPricing(), budgets, now, estimates });
+    usage = report.available ? renderUsageReport(report).slice(1).map((l) => l.replace(/^ {2}/, "")) : [`not available on this host: ${report.reason ?? "no records"}`];
   } catch (e) {
     usage = [`not available on this host: ${(e as Error).message.split("\n")[0]}`];
   }

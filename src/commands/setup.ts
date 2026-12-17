@@ -11,13 +11,16 @@ import { skippedUserSkills } from "../hosts/claude-code/skills.ts";
 import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
 import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
-import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, unseenApprovalProblems, UsageError, type Handler, type Io } from "./common.ts";
+import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, smsaiHome, unseenApprovalProblems, UsageError, type Handler, type Io } from "./common.ts";
 import { reconcileBugs } from "../bugs/index.ts";
 import { loadSecretRules } from "../gates/secret-rules.ts";
 import { detectCollisions } from "../documents/index.ts";
 import { baseAddedDocs } from "../git/base-docs.ts";
 import { confirmedFacts } from "../run/branch.ts";
 import { projectLayout } from "../run/clearance.ts";
+import { checkVersions } from "../upgrade/check.ts";
+import { describeIncompatible, findIncompatible } from "../upgrade/compat.ts";
+import { versionMessage } from "../run/context.ts";
 import { BudgetConfigError, parseBudgets } from "../usage/index.ts";
 
 export const ADAPTERS = [claudeCodeAdapter];
@@ -154,6 +157,16 @@ export const doctor: Handler = (args, io) => {
   // 2b. User skills (plan section 5 "Changes"): a changed or missing one is not loaded, and the report says so. This is a
   // warning, not a stop: the project is consistent and safe, the skill is simply skipped until `smsai skill add` is run again.
   for (const u of skippedUserSkills(project)) findings.push({ severity: "warn", source: "skills", message: u.message });
+
+  // 2c. Versions (plan section 7; R10): what the runner would refuse at its next call, and the skills, rules and policy files whose
+  // `requires_smsai` excludes this SMSAI (not loaded). Read-only; `smsai upgrade` is the remedy the messages name.
+  const installed = packageVersion();
+  const vd = checkVersions({ installed }, project, null);
+  if (!vd.ok) {
+    const m = versionMessage(vd);
+    findings.push({ severity: "stop", source: "versions", message: `${m.text} [${m.id}]` });
+  }
+  for (const i of findIncompatible(project, installed, join(smsaiHome(io), "org", "policy.json"))) findings.push({ severity: "warn", source: "versions", message: describeIncompatible(i, installed), file: i.file });
 
   // 3. Team config and the writable paths the settings could not turn into rules.
   let team: TeamConfig | null = null;
