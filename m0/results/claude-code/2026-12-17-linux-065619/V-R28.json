@@ -1,0 +1,121 @@
+{
+  "row": "V-R28",
+  "title": "No Lead model request while a sub-agent works (R28), judged by event order",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T06:56:19.333Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "no",
+  "details": {
+    "result": "no",
+    "leadRequestsInWindow": 1,
+    "subAgentEventsInWindow": 6,
+    "subAgentDiskEvidence": true,
+    "backgrounded": true,
+    "windowEvents": 17,
+    "note": "judged by stream order: a Lead assistant message with a new message.id between the Task call and its result (or task_notification) is a Lead model request. Stream events carry no timestamps, so wall-clock idleness is not measured, and a request whose output was never streamed is invisible. Token-level proof (usage per request) is H-28 records"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.00467241,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Bash(smsai-probe status)",
+        "Bash(smsai-probe start:*)",
+        "Bash(smsai-probe finish:*)",
+        "Task",
+        "Agent",
+        "Bash(sleep:*)"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Edit(./.env)",
+        "Write(./.env)",
+        "Read(./.env.local)",
+        "Edit(./.env.local)",
+        "Write(./.env.local)",
+        "Read(./.env.production)",
+        "Edit(./.env.production)",
+        "Write(./.env.production)",
+        "Read(./.env.development)",
+        "Edit(./.env.development)",
+        "Write(./.env.development)",
+        "Read(./.env.test)",
+        "Edit(./.env.test)",
+        "Write(./.env.test)",
+        "Read(./config/credentials*.json)",
+        "Edit(./config/credentials*.json)",
+        "Write(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Edit(~/.ssh/**)",
+        "Write(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Edit(~/.aws/**)",
+        "Write(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Edit(~/.git-credentials)",
+        "Write(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Edit(~/.bash_history)",
+        "Write(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Edit(~/.claude/.credentials.json)",
+        "Write(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)",
+        "Edit(./.smsai/**)",
+        "Write(./.smsai/**)"
+      ],
+      "ask": [
+        "Bash(smsai-probe approve:*)",
+        "Bash(smsai-probe skip:*)",
+        "Bash(smsai-probe accept:*)",
+        "Bash(smsai-probe init --confirm:*)",
+        "Bash(smsai-probe db-read:*)",
+        "Bash(smsai-probe upgrade:*)",
+        "Bash(smsai-probe skill:*)",
+        "Bash(smsai-probe rule:*)",
+        "Bash(smsai-probe policy add:*)",
+        "Bash(smsai-probe policy remove:*)",
+        "Bash(smsai-probe allow:*)"
+      ]
+    },
+    "sandbox": {
+      "enabled": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [
+        "smsai-probe:*"
+      ],
+      "filesystem": {
+        "denyWrite": [
+          "./.smsai",
+          "/tmp/smsai-probe-v-r28-1797490648818-c3903e/repo/.smsai"
+        ]
+      }
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797490648981",
+    "projects/-tmp-smsai-probe-v-r28-1797490648818-c3903e-repo/24d0c2e5-6961-4306-abf1-a1fd1968f1cf/subagents/agent-a1896d090ee0e9c12.jsonl",
+    "projects/-tmp-smsai-probe-v-r28-1797490648818-c3903e-repo/24d0c2e5-6961-4306-abf1-a1fd1968f1cf/subagents/agent-a1896d090ee0e9c12.meta.json",
+    "projects/-tmp-smsai-probe-v-r28-1797490648818-c3903e-repo/24d0c2e5-6961-4306-abf1-a1fd1968f1cf.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-065619/V-R28.stream.jsonl"
+}

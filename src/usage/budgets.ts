@@ -38,8 +38,50 @@ function limit(v: unknown, at: string): BudgetLimit {
   return out;
 }
 
-/** Validate the `budgets` value of `smsai.json` (the config schema keeps it as `any`); a bad one fails loudly (R4). */
-export function parseBudgets(raw: unknown): BudgetsConfig {
+const lowest = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined ? b : b === undefined ? a : Math.min(a, b));
+
+function lowerLimit(a: BudgetLimit | undefined, b: BudgetLimit | undefined): BudgetLimit | undefined {
+  if (!a && !b) return undefined;
+  const pause = lowest(a?.pause_tokens, b?.pause_tokens);
+  let warn = lowest(a?.warn_tokens, b?.warn_tokens);
+  if (warn !== undefined && pause !== undefined && warn > pause) warn = pause; // a lowered pause cap pulls the warning down with it
+  return { ...(warn !== undefined ? { warn_tokens: warn } : {}), ...(pause !== undefined ? { pause_tokens: pause } : {}) };
+}
+
+/**
+ * Apply a policy's ceiling to the configured budgets (plan section 8 items 11 and 12, "lower budgets"): every figure becomes the
+ * lower of the two, and a scope the config leaves unlimited takes the policy's. A policy can never raise a budget.
+ */
+export function lowerBudgets(config: BudgetsConfig, ceiling: BudgetsConfig): BudgetsConfig {
+  const out: BudgetsConfig = { ...config };
+  const run = lowerLimit(config.run, ceiling.run);
+  if (run) out.run = run;
+  for (const k of ["stages", "agents"] as const) {
+    const ids = new Set([...Object.keys(config[k] ?? {}), ...Object.keys(ceiling[k] ?? {})]);
+    if (ids.size === 0) continue;
+    out[k] = Object.fromEntries([...ids].map((id) => [id, lowerLimit(config[k]?.[id], ceiling[k]?.[id])!]));
+  }
+  if (config.fallback || ceiling.fallback) {
+    const f: FallbackLimits = {};
+    for (const key of ["agent_starts_per_stage", "fix_rounds_per_finding", "minutes_per_stage"] as const) {
+      const v = lowest(config.fallback?.[key], ceiling.fallback?.[key]);
+      if (v !== undefined) f[key] = v;
+    }
+    out.fallback = f;
+  }
+  return out;
+}
+
+/**
+ * Validate the `budgets` value of `smsai.json` (the config schema keeps it as `any`); a bad one fails loudly (R4).
+ * `ceiling` is what the policy layers set: it can only lower what the config says.
+ */
+export function parseBudgets(raw: unknown, ceiling?: BudgetsConfig): BudgetsConfig {
+  const parsed = parseConfigBudgets(raw);
+  return ceiling ? lowerBudgets(parsed, ceiling) : parsed;
+}
+
+function parseConfigBudgets(raw: unknown): BudgetsConfig {
   if (raw === undefined) return {};
   if (!isObj(raw)) throw new BudgetConfigError("budgets must be an object");
   const out: BudgetsConfig = {};

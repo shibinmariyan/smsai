@@ -9,6 +9,7 @@ import { UsageError, packageVersion, type Handler, type Io } from "./commands/co
 import { approve, accept, skip } from "./commands/decide.ts";
 import { init } from "./commands/init.ts";
 import { dbRead } from "./commands/db-read.ts";
+import { dbRequest } from "./commands/db-request.ts";
 import { abort, handoff, log, runCmd, stage, status, task, tasks } from "./commands/run.ts";
 import { setup, sync, uninstall, doctor } from "./commands/setup.ts";
 import { approvalViewCmd, check, nextId, prDoc, question, reindex } from "./commands/misc.ts";
@@ -53,12 +54,13 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
   upgrade [--hash <view hash>]   (the user's decision: without --hash it shows the version change, migrated files, host-file diff and pack policy changes; with it, applies that view)
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
+  db-request <draft.json> | show <id> | --profiles   (an agent asks for a read: stores the request, the stage ends blocked; --profiles lists profile names only)
   db-read <request-id> --query <q>   (the user's decision: runs one approved database read; prints the row count and result path only)
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
-  approve, skip, accept, abort, "db-read": dbRead, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
+  approve, skip, accept, abort, "db-read": dbRead, "db-request": dbRequest, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
 };
 
 function readStdin(): string {

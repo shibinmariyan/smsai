@@ -20,7 +20,7 @@ import { flagsHash, loadTasks, taskEventCommand, type ControlRecord } from "../r
 import { DOC_TYPES, type DocType } from "../documents/types.ts";
 import { checkControlShape } from "../run/handoff.ts";
 import { assumptionHash } from "../run/gating.ts";
-import { flatten } from "../policy/layers.ts";
+import { entryName, flatten } from "../policy/layers.ts";
 import { inspectRule } from "../policy/rules.ts";
 import { inspectPolicyFile, policyView } from "./policy-add.ts";
 import { ruleView } from "./rule.ts";
@@ -220,7 +220,7 @@ function requestView(io: Io, project: string, id: string, json: boolean | undefi
   if (!entry && !removal) return print(io, json, refusal("view.unknown", `There is no pending request ${id}. \`smsai policy requests\` lists them.`));
   const hash = entry ? entry.hash : removal!.hash;
   withLock(join(project, ".smsai"), { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "request", ref: id, sha256: hash }, now));
-  const what = entry ? `allow.${entry.list}: ${entry.value} (reason: ${entry.reason}); loosens, applies for you only after you approve it` : `stop the deny.${removal!.list} entry "${removal!.value}" applying to you; loosens, the deny stays for everyone else`;
+  const what = entry ? `${entryName(entry)}: ${entry.value} (reason: ${entry.reason}); loosens, applies for you only after you approve it` : `stop the ${entryName({ section: removal!.section ?? "deny", list: removal!.list })} entry "${removal!.value}" applying to you; loosens, the entry stays for everyone else`;
   io.out(json ? JSON.stringify({ id, hash, what }, null, 2) : `Approval view: request ${id}\n${what}\nHash (sha256): ${hash}\nApprove with: smsai approve request ${id} --hash ${hash}`);
   return 0;
 }

@@ -21,6 +21,7 @@ import { currentTree, projectLayout } from "./clearance.ts";
 import { withRunner, type RunnerContext, type Runtime } from "./context.ts";
 import { loadRun, type Loaded } from "./engine.ts";
 import { msg } from "./messages.ts";
+import { branchProblems, protectedPathProblems } from "../policy/kinds.ts";
 import { activeRunTask, applyTaskEvent, loadTasks } from "./tasks.ts";
 import { staleDependencies } from "./gating.ts";
 import { traceProblems } from "./trace.ts";
@@ -206,6 +207,9 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       if ((ledger0.branch && branch !== ledger0.branch.name) || branch === confirmedBase || branch === ledger0.branch?.base) {
         return refuse(msg("commit.refused.branch", { current: oneLine(branch, 80), branch: ledger0.branch?.name ?? "(the task branch)" }));
       }
+      // Branch rules of the policy layers apply to the branch the commit goes on, as they did when it was made.
+      const broken = ctx.policyLayers ? branchProblems(ctx.policyLayers(), branch) : [];
+      if (broken.length > 0) return refuse(msg("commit.refused.branch-rule", { branch: oneLine(branch, 80), first: oneLine(broken[0]!, 200) }), broken.map((m) => ({ code: "branch-rule", at: branch, message: m })));
       const baseRef = input.base ?? confirmedBase;
       const found = findCommitForClearance({ repo, branch, ...(baseRef && tryRevParse(repo, baseRef) ? { base: baseRef } : {}), clearedTreeHash: clearance.tree_hash, exclusions: clearance.exclusions });
       if (found) return record(rt, loaded, clearance, found, branch, input, true);
@@ -266,6 +270,7 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
         repo, clearedTreeHash: clearance.tree_hash, exclusions: clearance.exclusions, mode: layout.mode,
         generatedLockPaths: generatedLockPaths(repo), ...(layout.mode === "local" ? { localDocsDir: layout.docs } : {}),
         messageFile, emptyHooksDir: join(loaded.runDir, "empty-hooks"),
+        ...(ctx.policyLayers ? { policyPathHit: (path: string) => protectedPathProblems(ctx.policyLayers!(), [path])[0]?.reason ?? null } : {}),
       });
       if (!gate.ok) {
         // The user is shown each open finding and how to mark a false positive; that view is what `approve secret` counts.

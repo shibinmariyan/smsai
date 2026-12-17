@@ -31,6 +31,8 @@ import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, work
 import { lldTasks } from "./lld-tasks.ts";
 import { checkRunBudgets } from "./budget.ts";
 import { policyHash } from "../policy/layers.ts";
+import { approvedCheckCommands, patternCovers, protectedPathProblems, requiredStages } from "../policy/kinds.ts";
+import { runGateCheck } from "../gates/gate-check.ts";
 import { ruleApplies } from "../policy/rules.ts";
 import { describeFlags } from "../gates/injection.ts";
 import { bugHook, bugProblems, failedRuns } from "./bug-hooks.ts";
@@ -160,7 +162,12 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     // R49: a tier whose stage graph is invalid never starts, whole or after the optional stages are left out.
     const contracts = ctx.config.stages.stages;
     const order = ctx.config.tiers.tiers[input.tier as keyof typeof ctx.config.tiers.tiers].stages;
-    const selected = selectStages(order, input.profile, contracts);
+    // Required stages of the policy layers are part of every run: a stage the profile would leave out is put back, and a tier
+    // without the stage cannot start.
+    const required = ctx.policyLayers ? requiredStages(ctx.policyLayers()) : [];
+    const lacking = required.find((r) => !order.includes(r.stage));
+    if (lacking) return refuse(msg("run.refused.required-stage", { stage: lacking.stage, reason: oneLine(lacking.reason, 120), tier: input.tier }));
+    const selected = selectStages(order, input.profile, contracts, new Set(required.map((r) => r.stage)));
     const graph = [...checkTierGraph(input.tier, order, contracts), ...checkTierGraph(input.tier, selected.stages, contracts)];
     if (graph.length > 0) {
       const seen = new Set<string>();
@@ -383,6 +390,7 @@ export interface Accepted {
 export const handoffFileName = (stage: string, task: string, attempt: string): string => `handoffs/${stage}-${task}-${attempt}.json`;
 export const flagsHash = (flags: readonly InjectionFlag[]): string => sha256(JSON.stringify(flags.map((f) => [f.file, f.line, f.summary])));
 const oneLine = (s: string, n = 200): string => s.replace(/[\r\n]+/g, " ").slice(0, n);
+const relativeTo = (from: string, to: string): string => (to.startsWith(from + "/") ? to.slice(from.length + 1) : to);
 
 export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath: string, opts: AcceptOptions = {}): Ok<Accepted> | Refusal {
   return withRunner(ctx, (rt) => {
@@ -491,6 +499,22 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       else if (!n || !changed.has(n) || !resolveInside(ctx.projectDir, n)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} must exist and be among the changed paths` });
     });
     if (pathProblems.length > 0) return reject(msg("handoff.rejected.path-not-writable", { stage: attempt.stage, first: pathProblems[0]!.at ?? "" }), pathProblems);
+    // Protected and forbidden paths of the policy layers: a changed file there is refused, whatever the agent may usually write.
+    const policyPaths = ctx.policyLayers ? protectedPathProblems(ctx.policyLayers(), [...new Set([...rec.changed_paths, ...(rec.produced ?? []).map((d) => d.path)].map((p) => safeRelative(p)).filter((p): p is string => p !== null))]) : [];
+    if (policyPaths.length > 0) {
+      const f = policyPaths[0]!;
+      return reject(msg("handoff.rejected.path-protected", { stage: attempt.stage, path: f.path, layer: f.layer, kind: f.kind === "protected_paths" ? "protected path" : "forbidden path", reason: oneLine(f.reason, 120) }), policyPaths.map((x) => ({ code: "path-protected", at: x.path, message: `${x.pattern}: ${x.reason}` })));
+    }
+
+    // 5b. Policy check commands of this stage's gate (plan item 12, "Checked"): approved ones run when a changed path matches
+    // their `paths` (or always, with none); a non-zero exit, a timeout or a refusal by the core protections rejects the handoff.
+    for (const c of ctx.policyLayers ? approvedCheckCommands(ctx.policyLayers()) : []) {
+      if (c.gate !== attempt.stage) continue;
+      if (c.paths && !rec.changed_paths.some((p) => c.paths!.some((g) => patternCovers(g, p)))) continue;
+      const res = runGateCheck({ projectDir: ctx.projectDir, runDir, name: c.name, command: c.command, home: join(ctx.externalRoot, ctx.projectId, "check-home") });
+      appendEvent(rt.smsaiDir, rt.lock, { event: "check.gate", run, task: task.id, stage: attempt.stage, agent: attempt.agent, outcome: res.passed ? "passed" : "failed", detail: { name: c.name, id: res.id, layer: c.layer, exit: res.exitCode, command_hash: c.hash.slice(0, 16) } }, rt.now);
+      if (!res.passed) return reject(msg("handoff.rejected.check-command", { layer: c.layer, name: c.name, outcome: res.refused ? `was refused (${oneLine(res.refused, 100)})` : res.timedOut ? "timed out" : res.spawnError ? "could not start" : `failed (exit ${res.exitCode})`, stage: attempt.stage, log: relativeTo(runDir, res.log) }), [{ code: "check-command", at: c.name, message: `${c.command}: exit ${res.exitCode}` }]);
+    }
 
     // 5a. R4: a changed file that cannot be read, or a produced document that cannot be parsed, stops the stage.
     // R34: nobody but the QA Engineer changes the test specification; an IMPL file only grows.
@@ -794,6 +818,8 @@ export function skipStage(ctx: RunnerContext, run: string, stage: string, reason
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
     if (MANDATORY_STAGES.includes(stage)) return refuse(msg("stage.skip-refused.mandatory", { stage }));
+    const needed = ctx.policyLayers ? requiredStages(ctx.policyLayers()).find((r) => r.stage === stage) : undefined;
+    if (needed) return refuse(msg("stage.skip-refused.required", { stage, layer: needed.layer, reason: oneLine(needed.reason, 120) }));
     const item = loaded.state.items.find((i) => i.name === stage);
     if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
     if (!reason.trim()) return refuse(msg("stage.skip-refused.reason", { stage }));
@@ -852,7 +878,7 @@ export function resumeRun(ctx: RunnerContext): Ok<ResumePoint> | Refusal {
 function endRun(rt: Runtime, run: string, outcome: "accepted" | "aborted"): { ok: true; report: string } | Refusal {
   const loaded = loadRun(rt, run);
   if ("ok" in loaded) return loaded;
-  const extras = collectReportExtras(rt.ctx.projectDir, loaded.ledger, rt.now, join(dirname(rt.ctx.externalRoot), "approvals", `${rt.ctx.projectId}.json`));
+  const extras = collectReportExtras(rt.ctx.projectDir, loaded.ledger, rt.now, join(dirname(rt.ctx.externalRoot), "approvals", `${rt.ctx.projectId}.json`), rt.ctx.budgets);
   const report = writeFinalReport(rt.ctx.projectDir, { runDir: loaded.runDir, state: loaded.state, ledger: loaded.ledger, task: loaded.task, outcome, at: rt.now, extras });
   appendEvent(rt.smsaiDir, rt.lock, { event: "report.write", run, task: loaded.task.id, outcome, detail: { path: report } }, rt.now);
   return { ok: true, report };

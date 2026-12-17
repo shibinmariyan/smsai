@@ -14,6 +14,7 @@ export type RefusalCode =
   | "generated-lock-path"
   | "local-docs-path"
   | "pr-description"
+  | "policy-path"
   | "secret-found"
   | "debug-code";
 
@@ -40,6 +41,8 @@ export interface CommitGateInput {
   falsePositives?: readonly FalsePositiveMark[];
   userRules?: readonly UserSecretRule[];
   prDescriptionPath?: string;
+  /** The reason a policy keeps agents away from this path (a protected or forbidden path), or null. A staged path with a reason is refused. */
+  policyPathHit?: (path: string) => string | null;
 }
 
 export type CommitGateResult =
@@ -73,6 +76,12 @@ export function commitGate(input: CommitGateInput): CommitGateResult {
   const prRe = pathGlobToRegExp(input.prDescriptionPath ?? "docs/PR_DESCRIPTION.md");
   const pr = paths.filter((p) => prRe.test(p));
   if (pr.length) refusals.push({ code: "pr-description", detail: "the PR description is never committed", paths: pr });
+
+  // Protected and forbidden paths of the policy layers: nothing staged there is committed.
+  if (input.policyPathHit) {
+    const hit = paths.filter((p) => input.policyPathHit!(p) !== null);
+    if (hit.length) refusals.push({ code: "policy-path", detail: `staged paths that policy protects: ${input.policyPathHit(hit[0]!)}`, paths: hit });
+  }
 
   // Secrets: P1 files are refused by name (never read); everything else by its added lines.
   const live = stagedFiles(input.repo, "ACMRT");

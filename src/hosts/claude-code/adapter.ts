@@ -57,7 +57,7 @@ export function generateClaudeCode(ctx: HostContext): Desired {
   const files = [
     ...agents.map((a) => ({ path: `.claude/agents/smsai-${a.id}.md`, content: agentFile(a, cards.get(a.id)!, models, sk.byAgent.get(a.id) ?? []), role: "generated" as const })),
     ...sk.files,
-    // R60: the dependency check before a package install. UNVERIFIED on a real host until probe K-04 passes.
+    // R60: the dependency check before a package install. Hook format verified on Claude Code 2.1.339 by probe K-04.
     { path: DEPENDENCY_HOOK_PATH, content: DEPENDENCY_HOOK_SCRIPT, role: "generated" as const },
   ];
   const settingsFile = ctx.mode === "local" ? LOCAL_SETTINGS_FILE : SETTINGS_FILE;

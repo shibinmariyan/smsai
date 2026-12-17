@@ -28,7 +28,7 @@ test("R60: a non-install command passes", () => {
   assert.match(t.out.join("\n"), /not a package install/);
 });
 
-test("R60 hook (UNVERIFIED on a real host): the generated script blocks a refused install and passes others", () => {
+test("R60 hook (format verified by probe K-04; logic here with a stand-in runner): the generated script blocks a refused install and passes others", () => {
   const dir = tempDir("smsai-hook-");
   const bin = join(dir, "bin");
   mkdirSync(bin);

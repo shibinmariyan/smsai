@@ -47,14 +47,14 @@ export const OPTIONAL_STAGES: Readonly<Record<string, Condition>> = {
   infrastructure: (p) => p.areas.includes("infrastructure"),
 };
 
-/** The tier's stages in order, minus optional stages whose condition does not hold. */
-export function selectStages(order: readonly string[], profile: PlanProfile, contracts: readonly StageContract[]): { stages: string[]; omitted: Array<{ stage: string; reason: string }> } {
+/** The tier's stages in order, minus optional stages whose condition does not hold (a stage the policy requires stays in). */
+export function selectStages(order: readonly string[], profile: PlanProfile, contracts: readonly StageContract[], required: ReadonlySet<string> = new Set()): { stages: string[]; omitted: Array<{ stage: string; reason: string }> } {
   const stages: string[] = [];
   const omitted: Array<{ stage: string; reason: string }> = [];
   const included = new Set<string>();
   for (const id of order) {
     const cond = OPTIONAL_STAGES[id];
-    if (cond && !cond(profile, included)) {
+    if (cond && !required.has(id) && !cond(profile, included)) {
       const runsWhen = contracts.find((c) => c.id === id)?.runs_when ?? "its condition holds";
       omitted.push({ stage: id, reason: `not needed: runs when ${runsWhen.charAt(0).toLowerCase()}${runsWhen.slice(1)}` });
       continue;

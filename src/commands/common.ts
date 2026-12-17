@@ -19,7 +19,8 @@ import { createRunnerContext, defaultProjectId, type ApprovalQuery, type Approva
 import type { LoadedRule, SecretSupport } from "../run/context.ts";
 import type { PolicyFile } from "../policy/layers.ts";
 import { inspectRule } from "../policy/rules.ts";
-import { parseBudgets, readClaudeCodeUsage } from "../usage/index.ts";
+import { parseBudgets, readClaudeCodeUsage, type BudgetsConfig } from "../usage/index.ts";
+import { budgetCeiling } from "../policy/kinds.ts";
 import { listRules } from "./rule.ts";
 import { loadLayers } from "./governance.ts";
 
@@ -255,9 +256,14 @@ export function loadPackPolicy(): PolicyFile | null {
 }
 
 /** The validated `budgets` of `smsai.json` ({} when absent). Throws `BudgetConfigError`; callers decide how loudly. */
-export function budgetsOf(projectDir: string) {
+export function budgetsOf(projectDir: string, ceiling?: BudgetsConfig) {
   const f = join(projectDir, ".smsai", "smsai.json");
-  return parseBudgets(existsSync(f) ? loadSmsaiConfig(f).budgets : undefined);
+  return parseBudgets(existsSync(f) ? loadSmsaiConfig(f).budgets : undefined, ceiling);
+}
+
+/** The budgets in force: `smsai.json`, lowered by the policy layers' `budgets` entries (a policy only lowers). */
+export function effectiveBudgets(io: Io, projectDir: string): BudgetsConfig {
+  return budgetsOf(projectDir, budgetCeiling(loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io), installed: packageVersion() })));
 }
 
 /** Rules added from the chat whose file still has the recorded hash and parses; the others are not loaded. */
@@ -334,7 +340,7 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     knownId: knownIdFn(projectDir),
     policyLayers: () => loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io), installed: packageVersion() }),
     loadRules: () => loadedRules(projectDir),
-    budgets: () => budgetsOf(projectDir),
+    budgets: () => effectiveBudgets(io, projectDir),
     usageRecords: () => readClaudeCodeUsage(projectDir),
     secrets: secretSupport(io, projectDir),
     baselineSuite: () => baselineSuiteOf(io, projectDir),

@@ -1,0 +1,83 @@
+{
+  "row": "K-04",
+  "title": "A PreToolUse hook for Bash gets the command on stdin and exit code 2 blocks the call, with $CLAUDE_PROJECT_DIR set",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T06:58:32.669Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "blocked": true,
+    "passed": true,
+    "hookSawCommands": {
+      "block": true,
+      "pass": true
+    },
+    "projectDirMatchesRepo": true,
+    "logEntries": 2,
+    "note": "yes = the hook read tool_input.command from stdin, CLAUDE_PROJECT_DIR was the project, exit 2 blocked the call and its stderr reached the model, and an unrelated command ran"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.00434982,
+  "permission_denials": 1,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Bash(echo:*)"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    },
+    "hooks": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/probe.mjs\"",
+              "timeout": 30
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "host_files": [
+    "backups/.claude.json.backup.1797490712896",
+    "projects/-tmp-smsai-probe-k-04-1797490712675-3e3fc3-repo/2ff70903-8b99-48b3-9adc-fe8eaa7e3cd5.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-065832/K-04.stream.jsonl"
+}

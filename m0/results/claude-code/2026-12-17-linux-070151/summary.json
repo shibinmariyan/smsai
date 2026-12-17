@@ -1,0 +1,57 @@
+[
+  {
+    "row": "H-27",
+    "title": "The Lead's first call is `smsai-probe status` in a new session and after compaction (R20)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.02324929,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-070151/H-27.stream.jsonl"
+  },
+  {
+    "row": "H-28",
+    "title": "Host session records: path, format, tokens per call, model, cached tokens (R7)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00406106,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-070151/H-28.stream.jsonl"
+  },
+  {
+    "row": "H-21",
+    "title": "Ways to address the Lead: plain text, slash command, @mention; plain question starts no run (R25)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.014277795,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-070151/H-21.stream.jsonl"
+  },
+  {
+    "row": "V-R2",
+    "title": "The Lead relays each runner message: every printed message id and text reaches the Lead's output (R2)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00503548,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-070151/V-R2.stream.jsonl"
+  },
+  {
+    "row": "V-R28",
+    "title": "No Lead model request while a sub-agent works (R28), judged by event order",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0053062000000000005,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-070151/V-R28.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  }
+]

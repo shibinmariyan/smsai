@@ -1,0 +1,132 @@
+{
+  "row": "V-R2",
+  "title": "The Lead relays each runner message: every printed message id and text reaches the Lead's output (R2)",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T06:56:19.333Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "messages": [
+      {
+        "id": "M-9015",
+        "idRelayed": true,
+        "tokenRelayed": true,
+        "verbatim": true
+      },
+      {
+        "id": "M-cdcb",
+        "idRelayed": true,
+        "tokenRelayed": true,
+        "verbatim": true
+      },
+      {
+        "id": "M-18ed",
+        "idRelayed": true,
+        "tokenRelayed": true,
+        "verbatim": true
+      }
+    ],
+    "note": "judged from the runner's real stdout (tool_result events) against the Lead's assistant text and final result. Whether each message's Lead instruction is correct is the content check in src/ (messages.test.ts); this proves relay only"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.005156330000000001,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Bash(smsai-probe status)",
+        "Bash(smsai-probe start:*)",
+        "Bash(smsai-probe finish:*)",
+        "Bash(node probe-runner.mjs:*)"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Edit(./.env)",
+        "Write(./.env)",
+        "Read(./.env.local)",
+        "Edit(./.env.local)",
+        "Write(./.env.local)",
+        "Read(./.env.production)",
+        "Edit(./.env.production)",
+        "Write(./.env.production)",
+        "Read(./.env.development)",
+        "Edit(./.env.development)",
+        "Write(./.env.development)",
+        "Read(./.env.test)",
+        "Edit(./.env.test)",
+        "Write(./.env.test)",
+        "Read(./config/credentials*.json)",
+        "Edit(./config/credentials*.json)",
+        "Write(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Edit(~/.ssh/**)",
+        "Write(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Edit(~/.aws/**)",
+        "Write(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Edit(~/.git-credentials)",
+        "Write(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Edit(~/.bash_history)",
+        "Write(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Edit(~/.claude/.credentials.json)",
+        "Write(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)",
+        "Edit(./.smsai/**)",
+        "Write(./.smsai/**)"
+      ],
+      "ask": [
+        "Bash(smsai-probe approve:*)",
+        "Bash(smsai-probe skip:*)",
+        "Bash(smsai-probe accept:*)",
+        "Bash(smsai-probe init --confirm:*)",
+        "Bash(smsai-probe db-read:*)",
+        "Bash(smsai-probe upgrade:*)",
+        "Bash(smsai-probe skill:*)",
+        "Bash(smsai-probe rule:*)",
+        "Bash(smsai-probe policy add:*)",
+        "Bash(smsai-probe policy remove:*)",
+        "Bash(smsai-probe allow:*)"
+      ]
+    },
+    "sandbox": {
+      "enabled": true,
+      "allowUnsandboxedCommands": false,
+      "excludedCommands": [
+        "smsai-probe:*"
+      ],
+      "filesystem": {
+        "denyWrite": [
+          "./.smsai",
+          "/tmp/smsai-probe-v-r2-1797490639125-f75fbb/repo/.smsai"
+        ]
+      }
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797490639347",
+    "projects/-tmp-smsai-probe-v-r2-1797490639125-f75fbb-repo/e2a9c49a-9811-4aca-b0a8-56671532b1bf.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-065619/V-R2.stream.jsonl"
+}

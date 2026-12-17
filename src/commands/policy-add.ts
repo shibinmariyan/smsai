@@ -12,7 +12,7 @@ import { withLock } from "../core/lock.ts";
 import { parseJson, writeJsonAtomic } from "../core/json-file.ts";
 import { checkPolicy } from "../policy/check.ts";
 import { scanLines } from "../gates/secret-scan.ts";
-import { buildPolicy, decide, flatten, removalHash, requestId, type FlatEntry, type ListName, type PolicyFile } from "../policy/layers.ts";
+import { buildPolicy, decide, flatten, loosensSection, entryName, removalHash, requestId, strengthOf, type FlatEntry, type ListName, type PolicyFile } from "../policy/layers.ts";
 import { UsageError, cliMessage, loadOrgPolicy, loadPackPolicy, packageVersion, parse, print, projectDirOf, refusal, sha256, userName, type Handler, type Io, type Outcome } from "./common.ts";
 import { loadLayers, logEvent, policyPath, readGovernance, readProjectPolicy, requestApproved, writeGovernance, type PolicyRecord, type RemovalRecord } from "./governance.ts";
 import { existsSync } from "node:fs";
@@ -52,7 +52,7 @@ export function inspectPolicyFile(path: string): { bytes: Buffer; policy: Policy
 
 /** What the dialog is deciding: every entry, its strength, its reason and whether it tightens or loosens. */
 export function policyView(entries: readonly FlatEntry[], fileHash: string): string[] {
-  const lines = entries.map((e) => `  ${e.id} ${e.section}.${e.list}: ${e.value} [enforced, ${e.loosens ? "loosens: a request, applies for you only after `smsai approve request`" : "tightens: applies on approval"}] reason: ${e.reason}`);
+  const lines = entries.map((e) => `  ${e.id} ${entryName(e)}: ${e.value} [${strengthOf(e.section)}, ${e.loosens ? "loosens: a request, applies for you only after `smsai approve request`" : "tightens: applies on approval"}] reason: ${e.reason}`);
   return [`policy entries: ${entries.length}`, ...lines, `hash: ${fileHash}`];
 }
 
@@ -86,7 +86,7 @@ export const policyChat: Handler = (args: string[], io: Io) => {
       const tight = result.fresh.filter((e) => !e.loosens);
       const loose = result.fresh.filter((e) => e.loosens);
       const out: Outcome = { ok: true, message: cliMessage("policy.added", `policy add: ${tight.length} tightening entr${tight.length === 1 ? "y" : "ies"} applied, ${loose.length} request${loose.length === 1 ? "" : "s"} pending approval${result.skipped ? `, ${result.skipped} already present` : ""}.`) };
-      return print(io, values.json, out, [...tight.map((e) => `  applied ${e.id} ${e.section}.${e.list}: ${e.value}`), ...loose.map((e) => `  request ${e.id} ${e.section}.${e.list}: ${e.value}; approve with: smsai approve request ${e.id} --hash ${e.hash}`)]);
+      return print(io, values.json, out, [...tight.map((e) => `  applied ${e.id} ${entryName(e)}: ${e.value}`), ...loose.map((e) => `  request ${e.id} ${entryName(e)}: ${e.value}; approve with: smsai approve request ${e.id} --hash ${e.hash}`)]);
     }
     case "remove": {
       const { values, positionals } = parse(rest, {});
@@ -104,34 +104,34 @@ export const policyChat: Handler = (args: string[], io: Io) => {
         return print(io, values.json, refusal("policy.not-removed", layer ? `${id} belongs to ${layer}. Only entries added from the chat can be removed here; to be stricter than the pack, add a deny.` : `There is no policy entry ${id} added from the chat.`));
       }
       const now = new Date();
-      if (rec.section === "deny") {
-        // Removing a tightening entry is a loosening: a request each user approves for themselves. The deny stays in the file.
-        const hash = removalHash(rec.list as ListName, rec.value);
+      if (!loosensSection(rec.section)) {
+        // Removing a tightening entry (a deny, a protected path, a required stage, a lower budget...) is a loosening: a request each user approves for themselves. The entry stays in the file.
+        const hash = removalHash(rec.list, rec.value, rec.section);
         const rid = requestId(hash);
         const pending = gov.items.some((i) => i.kind === "policy-removal" && i.id === rid);
         if (!pending) {
           withLock(join(project, ".smsai"), { command: "smsai policy remove" }, (lock) => {
-            const r: RemovalRecord = { kind: "policy-removal", id: rid, layer: "project", target: id, list: rec.list, value: rec.value, hash, by: userName(io), at: now.toISOString() };
+            const r: RemovalRecord = { kind: "policy-removal", id: rid, layer: "project", target: id, ...(rec.section === "deny" ? {} : { section: rec.section }), list: rec.list, value: rec.value, hash, by: userName(io), at: now.toISOString() };
             writeGovernance(project, { schema: 1, items: [...gov.items, r] });
-            logEvent(project, lock, "policy.remove-request", { id: rid, target: id, case: "loosening-request", entry: `deny.${rec.list}`, added_by: rec.by, requested_by: userName(io), approved: "host-dialog" }, now);
+            logEvent(project, lock, "policy.remove-request", { id: rid, target: id, case: "loosening-request", entry: entryName(rec), added_by: rec.by, requested_by: userName(io), approved: "host-dialog" }, now);
           });
         }
-        return print(io, values.json, { ok: true, message: cliMessage("policy.removal-requested", `policy remove: ${id} (deny.${rec.list}) stays in force; removal request ${rid} ${pending ? "was already pending" : "recorded"}. It stops applying only for a user who approves it: smsai approve request ${rid} --hash ${hash}`) });
+        return print(io, values.json, { ok: true, message: cliMessage("policy.removal-requested", `policy remove: ${id} (${entryName(rec)}) stays in force; removal request ${rid} ${pending ? "was already pending" : "recorded"}. It stops applying only for a user who approves it: smsai approve request ${rid} --hash ${hash}`) });
       }
       withLock(join(project, ".smsai"), { command: "smsai policy remove" }, (lock) => {
         const keep = flatten(readProjectPolicy(project)).filter((e) => e.id !== id);
         writeJsonAtomic(policyPath(project), buildPolicy(keep));
         writeGovernance(project, { schema: 1, items: gov.items.filter((i) => i !== rec) });
-        logEvent(project, lock, "policy.remove", { id, case: "tightening-immediate", entry: `${rec.section}.${rec.list}`, added_by: rec.by, removed_by: userName(io), approved: "host-dialog" }, now);
+        logEvent(project, lock, "policy.remove", { id, case: "tightening-immediate", entry: entryName(rec), added_by: rec.by, removed_by: userName(io), approved: "host-dialog" }, now);
       });
-      return print(io, values.json, { ok: true, message: cliMessage("policy.removed", `policy remove: ${id} (${rec.section}.${rec.list}) removed (added by ${rec.by}).`) });
+      return print(io, values.json, { ok: true, message: cliMessage("policy.removed", `policy remove: ${id} (${entryName(rec)}) removed (added by ${rec.by}).`) });
     }
     case "requests": {
       const { values } = parse(rest, {});
       const project = projectDirOf(values);
-      const reqs = flatten(readProjectPolicy(project)).filter((e) => e.loosens).map((e) => ({ id: e.id, entry: `allow.${e.list}`, value: e.value, hash: e.hash, approved: requestApproved(io, project, e) }));
+      const reqs = flatten(readProjectPolicy(project)).filter((e) => e.loosens).map((e) => ({ id: e.id, entry: entryName(e), value: e.value, hash: e.hash, approved: requestApproved(io, project, e) }));
       const removals = readGovernance(project).items.filter((i): i is RemovalRecord => i.kind === "policy-removal")
-        .map((r) => ({ id: r.id, entry: `remove deny.${r.list}`, value: r.value, hash: r.hash, approved: requestApproved(io, project, r) }));
+        .map((r) => ({ id: r.id, entry: `remove ${entryName({ section: r.section ?? "deny", list: r.list })}`, value: r.value, hash: r.hash, approved: requestApproved(io, project, r) }));
       if (values.json) io.out(JSON.stringify({ requests: [...reqs, ...removals] }, null, 2));
       else {
         io.out(`requests: ${reqs.length + removals.length}`);

@@ -9,6 +9,7 @@ import { appendEvent } from "../core/audit-log.ts";
 import { createBranch, currentBranch, GitError, remoteAhead, statusPorcelain, tryRevParse } from "../git/git.ts";
 import type { RunBranch } from "./attempts.ts";
 import type { Runtime } from "./context.ts";
+import { branchProblems } from "../policy/kinds.ts";
 import { msg } from "./messages.ts";
 import type { Task } from "./tasks.ts";
 import { refuse, type Refusal } from "./types.ts";
@@ -86,6 +87,9 @@ export function ensureTaskBranch(rt: Runtime, task: Task, run: string): { ok: tr
   const named = branchNameFor(pattern ?? DEFAULT_BRANCH_PATTERN, task.id, task.request);
   if (!named.ok) return refuse(msg("run.refused.branch", { detail: named.reason }));
   const name = named.name;
+  // Branch rules of the policy layers (a prefix, a protected name) are checked on the name before anything is touched.
+  const broken = rt.ctx.policyLayers ? branchProblems(rt.ctx.policyLayers(), name) : [];
+  if (broken.length > 0) return refuse(msg("run.refused.branch-rule", { branch: name, first: broken[0]! }), broken.map((m) => ({ code: "branch-rule", at: name, message: m })));
 
   try {
     const baseSha = tryRevParse(repo, `refs/heads/${base}`);

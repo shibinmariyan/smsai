@@ -25,7 +25,7 @@ test("R2: the catalog is well formed: unique ids, text, 'when', and placeholders
   const ids = MESSAGES.map((m) => m.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const m of MESSAGES) {
-    assert.match(m.id, /^[a-z]+(\.[a-z-]+)+$|^runner\.busy$/);
+    assert.match(m.id, /^[a-z]+(-[a-z]+)*(\.[a-z-]+)+$|^runner\.busy$/);
     assert.ok(m.text.length > 0 && m.when.length > 0, m.id);
     const placeholders = [...m.text.matchAll(/\{(\w+)\}/g)].map((x) => x[1]!).sort();
     assert.deepEqual([...new Set(placeholders)], [...m.params].sort(), `${m.id}: placeholders differ from params`);

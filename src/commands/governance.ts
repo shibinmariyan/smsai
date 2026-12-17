@@ -10,7 +10,7 @@ import { readJson, writeJsonAtomic } from "../core/json-file.ts";
 import { appendEvent } from "../core/audit-log.ts";
 import type { Lock } from "../core/lock.ts";
 import { approvalsPath, type Io } from "./common.ts";
-import { removalHash, requestId, type FlatEntry, type Layer, type ListName, type PolicyFile } from "../policy/layers.ts";
+import { loosensSection, removalHash, requestId, type FlatEntry, type Layer, type PolicyFile, type Section } from "../policy/layers.ts";
 
 export const POLICY_FILE = ".smsai/policy.json";
 export const GOVERNANCE_FILE = ".smsai/governance.json";
@@ -32,7 +32,7 @@ export interface PolicyRecord {
   /** R-xxxxxxxx */
   id: string;
   layer: "project";
-  section: "allow" | "deny";
+  section: Section;
   list: string;
   value: string;
   /** Hash of the policy file it came from. */
@@ -40,14 +40,16 @@ export interface PolicyRecord {
   by: string;
   at: string;
 }
-/** A request to stop a deny applying (plan item 12: removing a tightening entry is a loosening). The deny itself stays in the file. */
+/** A request to stop a tightening entry applying (a deny, a protected path, a required stage, a lower budget...; plan item 12: removing a tightening entry is a loosening). The entry itself stays in the file. */
 export interface RemovalRecord {
   kind: "policy-removal";
-  /** R-xxxxxxxx over deny.<list>, the value and "remove". */
+  /** R-xxxxxxxx over <section>.<list>, the value and "remove". */
   id: string;
   layer: "project";
-  /** The id of the deny entry it targets. */
+  /** The id of the entry it targets. */
   target: string;
+  /** The section of the entry; absent in records written before the other kinds existed (a deny). */
+  section?: Section;
   list: string;
   value: string;
   hash: string;
@@ -88,18 +90,18 @@ export function requestApproved(io: Io, project: string, e: Pick<FlatEntry, "id"
 
 /** The layers as the decision order sees them: the pack and organisation files when present, then the project file with its approvals. */
 export function loadLayers(io: Io, project: string, opts: { pack?: PolicyFile | null; organisation?: PolicyFile | null; installed?: string } = {}): Layer[] {
-  // `requires_smsai` on a policy file: when the installed SMSAI is outside the range, the file's allow entries are not loaded.
-  // Its deny entries still apply: dropping a deny would loosen the policy, and an unreadable range is treated the same way.
+  // `requires_smsai` on a policy file: when the installed SMSAI is outside the range, the file's loosening entries (allows and
+  // check commands, `loosensSection`) are not loaded. Its tightening entries still apply: dropping one would loosen the policy,
+  // and an unreadable range is treated the same way.
   const fit = (p: PolicyFile | null): PolicyFile | null => {
     if (!p || opts.installed === undefined || excludedBy(p.requires_smsai, opts.installed) === null) return p;
-    const { allow: _dropped, ...rest } = p;
-    return rest;
+    return Object.fromEntries(Object.entries(p).filter(([k]) => k === "schema" || k === "requires_smsai" || !loosensSection(k as Section))) as PolicyFile;
   };
   return [
     { name: "organisation", policy: fit(opts.organisation ?? null) },
     { name: "pack", policy: opts.pack ?? null },
     { name: "project", policy: fit(readProjectPolicy(project)), approved: (e) => requestApproved(io, project, e),
-      removalApproved: (e) => { const h = removalHash(e.list as ListName, e.value); return requestApproved(io, project, { id: requestId(h), hash: h }); } },
+      removalApproved: (e) => { const h = removalHash(e.list, e.value, e.section); return requestApproved(io, project, { id: requestId(h), hash: h }); } },
   ];
 }
 

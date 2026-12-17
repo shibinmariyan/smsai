@@ -18,6 +18,7 @@ import { withRunner } from "./context.ts";
 import { saveLedger, type RunLedger } from "./attempts.ts";
 import { outgrownPlan, worktreeChanges } from "./gating.ts";
 import { msg } from "./messages.ts";
+import { requiredStages } from "../policy/kinds.ts";
 import { checkProfile, REVIEW_STAGES, selectStages, type PlanProfile } from "./profile.ts";
 import { applyTaskEvent, loadTasks, saveTasks } from "./tasks.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
@@ -100,7 +101,10 @@ export function replanRun(ctx: RunnerContext, input: ReplanInput): Ok<Replanned>
     for (const h of have) {
       if (!order.includes(h.name)) return refuse(msg("run.refused.replan-tier", { run: ledger.run, from: ledger.tier, to: input.tier, reason: `the ${input.tier} tier has no ${h.name}, which the run already has` }));
     }
-    const selected = selectStages(order, profile, contracts);
+    const required = ctx.policyLayers ? requiredStages(ctx.policyLayers()) : [];
+    const missingRequired = required.find((r) => !order.includes(r.stage));
+    if (missingRequired) return refuse(msg("run.refused.required-stage", { stage: missingRequired.stage, reason: missingRequired.reason.replace(/[\r\n]+/g, " ").slice(0, 120), tier: input.tier }));
+    const selected = selectStages(order, profile, contracts, new Set(required.map((r) => r.stage)));
     const effective = order.filter((n) => selected.stages.includes(n) || have.some((h) => h.name === n));
     const graph = [...checkTierGraph(input.tier, order, contracts), ...checkTierGraph(input.tier, effective, contracts)];
     if (graph.length > 0) {

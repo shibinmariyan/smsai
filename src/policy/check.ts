@@ -28,7 +28,9 @@ const LISTS = {
   domains: "domain",
 } as const;
 type ListName = keyof typeof LISTS;
-const TOP_LEVEL = new Set(["schema", "requires_smsai", "allow", "deny"]);
+/** Policy kinds beyond the allow and deny lists (plan section 8 items 11 and 12): each is a list of entries with a required `reason`. */
+export const KIND_SECTIONS = ["protected_paths", "forbidden_paths", "required_stages", "budgets", "branch_rules", "check_commands"] as const;
+const TOP_LEVEL = new Set(["schema", "requires_smsai", "allow", "deny", ...KIND_SECTIONS]);
 
 function programName(token: string): string {
   const base = token.replace(/\\/g, "/").split("/").at(-1) ?? token;
@@ -298,6 +300,92 @@ export function checkDomainAllow(domain: string): Array<Omit<Finding, "at">> {
   return [];
 }
 
+const STAGE_ID = /^[a-z][a-z0-9-]{0,40}$/;
+const BRANCH_TEXT = /^[A-Za-z0-9._/*-]+$/;
+export const BUDGET_SCOPES = ["run", "stage", "agent", "fallback"] as const;
+export const FALLBACK_KEYS = ["agent_starts_per_stage", "fix_rounds_per_finding", "minutes_per_stage"] as const;
+export const BRANCH_RULES = ["prefix", "protected_branch"] as const;
+const posInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+
+/** A path pattern a policy protects or forbids: inside the project, and not empty. Tightening, so no core-protection check applies. */
+function checkProtectedPath(pattern: string): Issue[] {
+  const raw = pattern.trim().replace(/\\/g, "/");
+  if (!raw) return [{ rule: "empty", message: "empty path pattern" }];
+  if (outsideProject(raw)) return [{ rule: "outside-project", message: "paths must be inside the project: no absolute paths, ~, variables or .." }];
+  return [];
+}
+
+/** The fields of one kind's entries and the check of their values. `at` is the entry's JSON path. */
+function checkKindEntry(kind: (typeof KIND_SECTIONS)[number], e: Record<string, unknown>, at: string): Finding[] {
+  const out: Finding[] = [];
+  const bad = (rule: string, message: string, sub = ""): void => void out.push({ at: sub ? `${at}.${sub}` : at, rule, message });
+  const allowed = (...keys: string[]): void => { for (const k of Object.keys(e)) if (k !== "reason" && !keys.includes(k)) bad("schema", "unknown field", k); };
+  const str = (k: string): string | null => (typeof e[k] === "string" && (e[k] as string).trim() !== "" ? (e[k] as string) : (bad("schema", `"${k}" must be a non-empty string`), null));
+  switch (kind) {
+    case "protected_paths":
+    case "forbidden_paths": {
+      allowed("pattern");
+      const v = str("pattern");
+      if (v !== null) for (const f of checkProtectedPath(v)) out.push({ at, ...f });
+      break;
+    }
+    case "required_stages": {
+      allowed("stage");
+      const v = str("stage");
+      if (v !== null && !STAGE_ID.test(v)) bad("schema", '"stage" must be a stage id such as db-review');
+      break;
+    }
+    case "budgets": {
+      allowed("scope", "id", "warn_tokens", "pause_tokens", "limit");
+      const scope = str("scope");
+      if (scope !== null && !(BUDGET_SCOPES as readonly string[]).includes(scope)) { bad("schema", `"scope" must be one of ${BUDGET_SCOPES.join(", ")}`, "scope"); break; }
+      if (scope === "run") {
+        if (e["id"] !== undefined) bad("schema", 'a run budget has no "id"', "id");
+      } else if (scope !== null) {
+        const id = str("id");
+        if (scope === "fallback" && id !== null && !(FALLBACK_KEYS as readonly string[]).includes(id)) bad("schema", `"id" must be one of ${FALLBACK_KEYS.join(", ")}`, "id");
+      }
+      if (scope === "fallback") {
+        if (!posInt(e["limit"])) bad("schema", '"limit" must be a positive integer', "limit");
+        for (const k of ["warn_tokens", "pause_tokens"]) if (e[k] !== undefined) bad("schema", "a fallback limit takes \"limit\" only", k);
+      } else if (scope !== null) {
+        if (e["limit"] !== undefined) bad("schema", 'only a fallback limit takes "limit"', "limit");
+        for (const k of ["warn_tokens", "pause_tokens"]) if (e[k] !== undefined && !posInt(e[k])) bad("schema", `"${k}" must be a positive integer`, k);
+        if (e["warn_tokens"] === undefined && e["pause_tokens"] === undefined) bad("schema", 'needs "warn_tokens" or "pause_tokens"');
+        else if (posInt(e["warn_tokens"]) && posInt(e["pause_tokens"]) && e["warn_tokens"] > e["pause_tokens"]) bad("schema", "warn_tokens must not exceed pause_tokens");
+      }
+      break;
+    }
+    case "branch_rules": {
+      allowed("rule", "value");
+      const rule = str("rule");
+      if (rule !== null && !(BRANCH_RULES as readonly string[]).includes(rule)) bad("schema", `"rule" must be one of ${BRANCH_RULES.join(", ")}`, "rule");
+      const v = str("value");
+      if (v !== null && (!BRANCH_TEXT.test(v) || v.includes("..") || v.startsWith("-") || v.startsWith("/") || (rule === "prefix" && /[*]/.test(v)))) {
+        bad("schema", rule === "prefix" ? '"value" is a branch name start such as feature/, with no wildcard' : '"value" is a branch name or a glob such as release/*', "value");
+      }
+      break;
+    }
+    case "check_commands": {
+      allowed("name", "command", "gate", "paths");
+      const name = str("name");
+      if (name !== null && !STAGE_ID.test(name)) bad("schema", '"name" is lowercase letters, digits and dashes', "name");
+      const gate = str("gate");
+      if (gate !== null && !STAGE_ID.test(gate)) bad("schema", '"gate" must be a stage id such as qa', "gate");
+      const cmd = str("command");
+      // A check command runs outside the agents' permission settings, so it is held to the same checks as an allowed command (R18, item 12).
+      if (cmd !== null) for (const f of checkCommandAllow(cmd)) out.push({ at: `${at}.command`, ...f });
+      if (e["paths"] !== undefined) {
+        if (!Array.isArray(e["paths"]) || e["paths"].length === 0 || !e["paths"].every((x) => typeof x === "string")) bad("schema", '"paths" must be a non-empty list of path patterns', "paths");
+        else for (const x of e["paths"] as string[]) for (const f of checkProtectedPath(x)) out.push({ at: `${at}.paths`, ...f });
+      }
+      break;
+    }
+  }
+  if (typeof e["reason"] !== "string" || e["reason"].trim().length === 0) out.push({ at, rule: "reason-required", message: 'every entry needs a "reason"' });
+  return out;
+}
+
 export function checkPolicy(policy: unknown): Finding[] {
   const findings: Finding[] = [];
   if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
@@ -308,6 +396,20 @@ export function checkPolicy(policy: unknown): Finding[] {
   for (const key of Object.keys(obj)) if (!TOP_LEVEL.has(key)) findings.push({ at: key, rule: "schema", message: "unknown field" });
   const rp = rangeProblem(obj["requires_smsai"]);
   if (rp) findings.push({ at: "requires_smsai", rule: "schema", message: rp });
+
+  for (const kind of KIND_SECTIONS) {
+    const list = obj[kind];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) {
+      findings.push({ at: kind, rule: "schema", message: "must be a list" });
+      continue;
+    }
+    list.forEach((entry: unknown, i) => {
+      const at = `${kind}[${i}]`;
+      if (entry === null || typeof entry !== "object" || Array.isArray(entry)) findings.push({ at, rule: "schema", message: 'must be an object with a "reason"' });
+      else findings.push(...checkKindEntry(kind, entry as Record<string, unknown>, at));
+    });
+  }
 
   for (const section of ["allow", "deny"] as const) {
     const sec = obj[section];

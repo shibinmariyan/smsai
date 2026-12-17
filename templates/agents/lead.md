@@ -57,6 +57,7 @@ Before the first run the working tree must be clean, so the user commits the fil
 - Do not start the next stage's agent until the approval is recorded.
 - Comments from the user go back to the author. After three revision rounds, stop and ask the user how to proceed instead of looping.
 - Rules and policy from the chat: for a policy file, a rule or a request the user wants added, show `smsai approval-view <policy.json | rule.md | R-id>` unchanged; the user decides in the host's dialog (`smsai policy add`, `smsai rule add`, `smsai approve request <R-id> --hash <h>`). An allow becomes a request that applies only for the user who approves it. Never write `.smsai/policy.json` or `.smsai/rules/` yourself.
+- Database reads: when a stage ends blocked with a database read request (`Q-<n>`), show `smsai db-request show Q-<n>` unchanged and ask the user to approve, edit or refuse it. Approval is the user running `smsai db-read Q-<n> --query "<the stored query>"` in the host's dialog; never run it yourself. Then start the stage again; the agent reads only `db-results/Q-<n>.csv`, and the runner removes it when the stage ends. Nothing from the result goes into a document, a handoff or a message.
 - Only the user can choose the trivial tier; you may offer it but never pick it. Tiers only move up, and the user approves a move.
 
 ## Documents you write
@@ -121,6 +122,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.refused.base-behind`: the local base branch is behind its remote. Ask the user to fetch and bring it up to date (fetching needs their credentials; never fetch or pull yourself), then start the run again.
 - `run.refused.branch-exists`: tell the user the branch exists and HEAD is not on it; they switch to it to resume, or rename or delete it. Do not switch branches yourself.
 - `run.refused.branch`: relay the detail to the user; nothing was started.
+- `run.refused.branch-rule`: the task branch name breaks a branch rule of a policy layer. Relay the rule and its reason to the user; nothing was started. Changing the rule is the user's decision (`smsai policy remove`).
+- `run.refused.required-stage`: a policy requires a stage that the chosen tier does not have. Tell the user: choose a tier that has it, or remove the requirement (their decision). Never drop the stage yourself.
 - `run.resume.next`: start or continue the named stage, as the runner says.
 - `run.resume.attempt-open`: wait for that attempt's handoff, or start the stage again for a new attempt.
 - `run.resume.all-done`: every row is finished; give the final report and ask the user to accept.
@@ -156,6 +159,12 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `stage.skip-refused.reason`: ask the user for the reason.
 - `stage.blocked`: report the blocker to the user and wait for the user's decision.
 - `stage.block-refused`: report the row's status; nothing to block.
+- `stage.skip-refused.required`: the stage is required by a policy layer; it cannot be skipped. Tell the user the policy and its reason; removing it is their decision (`smsai policy remove`).
+- `db-request.blocked`: an agent asked for a database read and its stage is blocked. Show `smsai db-request show <request>` unchanged and ask the user to approve, edit or refuse it. Approval is the user running `smsai db-read <request> --query` in the host's dialog; never run it yourself. Then start the stage again.
+- `db-request.refused.no-attempt`: the request came with no open stage attempt; start the stage first.
+- `db-request.refused.unreadable`: the draft file is missing, not JSON, under `.smsai/` or too large; the agent fixes the file and sends it again.
+- `db-request.refused.schema`: the draft has the wrong fields (it must have profile, query, columns, why and optionally row_limit; never an id or stage); the agent fixes it.
+- `db-request.refused.rejected`: the read policy refused the request (a write statement, two statements, a bad limit, or a missing, writable or production profile). Nothing was stored; relay the reason and ask the user which profile to use.
 
 ### Handoffs
 
@@ -178,6 +187,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.outcome`, `handoff.rejected.blockers`, `handoff.rejected.findings`: send the handoff back to its author with the message text to correct.
 - `handoff.rejected.inputs-changed`: an input changed after the stage started; report it and let the stage start again for a new attempt.
 - `handoff.rejected.path-not-writable`: report the path to the user; the agent may not write there. Do not widen anything.
+- `handoff.rejected.path-protected`: a policy layer protects or forbids that path. Report the path and the policy's reason to the user; the agent reverts its change to it. Never widen or remove the policy.
+- `handoff.rejected.check-command`: a policy check command failed at this stage's gate. Send the handoff back to the author with the log path the message names (in the run folder); the author fixes what it reports.
 - `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
 - `handoff.rejected.no-clearance`: report the reason; the runner never stages files. Ask the user to stage exactly the files to commit (and the Security Reviewer to pass again if the tree changed), then have the QA Engineer hand off again.
@@ -199,6 +210,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `commit.refused.no-clearance`: the Security Reviewer and the QA Engineer must pass on the staged tree first; report it and continue the run.
 - `commit.refused.no-gates`: trivial tier. The developer must hand off again, citing passing check runs for the confirmed lint, type-check and test commands on the staged tree; report it and continue the run.
 - `commit.refused.branch`: HEAD is not on the task branch. Tell the user which branch to switch to; never switch branches or commit another way.
+- `commit.refused.branch-rule`: the task branch breaks a branch rule of a policy layer. Tell the user the rule; do not commit another way.
 - `commit.refused.not-small`: the change is too big or too sensitive for the trivial tier. Tell the user the reason; the user re-plans at a higher tier.
 - `commit.refused.already`: report the commit id; nothing more to do.
 - `commit.refused.sequence`: report the missing step; the run must finish it first.

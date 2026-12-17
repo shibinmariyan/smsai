@@ -17,7 +17,7 @@ import {
 } from "./common.ts";
 import { activeRun } from "./run.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
-import { flatten } from "../policy/layers.ts";
+import { entryName, flatten } from "../policy/layers.ts";
 import { FALSE_POSITIVE_SUBJECT } from "../gates/secret-rules.ts";
 
 export const approve: Handler = (args, io) => {
@@ -118,7 +118,7 @@ function approveRequest(io: Parameters<Handler>[1], project: string, id: string,
   if (!/^R-[0-9a-f]{8}$/.test(id)) throw new UsageError(`${id} is not a request id (R-xxxxxxxx); \`smsai policy requests\` lists them`);
   const entry = flatten(readProjectPolicy(project)).find((e) => e.loosens && e.id === id);
   const removal = readGovernance(project).items.find((i): i is RemovalRecord => i.kind === "policy-removal" && i.id === id);
-  const found = entry ? { hash: entry.hash, what: `allow.${entry.list}: ${entry.value}` } : removal ? { hash: removal.hash, what: `remove deny.${removal.list}: ${removal.value}` } : null;
+  const found = entry ? { hash: entry.hash, what: `${entryName(entry)}: ${entry.value}` } : removal ? { hash: removal.hash, what: `remove ${entryName({ section: removal.section ?? "deny", list: removal.list })}: ${removal.value}` } : null;
   if (!found) return print(io, json, refusal("approve.unknown-request", `There is no pending request ${id}. \`smsai policy requests\` lists them.`));
   if (found.hash !== hash) return print(io, json, refusal("approve.hash-mismatch", `${id} has hash ${found.hash}, not ${hash}; show it again with \`smsai approval-view ${id}\`.`));
   if (!wasShownRecord(io, project, "request", id, hash)) {

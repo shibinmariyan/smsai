@@ -74,7 +74,7 @@ export function approvalLines(projectDir: string, ledger: RunLedger, approvalsFi
   return [`${out.length} approval(s) recorded`, ...out];
 }
 
-export function collectReportExtras(projectDir: string, ledger: RunLedger, now: Date, approvalsFile?: string): ReportExtras {
+export function collectReportExtras(projectDir: string, ledger: RunLedger, now: Date, approvalsFile?: string, effectiveBudgets?: () => BudgetsConfig): ReportExtras {
   const layout = projectLayout(projectDir);
 
   // Enforcement level: the same check `smsai doctor` runs for the host.
@@ -97,7 +97,7 @@ export function collectReportExtras(projectDir: string, ledger: RunLedger, now: 
     const cfgPath = join(projectDir, ".smsai", "smsai.json");
     let budgets: BudgetsConfig = {};
     try {
-      budgets = parseBudgets(existsSync(cfgPath) ? loadSmsaiConfig(cfgPath).budgets : undefined);
+      budgets = effectiveBudgets ? effectiveBudgets() : parseBudgets(existsSync(cfgPath) ? loadSmsaiConfig(cfgPath).budgets : undefined);
     } catch {
       /* a budget that does not parse stopped the run already; the report still shows usage */
     }

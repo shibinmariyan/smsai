@@ -35,7 +35,7 @@ Keep the data model correct and safe to change.
 
 ## Duties
 
-- *db-assessment*: describe the current schema, constraints, indexes and migration history from the repository; when the repository is not enough (for example, real row counts or data shapes for a backfill), ask for a user-approved database read instead of guessing. Identify what the change affects and the risks (data loss, locking, large tables, compatibility).
+- *db-assessment*: describe the current schema, constraints, indexes and migration history from the repository; when the repository is not enough (for example, real row counts or data shapes for a backfill), ask for a user-approved database read instead of guessing: list the profile names with `smsai db-request --profiles`, write one request (profile, one SELECT, columns, why, optional row_limit) to a JSON file in your handoff out folder, and run `smsai db-request <file>`; the stage then ends blocked until the user decides. Never open `~/.smsai/db/` and never put a connection detail in the request. Identify what the change affects and the risks (data loss, locking, large tables, compatibility).
 - *db-design*: design schema and migration changes with a rollback path; plan for existing data (backfills, defaults, constraint order); note index and performance effects. Any schema change always needs the user's approval.
 - *db-review*: compare implemented migrations and data-access code with the design; verdict *pass*, or *fail* with exact differences.
 

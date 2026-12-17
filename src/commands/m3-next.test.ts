@@ -157,10 +157,11 @@ test("requires_smsai: a rule outside the range is listed as incompatible and doe
   assert.match(readFileSync(join(fx.dir, ".smsai/reports/run-T-0001.md"), "utf8"), /## Rules and policies not loaded \(requires_smsai\)\n- rule NEW-ONLY-001 \(\.smsai\/rules\/NEW-ONLY-001\.md\) needs SMSAI >=99: not loaded/);
 });
 
-test("requires_smsai: a policy file outside the range loses its allow entries, keeps its deny entries, and is named", async () => {
+test("requires_smsai: a policy file outside the range loses its loosening entries (allows, check commands), keeps its tightening ones, and is named", async () => {
   const fx = fixture(SAMPLE_PROJECT);
   must(await fx.cli("setup"));
-  const policy = { schema: 1, requires_smsai: ">=99", allow: { commands: [{ pattern: "npm run lint", reason: "lint" }] }, deny: { commands: [{ pattern: "rm -rf *", reason: "never" }] } };
+  const policy = { schema: 1, requires_smsai: ">=99", allow: { commands: [{ pattern: "npm run lint", reason: "lint" }] }, deny: { commands: [{ pattern: "rm -rf *", reason: "never" }] },
+    check_commands: [{ name: "license-scan", command: "npm run lint", gate: "qa", reason: "licences" }], protected_paths: [{ pattern: "infra/**", reason: "owned by ops" }] };
   assert.deepEqual(checkPolicy(policy), []);
   assert.equal(checkPolicy({ schema: 1, requires_smsai: "soon" })[0]!.at, "requires_smsai");
   fx.write(".smsai/policy.json", JSON.stringify(policy));
@@ -170,6 +171,10 @@ test("requires_smsai: a policy file outside the range loses its allow entries, k
   const cut = loadLayers(io, fx.dir, { installed: "1.0.0" }).find((l) => l.name === "project")!;
   assert.equal(cut.policy?.allow, undefined);
   assert.equal(cut.policy?.deny?.commands?.length, 1);
+  assert.equal(kept.policy?.check_commands?.length, 1);
+  assert.equal(cut.policy?.check_commands, undefined, "a check command runs code: it loosens, so it is dropped");
+  assert.equal(cut.policy?.protected_paths?.length, 1);
+  assert.equal(cut.policy?.requires_smsai, ">=99");
   assert.deepEqual(findIncompatible(fx.dir, "1.0.0").map((i) => [i.kind, i.name, i.requires]), [["policy", "project", ">=99"]]);
 });
 
