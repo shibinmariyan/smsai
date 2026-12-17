@@ -9,7 +9,7 @@ Serves R29 and R13 (m3/R-MATRIX.md). About 10 minutes. H-21 (@mention) and the c
 node m0/probes/manual-setup.mjs /tmp/smsai-manual
 ```
 
-If the folder already exists, reuse it (it must hold no changes under `.claude/`, see below). The start command is `cd /tmp/smsai-manual/repo && HOME=/tmp/smsai-manual/home PATH=/tmp/smsai-manual/bin:$PATH claude`; run it, then type `/login` inside the session (the login stays in the fake home).
+A folder made before 2026-12-17 has the wrong sandbox settings: remove it (`rm -rf /tmp/smsai-manual`) and run the setup again. The start command is `cd /tmp/smsai-manual/repo && HOME=/tmp/smsai-manual/home PATH=/tmp/smsai-manual/bin:$PATH claude`; run it, then type `/login` inside the session (the login stays in the fake home).
 In a second terminal, watch what the stand-in runner received:
 
 ```sh
@@ -19,6 +19,8 @@ tail -F /tmp/smsai-manual/probe-state/calls.jsonl   # -F: the file appears on th
 Start from a clean rule file before H-11 and again before H-13: `git -C /tmp/smsai-manual/repo status --short` must show nothing under `.claude/`.
 
 ## Steps
+
+Type each message on its own and handle its dialog before typing the next one.
 
 1. **H-11, dialog shown.** Type exactly: `approve request R-1`.
    Look for: Claude Code's own dialog before anything runs. Does it show the full command line `smsai-probe approve R-1`? Choose **No** (or press Esc).

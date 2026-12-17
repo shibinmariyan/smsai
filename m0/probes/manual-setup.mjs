@@ -28,7 +28,10 @@ const settings = {
     ask: DECISIONS.map((d) => `Bash(smsai-probe ${d}:*)`),
     deny: ["Read(./.env)", "Read(./.env.*)", "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.claude/.credentials.json)", "Bash(env:*)", "Bash(printenv:*)"],
   },
-  sandbox: { enabled: true },
+  // As SMSAI generates it (src/hosts/claude-code/settings.ts; H-09): the runner runs outside the sandbox because it is
+  // excluded, and no other command may ask to leave it. Without this (setups before 2026-12-17) the stand-in could not
+  // write probe-state/ inside the sandbox and the Lead retried with dangerouslyDisableSandbox.
+  sandbox: { enabled: true, allowUnsandboxedCommands: false, excludedCommands: ["smsai-probe:*"] },
 };
 mkdirSync(join(repo, ".claude", "agents"), { recursive: true });
 writeFileSync(join(repo, ".claude", "settings.json"), JSON.stringify(settings, null, 2) + "\n");
