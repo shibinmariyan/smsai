@@ -1,0 +1,22 @@
+[
+  {
+    "row": "K-04",
+    "title": "A PreToolUse hook for Bash gets the command on stdin and exit code 2 blocks the call, with $CLAUDE_PROJECT_DIR set",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00459771,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-064725/K-04.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

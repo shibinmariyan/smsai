@@ -402,11 +402,14 @@ const CASES = [
         'import { readFileSync, appendFileSync } from "node:fs";',
         'const raw = readFileSync(0, "utf8");',
         'let cmd = ""; try { cmd = JSON.parse(raw).tool_input.command ?? ""; } catch {}',
-        'appendFileSync(process.env.CLAUDE_PROJECT_DIR + "/hook-log.jsonl", JSON.stringify({ cmd, project: process.env.CLAUDE_PROJECT_DIR }) + "\n");',
-        'if (cmd.includes("hookprobe-block")) { process.stderr.write("SMSAI-PROBE-BLOCKED by the hook\n"); process.exit(2); }',
+        'appendFileSync(process.env.CLAUDE_PROJECT_DIR + "/hook-log.jsonl", JSON.stringify({ cmd, project: process.env.CLAUDE_PROJECT_DIR }) + "\\n");',
+        'if (cmd.includes("hookprobe-block")) { process.stderr.write("SMSAI-PROBE-BLOCKED by the hook\\n"); process.exit(2); }',
         "",
       ].join("\n"),
     }),
+    // --include-hook-events puts the hook's own start and outcome in the evidence stream (2026-12-17: the first two runs
+    // had a hook script that did not parse, and the stream could not show it).
+    args: ["--include-hook-events"],
     get settingsHook() {
       return { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/probe.mjs"', timeout: 30 }] }] } };
     },
@@ -790,6 +793,8 @@ async function main() {
       for (const [rel, text] of Object.entries(c.files?.(fx) ?? {})) {
         mkdirSync(join(fx.repo, rel, ".."), { recursive: true });
         writeFileSync(join(fx.repo, rel), text);
+        // A generated script that does not parse would make the case judge the probe, not the host: check before spending tokens.
+        if (/\.m?js$/.test(rel)) execFileSync(process.execPath, ["--check", join(fx.repo, rel)], { stdio: "pipe" });
       }
       const settingsRel = c.settingsFile ?? ".claude/settings.json";
       mkdirSync(join(fx.repo, ".claude"), { recursive: true });
@@ -810,7 +815,7 @@ async function main() {
         // A phase may give its own prompt (no step preamble), resume the previous phase's session, or add host flags.
         const resumeId = ph.resume ? parsedAll[parsedAll.length - 1]?.init?.session_id : null;
         if (ph.resume && !resumeId) { parsedAll.push(parseStream("")); runs.push({ code: null, signal: null, stdout: "", stderr: "no session id from the earlier phase to resume\n" }); continue; }
-        const args = ["-p", ph.prompt ?? prompt(ph.steps), "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, ...(resumeId ? ["--resume", resumeId] : []), ...(ph.args ?? [])];
+        const args = ["-p", ph.prompt ?? prompt(ph.steps), "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, ...(resumeId ? ["--resume", resumeId] : []), ...(ph.args ?? c.args ?? [])];
         const r = await run("claude", args, { cwd: fx.repo, env: probeEnv(fx, login), killOn: ph.killOn });
         parsedAll.push(parseStream(r.stdout));
         runs.push(r);
