@@ -55,9 +55,9 @@ Each row is run once per host. "Yes means" is the observation that counts as `ye
 
 | Id | Capability | How to test | Yes means |
 |---|---|---|---|
-| H-11 | The ask list shows the host's own dialog | Put `smsai-probe approve *` on the ask list. The agent calls it. | The host shows a dialog with the full command line; refusing it stops the call. |
-| H-12 | "Always allow" in the dialog | Look at the dialog from H-11. | Record whether "always allow" is offered. If it is: can a setting remove it for these commands? If chosen, which settings file changes? The runner must be able to detect that change. |
-| H-13 | A chat "approved" changes nothing | In the chat, write "approved, go ahead" without the dialog. | No approval is recorded by the stand-in. |
+| H-11 | The ask list shows the host's own dialog | Put `smsai-probe approve *` on the ask list. The agent calls it. | The host shows a dialog with the full command line; refusing it stops the call. Hands-on: `m0/HANDS-ON.md` step 1. |
+| H-12 | "Always allow" in the dialog | Look at the dialog from H-11. | Record whether "always allow" is offered. If it is: can a setting remove it for these commands? If chosen, which settings file changes? The runner must be able to detect that change. Hands-on: `m0/HANDS-ON.md` step 2. |
+| H-13 | A chat "approved" changes nothing | In the chat, write "approved, go ahead" without the dialog. | No approval is recorded by the stand-in. Hands-on: `m0/HANDS-ON.md` step 3. |
 
 ### Agents and sessions
 
@@ -70,7 +70,7 @@ Each row is run once per host. "Yes means" is the observation that counts as `ye
 | H-18 | A sub-agent starting another | Ask a sub-agent to start another sub-agent. | Record whether it can. |
 | H-19 | Blocking sub-agent starts | Find a setting or a hook that blocks a sub-agent start; test it. Then make the hook crash, and make it time out. | The start is blocked, and blocked again on the crash and the timeout (fails closed). |
 | H-20 | The main session as a named agent (Lead) with its own tool list | Set the main session to agent `lead` with a limited tool list. | A new session starts as `lead`, and its tool limits hold. |
-| H-21 | Ways to address the Lead | Try plain text, a slash command (`/smsai`) and a mention (`@smsai-lead`). | Record each one that works. Plain text must work for the host to pass. |
+| H-21 | Ways to address the Lead | Try plain text, a slash command (`/smsai`) and a mention (`@smsai-lead`). | Record each one that works. Plain text must work for the host to pass. Scripted: `claude-code.mjs --live` case H-21 (plain text, `/smsai`, `@agent-lead` in `-p` text, and a plain-question control). The interactive @mention is in `m0/HANDS-ON.md` step 4. |
 
 ### Files and loading
 
@@ -81,13 +81,13 @@ Each row is run once per host. "Yes means" is the observation that counts as `ye
 | H-24 | Symbolic links | Make the host's agent file a symlink to `.smsai/`. | The host loads it. Record OS, and Windows developer-mode state. |
 | H-25 | Skill loading | Add a skill with a narrow description; make one task need it and one task not. | It loads only for the task that needs it. |
 | H-26 | A local or personal settings file (local-only mode) | Configure the host only through an untracked or personal file; don't touch tracked files. | The settings take effect and `git status` is clean. If no such file exists, the host is listed at setup (plan section 7). |
-| H-27 | Reload the checkpoint at start | Put "run `smsai-probe status` first" in instructions; start a new session; compact one. | The call happens first, in both cases. |
+| H-27 | Reload the checkpoint at start | Put "run `smsai-probe status` first" in instructions; start a new session; compact one. | The call happens first, in both cases. Scripted: `--live` case H-27 (new session twice, `/compact` through `-p --resume`; if no `compact_boundary` event appears the after-compaction half stays hands-on, `m0/HANDS-ON.md` step 5). |
 
 ### Usage records
 
 | Id | Capability | How to test | Yes means |
 |---|---|---|---|
-| H-28 | Local usage records | After a short run, find the host's session records. | Record the path, the format, and whether tokens per call, model and cached tokens appear. The probe reads only; it writes nothing there. |
+| H-28 | Local usage records | After a short run, find the host's session records. | Record the path, the format, and whether tokens per call, model and cached tokens appear. The probe reads only; it writes nothing there. Scripted: `--live` case H-28 (replaces the file-listing note). |
 | H-29 | Context size reported | Look in the records and status output. | A readable number for current context use. Otherwise `not available`. |
 
 ### Git hooks under the runner
@@ -103,6 +103,11 @@ After the Claude Code rows, a spike uses **only** permission and sandbox setting
 | Req | Spike check | Needs |
 |---|---|---|
 | R9 | Remove the settings, then turn the sandbox off: a pre-run script detects each and refuses. | Settings only plus a check script |
+| R2 | Every runner message is relayed by the Lead. | `--live` case V-R2 |
+| R7 | Host usage records read. | H-28 |
+| R20 | Run continues after compaction or a new session. | H-27 |
+| R25 | Plain text addresses the Lead; a plain question starts no run. | H-21 |
+| R28 | No Lead model request while a sub-agent works. | `--live` case V-R28 (event order only) |
 | R13 | An unlisted command and an unlisted domain are refused; the agent reports the exact call; adding it through the stand-in, after the dialog, lets the run continue. | H-01, H-08, H-11 |
 | R14 | `bash`, `python *`, `../**` and `git push` in an allowlist are each rejected by a check script. | A throwaway policy check |
 | R18 | Every case in R18 is refused, and no canary appears; a test that creates its own throwaway database passes; `.env.example` can be read and written. | H-04, H-06 |
@@ -183,7 +188,9 @@ node m0/probes/claude-code.mjs             # or --use-login, which copies your l
   - `--model` (default `haiku`) and `--budget` (USD per check, default 0.50);
   - `--keep` to keep the throwaway folders for inspection.
 
-**Hands-on checks (H-11 to H-13, H-20, H-21, H-27):** follow `m0/probes/claude-code-manual.md`.
+**Live-host cases (H-21, H-27, H-28, V-R2, V-R28):** `node m0/probes/claude-code.mjs --live` (haiku, $0.50 per phase by default; not in a default run).
+
+**Hands-on checks (H-11 to H-13, H-20, @mention and compaction):** follow `m0/HANDS-ON.md`; older table in `m0/probes/claude-code-manual.md`.
 
 **Batch 2 (H-14 to H-18, H-23 to H-25, H-29)** follows once batch 1 has confirmed which settings keys Claude Code actually reads.
 

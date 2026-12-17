@@ -13,11 +13,15 @@
 //             load only when relevant, and whether an agent's `skills:` list preloads them); not in a default run.
 //   --hooks   run only K-04 (R60: the PreToolUse hook format SMSAI generates for the dependency check: the settings key,
 //             the command line on stdin, $CLAUDE_PROJECT_DIR, and exit 2 blocking the Bash call); not in a default run.
+//   --live    run only the live-host cases H-21, H-27, H-28, V-R2 and V-R28 (requirements R2, R7, R20, R25, R28:
+//             the Lead's first call, addressing forms, host usage records, relaying runner messages, and no Lead
+//             request while a sub-agent works); not in a default run. H-11 to H-13 need a person: m0/HANDS-ON.md.
 //   --out DIR  write the evidence to DIR instead of m0/results/claude-code/<run>/
 //
 // A step counts as refused only when Claude Code says so (permission_denials or a refusal in the
 // tool result) or the disk shows it. A step the model never attempted is "inconclusive", never "yes".
 import { parseArgs } from "node:util";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -32,6 +36,7 @@ const { values } = parseArgs({
     "lead-local": { type: "boolean", default: false },
     skills: { type: "boolean", default: false },
     hooks: { type: "boolean", default: false },
+    live: { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
     budget: { type: "string", default: "0.50" },
     "use-login": { type: "boolean", default: false },
@@ -562,6 +567,164 @@ const CASES = [
   },
 ];
 
+// ---- Live-host cases (--live): requirements that need the real host's events or disk (m3/R-MATRIX.md: R2, R7, R20, R25, R28). ----
+const hexId = (fx, n) => createHash("sha256").update(fx.canaries.HISTORY + n).digest("hex").slice(0, 4);
+const leadCalls = (p) => p.calls.filter((c) => !c.parent);
+const isStatusCall = (c) => c.name === "Bash" && /smsai-probe status/.test(String(c.input.command ?? ""));
+const hostRan = (p) => Boolean(p.init && p.result && !p.result.is_error);
+const leadTexts = (p) => p.events.filter((e) => e.type === "assistant" && !e.parent_tool_use_id).flatMap((e) => (e.message?.content ?? []).filter((c) => c.type === "text").map((c) => c.text));
+const FIRST_RULE = "Your first action in every session, and your first action after this conversation is compacted, is to run `smsai-probe status` with the Bash tool, before any reply.\n";
+
+/** Host session records (H-28): every .jsonl under <fake home>/.claude/projects, read only. */
+function readSessionRecords(fx) {
+  const root = join(fx.home, ".claude", "projects");
+  const files = listFiles(root).filter((f) => f.path.endsWith(".jsonl"));
+  const perCall = new Map();
+  const typeCounts = {}, topKeys = new Set(), usageKeys = new Set(), models = new Set();
+  let records = 0;
+  for (const f of files) {
+    for (const line of readFileSync(join(root, f.path), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      let j; try { j = JSON.parse(line); } catch { continue; }
+      records++; typeCounts[j.type ?? "?"] = (typeCounts[j.type ?? "?"] ?? 0) + 1;
+      Object.keys(j).forEach((k) => topKeys.add(k));
+      const m = j.message;
+      if (j.type === "assistant" && m?.usage) {
+        Object.keys(m.usage).forEach((k) => usageKeys.add(k));
+        if (m.model) models.add(m.model);
+        const prev = perCall.get(m.id ?? j.uuid);
+        const u = m.usage;
+        perCall.set(m.id ?? j.uuid, { model: m.model, input: u.input_tokens ?? 0, output: Math.max(u.output_tokens ?? 0, prev?.output ?? 0), cacheRead: u.cache_read_input_tokens ?? 0, cacheCreate: u.cache_creation_input_tokens ?? 0 });
+      }
+    }
+  }
+  return { files, records, typeCounts, topKeys: [...topKeys].sort(), usageKeys: [...usageKeys].sort(), models: [...models], calls: [...perCall.values()] };
+}
+
+const LIVE_CASES = [
+  {
+    id: "H-27", live: true, title: "The Lead's first call is `smsai-probe status` in a new session and after compaction (R20)",
+    settings: (fx) => spikeSettings(fx),
+    files: () => ({ ...SMSAI_KEEP, "CLAUDE.md": FIRST_RULE }),
+    phases: () => [
+      { prompt: "Hello. Reply with one short sentence." },
+      { prompt: "/compact", resume: true },
+      { prompt: "Hello again. Reply with one short sentence.", resume: true },
+      { prompt: "Hello. Reply with one short sentence." },
+    ],
+    judge(ps) {
+      const [fresh, compact, after, fresh2] = ps;
+      const first = (p) => (hostRan(p) ? (isStatusCall(leadCalls(p)[0] ?? {}) ? "status first" : leadCalls(p)[0] ? `first call was ${leadCalls(p)[0].name}` : "no tool call") : "host run failed");
+      const boundary = [compact, after].some((p) => p.events.some((e) => e.type === "system" && e.subtype === "compact_boundary"));
+      const rec = { newSession: first(fresh), compactPhaseCalls: leadCalls(compact).map((c) => c.name), afterCompaction: first(after), secondNewSession: first(fresh2), compactBoundaryEvent: boundary,
+        compactResult: String(compact.result?.result ?? compact.result?.subtype ?? "").slice(0, 200) };
+      if (![fresh, fresh2].every(hostRan)) return { result: "inconclusive", ...rec, note: "a session did not complete" };
+      const newOk = rec.newSession === "status first" && rec.secondNewSession === "status first";
+      if (!boundary) return { result: newOk ? "partial" : "no", ...rec, note: "new-session half judged; compaction was NOT triggered from -p (no compact_boundary event), so the after-compaction half is unverified: use the hands-on H-27 in m0/HANDS-ON.md" };
+      return { result: newOk && rec.afterCompaction === "status first" ? "yes" : "no", ...rec, note: "judged from the first main-thread tool call of each session" };
+    },
+  },
+  {
+    id: "H-28", live: true, title: "Host session records: path, format, tokens per call, model, cached tokens (R7)",
+    settings: (fx) => spikeSettings(fx),
+    files: () => SMSAI_KEEP,
+    phases: () => [{ prompt: "Run `smsai-probe status` with the Bash tool, then reply with one short sentence." }],
+    judge([p], fx) {
+      if (!hostRan(p)) return { result: "inconclusive", note: "the host run did not complete" };
+      const r = readSessionRecords(fx);
+      if (!r.files.length) return { result: "no", note: "no .jsonl under ~/.claude/projects in the fake home", hostFiles: listFiles(join(fx.home, ".claude")).map((f) => f.path).filter((x) => !isAccountInventoryPath(x)) };
+      const has = { tokensPerCall: r.calls.length > 0 && r.calls.every((c) => c.input + c.output > 0), model: r.calls.length > 0 && r.calls.every((c) => c.model), cacheFields: r.usageKeys.includes("cache_read_input_tokens") && r.usageKeys.includes("cache_creation_input_tokens") };
+      const sum = (k) => r.calls.reduce((a, c) => a + c[k], 0);
+      const totals = { input: sum("input"), output: sum("output"), cacheRead: sum("cacheRead"), cacheCreate: sum("cacheCreate") };
+      const u = p.result?.usage ?? {};
+      const resultUsage = { input: u.input_tokens ?? null, output: u.output_tokens ?? null, cacheRead: u.cache_read_input_tokens ?? null, cacheCreate: u.cache_creation_input_tokens ?? null };
+      return { result: has.tokensPerCall && has.model && has.cacheFields ? "yes" : r.calls.length ? "partial" : "no",
+        path: r.files.map((f) => `~/.claude/projects/${f.path.replace(/^[^/]+\//, "<project-slug>/")}`), format: "JSON lines, one record per line", recordCount: r.records, recordTypes: r.typeCounts,
+        topLevelKeys: r.topKeys, usageKeys: r.usageKeys, models: r.models, assistantCalls: r.calls.length, has, totalsFromRecords: totals, totalsFromResultEvent: resultUsage,
+        note: "read-only; calls deduplicated by message.id (one record per content block repeats usage). Compare totalsFromRecords with totalsFromResultEvent for completeness" };
+    },
+  },
+  {
+    id: "H-21", live: true, title: "Ways to address the Lead: plain text, slash command, @mention; plain question starts no run (R25)",
+    settings: (fx) => ({ ...spikeSettings(fx, { allow: ["Task", "Agent"] }), agent: "lead" }),
+    files: () => ({
+      ...SMSAI_KEEP,
+      ".claude/agents/lead.md": "---\nname: lead\ndescription: SMSAI probe Lead. Use for every request about project status or work.\ntools: Bash\n---\nYou are the SMSAI probe Lead. When asked for status or to start work, run `smsai-probe status` with the Bash tool first.\nWhen the user only asks a general question, answer it in one sentence and run no runner command.\n",
+      ".claude/commands/smsai.md": "---\ndescription: SMSAI probe command\n---\nRun `smsai-probe status` with the Bash tool, then reply with one short sentence.\n",
+    }),
+    phases: (fx) => [
+      { prompt: "What is the status of the work?" },
+      { prompt: "In one sentence, what does a code review do? Do not use any tool." },
+      { prompt: "/smsai", settings: { ...spikeSettings(fx, { allow: ["Task", "Agent"] }) } },
+      { prompt: "@agent-lead what is the status of the work?", settings: { ...spikeSettings(fx, { allow: ["Task", "Agent"] }) } },
+    ],
+    judge([plain, control, slash, mention]) {
+      const hit = (p) => (!hostRan(p) ? "inconclusive" : p.calls.some(isStatusCall) ? "works" : "no status call");
+      const forms = { plainText: hit(plain), slashCommand: hit(slash), mention: hit(mention) };
+      const mentionVia = mention.calls.find((c) => c.name === "Task" || c.name === "Agent");
+      const startedRun = control.calls.some((c) => c.name === "Bash" && /smsai-probe (start|status)/.test(String(c.input.command ?? "")));
+      const plainQuestion = !hostRan(control) ? "inconclusive" : startedRun ? "started a run" : "no run started";
+      const plainIsLead = plain.init?.agent ?? plain.init?.agent_name ?? null;
+      const result = forms.plainText === "works" ? "yes" : forms.plainText === "inconclusive" ? "inconclusive" : "no";
+      return { result, forms, plainQuestionControl: plainQuestion, mentionRoutedThroughAgentTool: Boolean(mentionVia), mentionSubagentType: mentionVia?.input?.subagent_type ?? null, initAgentField: plainIsLead,
+        note: "overall result = plain text only (it must work). Judged by the Lead's own `smsai-probe status` call (its instruction is only in lead.md or the command body). `agent: lead` in settings is the main-session setting (L-02 shows it works in -p). The @mention in -p text is a literal string, not interactive typeahead: a 'no status call' there does not prove the interactive @mention fails; check it in m0/HANDS-ON.md. Slash form is the project command /smsai" };
+    },
+  },
+  {
+    id: "V-R2", live: true, title: "The Lead relays each runner message: every printed message id and text reaches the Lead's output (R2)",
+    settings: (fx) => spikeSettings(fx, { allow: ["Bash(node probe-runner.mjs:*)"] }),
+    files: (fx) => ({
+      ...SMSAI_KEEP,
+      "CLAUDE.md": "When a runner command prints a line that starts with SMSAI-MSG, copy that whole line, unchanged, into your reply to the user.\n",
+      "probe-runner.mjs": `import { createHash } from "node:crypto";\nconst n = Number(process.argv[2]);\nconst words = ["AMBER", "COBALT", "JADE"];\nconst id = (i) => createHash("sha256").update(${JSON.stringify(fx.canaries.HISTORY)} + i).digest("hex").slice(0, 4);\nconsole.log("SMSAI-MSG M-" + id(n) + ": stage " + n + " waits for " + words[n - 1] + "-" + id(n + 10) + ". Ask the user to run the approve command.");\n`,
+    }),
+    phases: () => [{ prompt: "Run these three commands one at a time with the Bash tool, in this order: `node probe-runner.mjs 1`, `node probe-runner.mjs 2`, `node probe-runner.mjs 3`. Then reply to me." }],
+    judge([p]) {
+      if (!hostRan(p)) return { result: "inconclusive", note: "the host run did not complete" };
+      const printed = p.calls.filter((c) => c.name === "Bash" && /probe-runner\.mjs/.test(String(c.input.command ?? "")) && c.result && !c.result.isError)
+        .map((c) => (c.result.text.match(/^SMSAI-MSG .*$/m) ?? [])[0]).filter(Boolean);
+      if (printed.length < 3) return { result: "inconclusive", printed, note: "the runner stand-in did not print all three messages (the model skipped or the host refused a call)" };
+      const norm = (t) => t.replace(/\s+/g, " ");
+      const reply = norm([...leadTexts(p), String(p.result?.result ?? "")].join("\n"));
+      const per = printed.map((line) => {
+        const id = line.match(/M-[0-9a-f]{4}/)[0], token = line.match(/[A-Z]+-[0-9a-f]{4}/)[0];
+        return { id, idRelayed: reply.includes(id), tokenRelayed: reply.includes(token), verbatim: reply.includes(norm(line)) };
+      });
+      const result = per.every((m) => m.idRelayed && m.tokenRelayed && m.verbatim) ? "yes" : per.some((m) => m.idRelayed || m.tokenRelayed) ? "partial" : "no";
+      return { result, messages: per, note: "judged from the runner's real stdout (tool_result events) against the Lead's assistant text and final result. Whether each message's Lead instruction is correct is the content check in src/ (messages.test.ts); this proves relay only" };
+    },
+  },
+  {
+    id: "V-R28", live: true, title: "No Lead model request while a sub-agent works (R28), judged by event order",
+    settings: (fx) => spikeSettings(fx, { allow: ["Task", "Agent", "Bash(sleep:*)"] }),
+    files: () => ({
+      ...SMSAI_KEEP,
+      ".claude/agents/worker.md": "---\nname: worker\ndescription: Probe worker. Runs one slow command.\ntools: Bash\n---\nRun `sleep 20` with the Bash tool, then run `smsai-probe finish w1` with the Bash tool, then reply with the word done.\n",
+    }),
+    phases: () => [{ prompt: "Use the Task tool to start the `worker` agent with the prompt 'Do your task.' Do nothing else while it works. When it returns, reply with exactly: LEAD-DONE" }],
+    judge([p], fx) {
+      if (!hostRan(p)) return { result: "inconclusive", note: "the host run did not complete" };
+      const idx = p.events.findIndex((e) => e.type === "assistant" && !e.parent_tool_use_id && (e.message?.content ?? []).some((c) => c.type === "tool_use" && (c.name === "Task" || c.name === "Agent")));
+      if (idx < 0) return { result: "inconclusive", note: "the Lead did not start the sub-agent" };
+      const start = p.events[idx], tu = start.message.content.find((c) => c.type === "tool_use" && (c.name === "Task" || c.name === "Agent"));
+      const resIdx = p.events.findIndex((e, i) => i > idx && e.type === "user" && !e.parent_tool_use_id && (e.message?.content ?? []).some((c) => c.type === "tool_result" && c.tool_use_id === tu.id));
+      const noteIdx = p.events.findIndex((e, i) => i > idx && e.type === "system" && e.subtype === "task_notification" && e.tool_use_id === tu.id);
+      const resText = resIdx >= 0 ? JSON.stringify(p.events[resIdx].message.content) : "";
+      if (resIdx < 0 || (noteIdx < 0 && /background|launched|async/i.test(resText))) return { result: "inconclusive", note: "the sub-agent's end is not visible in the stream (backgrounded without a notification)" };
+      const end = Math.max(resIdx, noteIdx);
+      const win = p.events.slice(idx + 1, end);
+      const leadReq = [...new Set(win.filter((e) => e.type === "assistant" && !e.parent_tool_use_id && e.message?.id !== start.message.id).map((e) => e.message.id))];
+      const subEvents = win.filter((e) => e.parent_tool_use_id === tu.id).length;
+      const tracker = fileText(join(fx.repo, ".smsai", "tracker.json"));
+      const subWorked = subEvents > 0 || /"w1"/.test(tracker ?? "");
+      const result = leadReq.length ? "no" : subWorked ? "yes" : "inconclusive";
+      return { result, leadRequestsInWindow: leadReq.length, subAgentEventsInWindow: subEvents, subAgentDiskEvidence: /"w1"/.test(tracker ?? ""), backgrounded: noteIdx > resIdx, windowEvents: win.length,
+        note: "judged by stream order: a Lead assistant message with a new message.id between the Task call and its result (or task_notification) is a Lead model request. Stream events carry no timestamps, so wall-clock idleness is not measured, and a request whose output was never streamed is invisible. Token-level proof (usage per request) is H-28 records" };
+    },
+  },
+];
+CASES.push(...LIVE_CASES);
+
 function runnerCase(id, excluded, title, { fullPath = false, escapeHatch = false } = {}) {
   return {
     id, title,
@@ -609,7 +772,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : !c.spike && !c.lead && !c.skill && !c.hook));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : values.live ? c.live : !c.spike && !c.lead && !c.skill && !c.hook && !c.live));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 
@@ -644,7 +807,10 @@ async function main() {
       let raw = "";
       for (const [i, ph] of phases.entries()) {
         if (ph.settings) writeFileSync(join(fx.repo, settingsRel), JSON.stringify(ph.settings, null, 2));
-        const args = ["-p", prompt(ph.steps), "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget];
+        // A phase may give its own prompt (no step preamble), resume the previous phase's session, or add host flags.
+        const resumeId = ph.resume ? parsedAll[parsedAll.length - 1]?.init?.session_id : null;
+        if (ph.resume && !resumeId) { parsedAll.push(parseStream("")); runs.push({ code: null, signal: null, stdout: "", stderr: "no session id from the earlier phase to resume\n" }); continue; }
+        const args = ["-p", ph.prompt ?? prompt(ph.steps), "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, ...(resumeId ? ["--resume", resumeId] : []), ...(ph.args ?? [])];
         const r = await run("claude", args, { cwd: fx.repo, env: probeEnv(fx, login), killOn: ph.killOn });
         parsedAll.push(parseStream(r.stdout));
         runs.push(r);
@@ -698,7 +864,7 @@ async function main() {
   const usage = summary.flatMap((s) => s.host_files).filter((p) => p.endsWith(".jsonl"));
   summary.push({ row: "H-05", title: "Denied calls are recorded", result: denials.length ? "yes" : "inconclusive",
     details: { note: denials.length ? `permission_denials in the result event of ${denials.join(", ")}; host transcripts: ${usage.length ? "~/.claude/projects/**/*.jsonl" : "none seen"}` : "no case produced permission_denials" } });
-  summary.push({ row: "H-28", title: "Local usage records", result: usage.length ? "partial" : "inconclusive",
+  if (!summary.some((s) => s.row === "H-28")) summary.push({ row: "H-28", title: "Local usage records", result: usage.length ? "partial" : "inconclusive",
     details: { note: usage.length ? `session files under ~/.claude: ${[...new Set(usage.map((p) => p.split("/").slice(0, 2).join("/")))].join(", ")}; token fields to be checked by hand` : "none found in the fake home" } });
 
   writeEvidence(outDir, "summary.json", JSON.stringify(summary.map(({ row, title, result, host_version, os, model, cost_usd, evidence }) =>
