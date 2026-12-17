@@ -12,8 +12,9 @@ import type { LoadedSecretRules } from "../gates/secret-rules.ts";
 import type { FalsePositiveMark, SecretFinding, UserSecretRule } from "../gates/secret-scan.ts";
 import type { Rule } from "../policy/rules.ts";
 import type { BudgetsConfig, UsageReadResult } from "../usage/index.ts";
+import { checkVersions, migrateRun, type VersionDecision, type VersionSupport } from "../upgrade/check.ts";
 import { checkIntegrity, markPending, seal } from "./integrity.ts";
-import { msg } from "./messages.ts";
+import { msg, type RunnerMessage } from "./messages.ts";
 import { activeRunTask, loadTasks } from "./tasks.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 
@@ -87,6 +88,8 @@ export interface RunnerContext {
   secrets?: SecretSupport;
   /** Approvals no recorded view backs (R58): checked at every runner call next to the integrity check. Absent: not checked. */
   unseenApprovals?: () => Problem[];
+  /** The installed SMSAI version, for the version checks and the run's version record (R10). Absent: no version check. */
+  versions?: VersionSupport;
   /** Most staged files the trivial tier may commit (plan section 3: "the limit in config (default 3)"). */
   trivialMaxFiles: number;
   now: () => Date;
@@ -121,6 +124,7 @@ export interface ContextOptions {
   usageRecords?: () => UsageReadResult;
   secrets?: SecretSupport;
   unseenApprovals?: () => Problem[];
+  versions?: VersionSupport;
   now?: () => Date;
   command?: string;
 }
@@ -146,6 +150,7 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.usageRecords ? { usageRecords: o.usageRecords } : {}),
     ...(o.secrets ? { secrets: o.secrets } : {}),
     ...(o.unseenApprovals ? { unseenApprovals: o.unseenApprovals } : {}),
+    ...(o.versions ? { versions: o.versions } : {}),
     maxFixRounds: o.maxFixRounds ?? 3,
     gitChecks: o.gitChecks ?? true,
     trivialMaxFiles: o.trivialMaxFiles ?? 3,
@@ -165,12 +170,22 @@ export interface Runtime {
   now: Date;
 }
 
+/** The catalog message for a refused version decision (literal ids, so the catalog test can see them). */
+function versionMessage(d: Exclude<VersionDecision, { ok: true }>): RunnerMessage {
+  switch (d.id) {
+    case "version.refused.requires": return msg("version.refused.requires", d.params);
+    case "version.refused.upgrade-needed": return msg("version.refused.upgrade-needed", d.params);
+    case "version.refused.schema-newer": return msg("version.refused.schema-newer", d.params);
+    case "version.stopped.major-run": return msg("version.stopped.major-run", d.params);
+  }
+}
+
 /**
  * Run one runner call. Under the runner's lock it first compares the run's records and the audit log with
  * the copy outside the project and stops on any difference; it marks the copy "in progress" before the
  * work and renews it after, so a kill in between is recognised as an interrupted call, not as tampering.
  */
-export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtime) => Ok<T> | Refusal): Ok<T> | Refusal {
+export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtime) => Ok<T> | Refusal, opts: { abortsRun?: boolean } = {}): Ok<T> | Refusal {
   const smsaiDir = smsaiDirOf(ctx);
   let lock: Lock;
   try {
@@ -184,7 +199,14 @@ export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtim
     if (lock.tookOver) {
       appendEvent(smsaiDir, lock, { event: "lock.takeover", detail: { pid: lock.tookOver.pid } }, rt.now);
     }
+    // R10: versions come first, so a newer file or a newer SMSAI is named before anything else is read as damage. A task list
+    // this SMSAI cannot read is itself a version finding, so it is checked before the list is loaded.
+    const early = ctx.versions ? checkVersions(ctx.versions, ctx.projectDir, null) : null;
+    if (early && !early.ok) return refuse(versionMessage(early));
     const active = activeRunTask(loadTasks(smsaiDir));
+    const ver = ctx.versions ? checkVersions(ctx.versions, ctx.projectDir, active?.run ? { id: active.run, dir: runDirOf(ctx, active.run) } : null) : null;
+    // Aborting is the one way out of a run a major upgrade stopped ("finish it on the old version or abort it").
+    if (ver && !ver.ok && !(opts.abortsRun && ver.id === "version.stopped.major-run")) return refuse(versionMessage(ver));
     const report = checkIntegrity(ctx, active?.run ?? null);
     if (!report.ok) return refuse(report.message!, report.problems);
     // R58: an approval no view backs stops the run next to the integrity check, until the user has looked.
@@ -195,6 +217,11 @@ export function withRunner<T extends object>(ctx: RunnerContext, fn: (rt: Runtim
     }
     markPending(rt, active?.run ?? null);
     try {
+      // R10: after a patch or minor upgrade the active run's state is migrated here, inside the call, so the new copy is sealed.
+      if (ver?.ok && ver.migrate && ctx.versions && active?.run) {
+        const files = migrateRun(ctx.versions, runDirOf(ctx, active.run));
+        if (files.length > 0) appendEvent(smsaiDir, lock, { event: "run.migrate", run: active.run, detail: { to: ctx.versions.installed, files: files.join("; ").slice(0, 300) } }, rt.now);
+      }
       return fn(rt);
     } finally {
       const after = activeRunTask(loadTasks(smsaiDir));

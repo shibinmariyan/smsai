@@ -108,6 +108,7 @@ export function renderReport(i: ReportInput): string {
     ...records.filter((r) => r.rec.injection_flags.length > 0).map(({ a, rec }) => `${a.stage} flagged ${rec.injection_flags.length} possible injection(s) (shown to the user before acceptance)`),
     ...state.items.filter((x) => x.status === "blocked").map((x) => `${x.name} is blocked: ${x.reason ?? ""}`),
     ...extras.openQuestions.map((q) => `open question ${q}`),
+    ...(ledger.personal_data ?? []).map((r) => `personal data warning (${r.kind}) at ${r.file}:${r.line} (${r.stage}, attempt ${r.attempt}); the value is not shown`),
   ];
   const checks = readChecks(i.runDir);
   const tokens = state.items.reduce((n, x) => n + (x.tokens ?? 0), 0);

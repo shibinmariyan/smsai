@@ -17,6 +17,8 @@ import { skill } from "./commands/skill.ts";
 import { rule } from "./commands/rule.ts";
 import { usageCmd } from "./commands/usage.ts";
 import { bug } from "./commands/bug.ts";
+import { dependency } from "./commands/dependency.ts";
+import { upgrade } from "./commands/upgrade.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
@@ -46,13 +48,15 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   bug new --title <t> --severity <critical|high|medium|low> --step <s>... --expected <e> --actual <a> [--environment <e>] [--attachments <a>] [--owner <role>] [--ticket <t>] [--by <user|qa|security>] [--security]
   bug show <id> | list [--status <s>] | check | fix <id>      (the Lead files user-reported bugs; QA and Security file out-of-scope ones with --by and --owner)
   bug event <id> <triage|cannot-reproduce|duplicate|wont-fix|reopen> [--of <BUG id>] [--note <t>] | set <id> [--priority <p>] [--ticket <t>] | adopt <id>   (the user's decisions)
+  dependency check [--run <id>] -- <install command>     (before any package install: named in the approved design, exists, no look-alike; exit 1 refuses)
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
+  upgrade [--hash <view hash>]   (the user's decision: without --hash it shows the version change, migrated files, host-file diff and pack policy changes; with it, applies that view)
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
-  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug,
+  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
 };
 
 function readStdin(): string {

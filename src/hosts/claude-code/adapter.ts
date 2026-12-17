@@ -8,6 +8,7 @@ import { agentFile, parseModelMap } from "./agents.ts";
 import { confirmedSourceFolders } from "../../init/source-folders.ts";
 import { DEFAULT_DOCS_DIR } from "../../config/smsai-json.ts";
 import { planClaudeSkills } from "./skills.ts";
+import { DEPENDENCY_HOOK_ENTRY, DEPENDENCY_HOOK_PATH, DEPENDENCY_HOOK_SCRIPT } from "./dependency-hook.ts";
 import { claudeCodeSettings, type DeveloperWrites } from "./settings.ts";
 
 export const CLAUDE_CODE = "claude-code";
@@ -56,6 +57,8 @@ export function generateClaudeCode(ctx: HostContext): Desired {
   const files = [
     ...agents.map((a) => ({ path: `.claude/agents/smsai-${a.id}.md`, content: agentFile(a, cards.get(a.id)!, models, sk.byAgent.get(a.id) ?? []), role: "generated" as const })),
     ...sk.files,
+    // R60: the dependency check before a package install. UNVERIFIED on a real host until probe K-04 passes.
+    { path: DEPENDENCY_HOOK_PATH, content: DEPENDENCY_HOOK_SCRIPT, role: "generated" as const },
   ];
   const settingsFile = ctx.mode === "local" ? LOCAL_SETTINGS_FILE : SETTINGS_FILE;
   const s = claudeCodeSettings({
@@ -64,7 +67,10 @@ export function generateClaudeCode(ctx: HostContext): Desired {
     mode: ctx.mode,
     ...(ctx.mode === "local" ? { absoluteProjectDir: ctx.projectDir } : {}),
   });
-  const entries: JsonEntrySpec[] = s.entries.map((e) => ({ ...e, file: settingsFile }));
+  const entries: JsonEntrySpec[] = [
+    ...s.entries.map((e) => ({ ...e, file: settingsFile })),
+    { file: settingsFile, path: ["hooks", "PreToolUse"], op: "add", value: DEPENDENCY_HOOK_ENTRY },
+  ];
   // The Lead as main session: a marked block that imports its card, after the user says yes. Committed mode uses
   // CLAUDE.md (M0 H-22); local mode never edits CLAUDE.md, so it uses the untracked CLAUDE.local.md (M0 L-01,
   // decision M1-2), which the local exclude block hides from git.

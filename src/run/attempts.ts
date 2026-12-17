@@ -3,6 +3,7 @@
 // owners a failed verdict sent work back to). Not the file-hash ledger of changed files, which is another package's.
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
+import type { RunVersions } from "../upgrade/check.ts";
 import type { PlanProfile } from "./profile.ts";
 
 export interface PinnedInput {
@@ -95,6 +96,12 @@ export interface RunLedger {
   clearance?: Clearance;
   /** User skills as checked at run start (plan section 5, "Changes"): `changed` and `missing` ones are not loaded and the report says so. */
   user_skills?: Array<{ name: string; status: "ok" | "changed" | "missing"; roles: string[] }>;
+  /** The SMSAI version and file schemas the run started with (plan section 7, "Runs in progress"; R10). Absent in runs from before it existed. */
+  started_with?: RunVersions;
+  /** Set when a later patch or minor SMSAI migrated the run's files: the version and schemas it now stands on. */
+  migrated_to?: RunVersions;
+  /** R5: where handoffs and their changed docs or fixtures held personal data (file, line, kind; never the value). A warning only. */
+  personal_data?: Array<{ stage: string; attempt: string; file: string; line: number; kind: string }>;
   /** The branch the runner created or found at run start. */
   branch?: RunBranch;
   /** R49: the run stopped because a change needed stages the plan lacks; nothing continues until the user re-plans. */

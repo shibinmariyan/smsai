@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { tempDir } from "../test-support/tmp.ts";
 import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan, secretScanRun } from "./fixture.ts";
 
 const must = (r: { code: number; out: string; err: string }): string => {
@@ -294,5 +295,20 @@ test("R33 before the commit (plan section 8 item 3): a document citing an id tha
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /traceability gate failed/);
   assert.match(r.out, /BR-GHOST-001/);
+  assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0", "nothing was committed");
+});
+
+test("R39: the commit is refused when the base branch added a different document with the same id", async () => {
+  const { fx } = await cleared();
+  const wt = tempDir("smsai-wt-");
+  git(fx.dir, "worktree", "add", "-q", "--detach", wt, "main");
+  mkdirSync(join(wt, "docs/lld"), { recursive: true });
+  writeFileSync(join(wt, "docs/lld/LLD-000001.md"), LLD("LLD-000001").replace("greeting", "something else"));
+  git(wt, "add", "-A");
+  git(wt, "-c", "user.email=a@example.invalid", "-c", "user.name=A", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "other lld");
+  git(fx.dir, "branch", "-f", "main", git(wt, "rev-parse", "HEAD").trim());
+  const r = await fx.cli(...COMMIT);
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /Commit refused: 1 document id\(s\) collide with the base branch, first: LLD-000001 is also a different document on main/);
   assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0", "nothing was committed");
 });

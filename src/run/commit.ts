@@ -9,6 +9,8 @@ import { loadRunState, recordTransition, type RunState } from "../core/tracker.t
 import { MANDATORY_STAGES } from "../config/index.ts";
 import { commitGate, findCommitForClearance, type Refusal as GateRefusal } from "../gates/commit-gate.ts";
 import { writePrDescription } from "../gates/pr-description.ts";
+import { baseAddedDocs } from "../git/base-docs.ts";
+import { detectCollisions } from "../documents/index.ts";
 import { currentBranch, GitError, stagedAddedLines, stagedFiles, tryRevParse, trialMerge } from "../git/git.ts";
 import { excluder } from "../gates/tree-hash.ts";
 import { safeRelative } from "./inputs.ts";
@@ -219,6 +221,20 @@ export function commitTask(ctx: RunnerContext, input: CommitInput): Ok<Committed
       // R36: the bug files agree with the runner's record before anything is committed.
       const bugs = bugProblems(rt);
       if (bugs.length > 0) return refuse(msg("commit.refused.bugs", { count: bugs.length, first: oneLine(`${bugs[0]!.at ?? ""}: ${bugs[0]!.message}`, 200) }), bugs);
+
+      // R39: a document id that the base branch has used for a different file since this branch forked is not committed.
+      // Committed mode only (local-mode documents are never committed); needs a base branch that exists locally.
+      const docsLayout = projectLayout(repo);
+      if (docsLayout.mode === "committed" && baseRef && tryRevParse(repo, baseRef)) {
+        const collisions = detectCollisions(join(repo, docsLayout.docs), baseAddedDocs(repo, baseRef, docsLayout.docs));
+        if (collisions.length > 0) {
+          const c = collisions[0]!;
+          return refuse(
+            msg("commit.refused.id-collision", { count: collisions.length, first: `${c.id} is also a different document on ${oneLine(baseRef, 60)}`, action: c.action === "renumber-local" ? "it is unapproved, so it is renumbered after the user confirms" : "it is approved and keeps its number, so the user decides what happens to the other" }),
+            collisions.slice(0, 20).map((x) => ({ code: "id-collision", at: x.id, message: `also a different document on ${oneLine(baseRef, 60)}; ${x.action}` })),
+          );
+        }
+      }
 
       // R33 again before the commit (plan section 8 item 3): the QA phase, with the clearing QA attempt's own check runs; the
       // trivial tier has no QA attempt, so only the "unknown id" phase applies.

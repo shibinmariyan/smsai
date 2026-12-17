@@ -53,9 +53,12 @@ function hasBugs(rt: Runtime): boolean {
 /** A check run that failed as a test does: it ran, exited non-zero, did not time out and was not cut short. */
 export function failedRuns(runDir: string, ids: readonly string[]): string[] {
   return ids.filter((id) => {
+    // A reproduction is a run that started, finished in time and failed: verifyCheckEvidence passes every integrity check
+    // (record, argv, log) and then reports only the non-zero exit. `v.ok` is true only for exit 0, so it cannot be required here.
     const v = verifyCheckEvidence(runDir, id);
     const r = v.record;
-    return v.ok && r !== undefined && r.exitCode !== 0 && !r.timedOut && !r.spawnError && r.checkKind !== "secret-scan";
+    const failedOnly = !v.ok && r !== undefined && r.exitCode !== 0 && !r.timedOut && !r.spawnError && v.reason === `command failed with exit code ${r.exitCode}`;
+    return failedOnly && r.checkKind !== "secret-scan";
   });
 }
 

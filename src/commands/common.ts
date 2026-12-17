@@ -311,6 +311,7 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     usageRecords: () => readClaudeCodeUsage(projectDir),
     secrets: secretSupport(io, projectDir),
     unseenApprovals: () => unseenApprovalProblems(io, projectDir),
+    versions: { installed: packageVersion() },
     command,
   });
 }

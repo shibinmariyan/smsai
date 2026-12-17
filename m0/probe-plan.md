@@ -147,6 +147,7 @@ tools, so a permission refusal is not read as "not loaded".
 | K-01 | Does a project skill in `.claude/skills/<name>/SKILL.md` load for a task its description matches? | The skill body's code word comes back (also records whether the host listed it at start, and Skill tool calls) |
 | K-02 | Is it left out of an unrelated task (description only until needed, section 5 level 2)? | No Skill tool call and no code word |
 | K-03 | Does a sub-agent whose definition lists the skill under `skills:` get its body? | The code word comes back from the sub-agent; zero Skill calls means it was preloaded, which counts against the token target |
+| K-04 | Does a `PreToolUse` hook with `matcher: "Bash"` in `.claude/settings.json` get the command line (`tool_input.command`) on stdin, see `$CLAUDE_PROJECT_DIR`, and block the call with exit code 2 (its stderr reaching the model), while an unrelated command runs? (R60: the dependency-check hook in `src/hosts/claude-code/dependency-hook.ts` is generated in this format and is **unverified** until this row passes) | The blocked command's result carries the hook's stderr text and its output never appears; the unrelated command runs; the hook's log shows both commands and the project path. Run with `--hooks` |
 
 Run: `node m0/probes/claude-code.mjs --skills` (with `SMSAI_PROBE_ANTHROPIC_API_KEY` set, or `--use-login`).
 

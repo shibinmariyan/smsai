@@ -39,6 +39,8 @@ export const STAGES_NEEDING_CHECK_RUN: readonly string[] = ["qa", "security-revi
 import { activeRunTask, applyTaskEvent, createTask, loadTasks, saveTasks, transitionTask, type Task, type TaskEvent } from "./tasks.ts";
 import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 import { randomBytes } from "node:crypto";
+import { startedWith } from "../upgrade/check.ts";
+import { recordPersonal, scanStep } from "./personal.ts";
 
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const MAX_RECORD_BYTES = 1024 * 1024;
@@ -190,6 +192,7 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
         user_skills: verifyUserSkills(ctx.projectDir),
         schema: 1, run, task: task.id, tier: input.tier, plan_hash: input.planHash, profile: input.profile,
         omitted: selected.omitted, created: rt.now.toISOString(), attempts: [], produced: [], routes: [], ...(branch ? { branch } : {}),
+        ...(ctx.versions ? { started_with: startedWith(ctx.versions) } : {}),
       });
       createRun(rt.smsaiDir, rt.lock, runDir, state, rt.now);
     }
@@ -358,6 +361,8 @@ export interface Accepted {
   budgetNote?: RunnerMessage;
   /** A runner event for the bug linked to the task could not be recorded, or no failing reproduction was cited (R36). */
   bugNote?: RunnerMessage;
+  /** Personal data (e-mail, phone, card, configured national id) was found in the handoff or its changed docs or fixtures: a warning, file and line only (R5). */
+  personalDataNote?: RunnerMessage;
   /** A budget reached its pause level: `message` is the pause, and this is what the step itself would have said. */
   accepted?: RunnerMessage;
 }
@@ -382,6 +387,8 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const real = resolveInside(ctx.projectDir, safeRelativeTo(ctx.projectDir, controlRecordPath) ?? "");
     if (!real || statSync(real).size > MAX_RECORD_BYTES) return reject(msg("handoff.rejected.unreadable", { path: oneLine(controlRecordPath, 100) }), [{ code: "unreadable", at: controlRecordPath, message: "not a readable file inside the project (or larger than 1 MiB)" }]);
     const raw = readFileSync(real, "utf8");
+    const handoffRel = safeRelativeTo(ctx.projectDir, controlRecordPath);
+    const handoffFiles = handoffRel ? [handoffRel, handoffRel.replace(/\.json$/i, ".md")] : [];
     let parsed: unknown;
     try {
       parsed = parseJson(raw, controlRecordPath);
@@ -403,7 +410,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
 
     // Recovery: the runner was killed after it wrote the row but before it closed the attempt. Finish it.
     if (item.handoff === rel && existsSync(join(runDir, rel)) && sha256(readFileSync(join(runDir, rel))) === sha256(raw)) {
-      return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, item, rel, [], null));
+      return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, item, rel, [], null, handoffFiles));
     }
     if (item.status !== "in progress") return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: item.status }), []);
 
@@ -581,7 +588,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     }
     if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
     const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
-    return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared));
+    return afterStep(rt, loaded, finish(rt, loaded, attempt, rec, moved.state.items.find((i) => i.n === item.n)!, rel, routed, cleared, handoffFiles));
   });
 }
 
@@ -615,7 +622,7 @@ function safeRelativeTo(projectDir: string, p: string): string | null {
 }
 
 /** Everything after the row moved; idempotent, so the recovery path can run it again. */
-function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecord, item: WorkItem, rel: string, routedIn: Accepted["routed"], cleared: Clearance | null): Ok<Accepted> | Refusal {
+function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecord, item: WorkItem, rel: string, routedIn: Accepted["routed"], cleared: Clearance | null, handoffFiles: readonly string[] = []): Ok<Accepted> | Refusal {
   const { runDir, task } = loaded;
   const ledger = loadLedger(runDir);
   const at = ledger.attempts.find((a) => a.id === attempt.id)!;
@@ -666,6 +673,8 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     if (ledger.clearance && !ledger.clearance.commit) delete ledger.clearance;
   }
   if (cleared) ledger.clearance = cleared;
+  // R5: personal data in the handoff, its body, and the changed docs or fixtures is a warning, never a block.
+  const personalNote = recordPersonal(rt, ledger, attempt.stage, attempt.agent, attempt.id, scanStep(rt, handoffFiles, rec.changed_paths.map((p) => safeRelative(p) ?? p)));
   // After the LLD stage each implementation task gets a tracker row with its owner (plan section 3, Tracker). The rows are
   // numbered again, so the ledger's row numbers follow.
   let taskRows: string[] = [];
@@ -707,7 +716,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
 
   const finalItem = state.items.find((i) => i.n === item.n)!;
   const awaiting = rec.outcome === "done" || rec.outcome === "pass" ? (rec.produced ?? []).filter((d) => APPROVAL_KINDS.includes(d.kind)).map((d) => safeRelative(d.path)!) : [];
-  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported", ...(bugNote ? { bugNote } : {}) };
+  const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported", ...(bugNote ? { bugNote } : {}), ...(personalNote ? { personalDataNote: personalNote } : {}) };
   const p = { stage: attempt.stage, agent: attempt.agent };
 
   if (rec.outcome === "blocked") {
@@ -841,7 +850,7 @@ export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; 
       ok: true, message: report ? msg("run.aborted.report", { task: taskId, report }) : msg("run.aborted", { task: taskId }),
       task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}), ...(report ? { report } : {}),
     };
-  });
+  }, { abortsRun: true });
 }
 
 /** The user accepts a task waiting for acceptance: final report, task PR open, run folder removed. */

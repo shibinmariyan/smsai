@@ -5,6 +5,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import { writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
 import { stagedFiles } from "../git/git.ts";
 import { checkPaths, CheckError, stampFields, type CheckRecord, type CheckResult } from "./check.ts";
+import { formatPersonalFindings, inScope, loadPersonalRules, scanPersonalFiles } from "./personal-data.ts";
+import { projectLayout } from "../run/clearance.ts";
 import { formatFindings, scanFiles, type FalsePositiveMark, type UserSecretRule } from "./secret-scan.ts";
 import { join } from "node:path";
 
@@ -32,6 +34,9 @@ export function runSecretScanCheck(opts: SecretScanCheckOptions): CheckResult {
   const lines = files.length === 0
     ? ["nothing is staged: there is nothing to scan"]
     : [`scanned ${files.length - skipped.length} staged file(s); skipped ${skipped.length} (binary, unreadable or over 2 MiB)`, ...formatFindings(findings), findings.length === 0 ? "no findings" : `${findings.length} finding(s)`];
+  // R5: personal data in the staged docs and fixtures is a warning in the same log (file, line, kind); the exit code is unchanged.
+  const personal = scanPersonalFiles(opts.projectDir, files.filter((f) => inScope(f, { docsDir: projectLayout(opts.projectDir).docs })), { nationalIds: loadPersonalRules(opts.projectDir).rules }).findings;
+  if (personal.length > 0) lines.push(`personal data warning (does not fail the scan): ${personal.length} place(s)`, ...formatPersonalFindings(personal).map((l) => `  ${l}`));
   const text = lines.join("\n") + "\n";
   writeFileAtomic(paths.log, text);
   const record: CheckRecord = {

@@ -162,6 +162,9 @@ test("R23: the lock lists every file, entry and block SMSAI wrote, with SHA-256"
   assert.ok(lock.files.some((f) => f.path === ".smsai/smsai.json" && f.role === "config"));
   assert.ok(lock.entries.some((e) => e.file === ".claude/settings.json" && e.op === "set"));
   assert.deepEqual(lock.blocks.map((b) => `${b.file}:${b.id}`), ["CLAUDE.md:instructions"]);
+  // R60: the dependency-check hook (UNVERIFIED on a real host, probe K-04) is a generated file and a settings entry
+  assert.ok(lock.files.some((f) => f.path === ".claude/hooks/smsai-dependency-check.mjs" && f.role === "generated"));
+  assert.ok(lock.entries.some((e) => e.file === ".claude/settings.json" && e.path.join(".") === "hooks.PreToolUse" && e.op === "add"));
 });
 
 test("R54: setup stops and names a path that is taken, and writes nothing", () => {

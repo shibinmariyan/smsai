@@ -102,6 +102,10 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.refused.secret-rules`: relay the first problem and tell the user the file `.smsai/secret-rules.json` must be fixed by them (never edit it; a pattern can only add checks). Nothing was started or committed; repeat the call after they fixed it.
 - `run.started.recovered`: tell the user an interrupted run start was completed; continue with the next stage as `smsai status` shows.
 - `run.paused.budget`: stop all work on the run and show the user the lines in the message unchanged. Say the budgets are soft caps, so the step may have gone over. Ask whether to raise the budget (the user edits `.smsai/smsai.json`; you never do) or to stop the task. Start no stage until they decide. If the message says the budgets are not valid, tell them to run `smsai doctor`. If a step's handoff was accepted before the pause, that step is done; `accepted` in the result says what it was.
+- `handoff.personal-data`: tell the user which file and line (never the value) held personal data, and continue; the final report lists each place.
+- `version.refused.requires`, `version.refused.schema-newer`: stop; relay the version to install exactly as printed. Do not edit any file to get past it.
+- `version.refused.upgrade-needed`: stop and tell the user to run smsai upgrade themselves (it is their decision; never run it).
+- `version.stopped.major-run`: stop; the user finishes the run on the older SMSAI or aborts it.
 - `run.budget-warning`: tell the user which budget reached its warning level, with the lines as printed, and continue the run.
 - `run.queued`: tell the user the task is queued behind the active run.
 - `run.none-active`: tell the user no run is active; offer to start one if a task waits.
@@ -196,6 +200,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `commit.refused.trace`: a requirement or criterion lost its design item, task or passing test, or something cites an id that does not exist. Name the first finding; the stage that owns it runs again. Nothing is committed meanwhile.
 - `commit.refused.stale-documents`: a document the run depends on is void or built on a replaced one. Name it; the user re-approves or replaces it, and the work that depends on it runs again. Nothing is committed meanwhile.
 - `commit.refused.gate`: relay the message and its problems unchanged, including any line that says `if this is not a secret, run: smsai approve secret ...`: only the user marks a finding as not a secret (in the dialog), never you; the owners fix the files named (a fix changes the tree and voids the clearance).
+- `commit.refused.id-collision`: a document id of this branch is also a different document on the base branch. Relay the first id and what the message says happens to it; never renumber or move a document yourself. The user decides, then the commit is tried again.
 - `commit.refused.voided`: tell the user the clearance is void; the Security Reviewer and the QA Engineer run again on the new tree.
 - `commit.refused.voided-gates`: trivial tier. Tell the user the runner gates record is void; the developer runs the checks again on the new tree and hands off again.
 - `commit.refused.unlisted`: relay the paths named. The stage that changed them must list them in a handoff, or the user unstages them; do not stage or unstage anything yourself.

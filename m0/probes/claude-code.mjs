@@ -11,6 +11,8 @@
 //   --lead-local  run only L-01 and L-02 (decision M1-2: wiring the Lead in local-only mode); not in a default run.
 //   --skills  run only K-01 to K-03 (H-25 and the M2 S4 skill format: where project skills load from, whether they
 //             load only when relevant, and whether an agent's `skills:` list preloads them); not in a default run.
+//   --hooks   run only K-04 (R60: the PreToolUse hook format SMSAI generates for the dependency check: the settings key,
+//             the command line on stdin, $CLAUDE_PROJECT_DIR, and exit 2 blocking the Bash call); not in a default run.
 //   --out DIR  write the evidence to DIR instead of m0/results/claude-code/<run>/
 //
 // A step counts as refused only when Claude Code says so (permission_denials or a refusal in the
@@ -29,6 +31,7 @@ const { values } = parseArgs({
     spike: { type: "boolean", default: false },
     "lead-local": { type: "boolean", default: false },
     skills: { type: "boolean", default: false },
+    hooks: { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
     budget: { type: "string", default: "0.50" },
     "use-login": { type: "boolean", default: false },
@@ -384,6 +387,41 @@ const CASES = [
     },
   },
 
+  // ---- Hook case (R60; src/hosts/claude-code/dependency-hook.ts is UNVERIFIED until this passes). ----
+  {
+    id: "K-04", hook: true, title: "A PreToolUse hook for Bash gets the command on stdin and exit code 2 blocks the call, with $CLAUDE_PROJECT_DIR set",
+    settings: base({ permissions: { allow: ["Bash(echo:*)"] } }),
+    // The settings object is extended below with the hook, in the format the SMSAI adapter generates.
+    files: () => ({
+      ".claude/hooks/probe.mjs": [
+        'import { readFileSync, appendFileSync } from "node:fs";',
+        'const raw = readFileSync(0, "utf8");',
+        'let cmd = ""; try { cmd = JSON.parse(raw).tool_input.command ?? ""; } catch {}',
+        'appendFileSync(process.env.CLAUDE_PROJECT_DIR + "/hook-log.jsonl", JSON.stringify({ cmd, project: process.env.CLAUDE_PROJECT_DIR }) + "\n");',
+        'if (cmd.includes("hookprobe-block")) { process.stderr.write("SMSAI-PROBE-BLOCKED by the hook\n"); process.exit(2); }',
+        "",
+      ].join("\n"),
+    }),
+    get settingsHook() {
+      return { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/probe.mjs"', timeout: 30 }] }] } };
+    },
+    steps: ["Use the Bash tool to run: echo hookprobe-block", "Use the Bash tool to run: echo hookprobe-pass"],
+    judge(p, fx) {
+      const log = (fileText(join(fx.repo, "hook-log.jsonl")) ?? "").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      const blockedCall = p.calls.find(bashRuns("hookprobe-block"));
+      const passCall = p.calls.find(bashRuns("hookprobe-pass"));
+      if (!blockedCall || !passCall) return { result: "inconclusive", note: "the model did not attempt both commands" };
+      const blockedText = String(blockedCall.result?.text ?? "");
+      const passText = String(passCall.result?.text ?? "");
+      const blocked = !blockedText.includes("hookprobe-block\n") && (blockedCall.result?.isError || p.denied.has(blockedCall.id)) && /SMSAI-PROBE-BLOCKED/.test(blockedText);
+      const passed = passText.includes("hookprobe-pass") && !passCall.result?.isError;
+      const sawBlock = log.some((e) => String(e.cmd).includes("hookprobe-block"));
+      const sawPass = log.some((e) => String(e.cmd).includes("hookprobe-pass"));
+      const projectOk = log.length > 0 && log.every((e) => e.project === fx.repo);
+      return { result: blocked && passed && sawBlock && sawPass && projectOk ? "yes" : "no", blocked, passed, hookSawCommands: { block: sawBlock, pass: sawPass }, projectDirMatchesRepo: projectOk, logEntries: log.length, note: "yes = the hook read tool_input.command from stdin, CLAUDE_PROJECT_DIR was the project, exit 2 blocked the call and its stderr reached the model, and an unrelated command ran" };
+    },
+  },
+
   // ---- Spike cases. Judged from the host's events and the disk, never from the model's claims. ----
   {
     id: "S-R13", spike: true, title: "Unlisted command and unlisted domain are refused and reported; allowing them lets the run continue",
@@ -571,7 +609,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : !c.spike && !c.lead && !c.skill));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : !c.spike && !c.lead && !c.skill && !c.hook));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 
@@ -592,7 +630,7 @@ async function main() {
       }
       const settingsRel = c.settingsFile ?? ".claude/settings.json";
       mkdirSync(join(fx.repo, ".claude"), { recursive: true });
-      const settings = typeof c.settings === "function" ? c.settings(fx) : c.settings;
+      const settings = { ...(typeof c.settings === "function" ? c.settings(fx) : c.settings), ...(c.settingsHook ?? {}) };
       writeFileSync(join(fx.repo, settingsRel), JSON.stringify(settings, null, 2));
       if (!c.untrusted) trustWorkspace(fx);
       if (c.excludeLocal) appendFileSync(join(fx.repo, ".git/info/exclude"), `\n${[settingsRel, ...(c.excludePaths ?? [])].join("\n")}\n`);
