@@ -114,7 +114,7 @@ partial:
 - R24: no test of `init --confirm` dialog, chat "confirmed" refusal, or continuation after compaction.
 - R27: no code-graph provider in src or tests; only the init scan is covered.
 - R28: no test that the Lead makes no model request while an agent works.
-- R29: src tests cover settings only; dialog checks H-11 to H-13 still hands-on.
+- R29: src tests cover settings only; dialog checks H-11 to H-13 passed hands-on 2026-12-17 (see m3/PLAN.md).
 - R33: no test that the `covers:` form gives no false failures on sample projects.
 - R37: no test that agent git merge, rebase or pull is refused; no "not re-verified" test.
 - R40: no test that a desktop task opens no mobile or web-only reference.

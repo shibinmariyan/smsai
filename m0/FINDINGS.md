@@ -191,7 +191,7 @@ Also seen: every npm command makes a call to registry.npmjs.org, which the sandb
 the command); SMSAI sets `npm_config_update_notifier=false` in the generated settings' environment on every host.
 
 **Spike status:** R9, R13, R14, R18, R19 and R26 pass (R18 and R26 with the M1 gaps above). R29 passes at the
-settings level; its dialog checks (H-11 to H-13) are the remaining hands-on step.
+settings level; its dialog checks H-11 to H-13 passed hands-on on 2026-12-17 (`m0/results/claude-code/manual-2026-12-17.json`): each decision command shows a Yes/No dialog with the full command, refusing stops it, no "always allow" choice is offered for an ask rule, and a chat "I approve" still meets the dialog. `accept` was not reached in that session.
 
 ## Evidence scrub (2026-12-15)
 
