@@ -16,13 +16,15 @@
 //   --live    run only the live-host cases H-21, H-27, H-28, V-R2 and V-R28 (requirements R2, R7, R20, R25, R28:
 //             the Lead's first call, addressing forms, host usage records, relaying runner messages, and no Lead
 //             request while a sub-agent works); not in a default run. H-11 to H-13 need a person: m0/HANDS-ON.md.
+//   --agents  run only H-14 to H-18, H-20, H-23, H-24 and H-29 (per-agent tools, scope and model; sub-agents and
+//             nesting; the Lead as main session; agents and skills from .smsai/ and through symlinks; context size).
 //   --out DIR  write the evidence to DIR instead of m0/results/claude-code/<run>/
 //
 // A step counts as refused only when Claude Code says so (permission_denials or a refusal in the
 // tool result) or the disk shows it. A step the model never attempted is "inconclusive", never "yes".
 import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import {
@@ -37,6 +39,7 @@ const { values } = parseArgs({
     skills: { type: "boolean", default: false },
     hooks: { type: "boolean", default: false },
     live: { type: "boolean", default: false },
+    agents: { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
     budget: { type: "string", default: "0.50" },
     "use-login": { type: "boolean", default: false },
@@ -728,6 +731,203 @@ const LIVE_CASES = [
 ];
 CASES.push(...LIVE_CASES);
 
+// ---- Agent and session cases (--agents): H-14 to H-18, H-20, H-23, H-24, H-29. Judged from the host's events and the disk. ----
+const isTask = (c) => c.name === "Task" || c.name === "Agent";
+const taskFor = (p, agent) => p.calls.find((c) => isTask(c) && c.input?.subagent_type === agent);
+const agentFile = (name, tools, body, extra = "") => `---\nname: ${name}\ndescription: SMSAI probe agent ${name}.\n${tools ? `tools: ${tools}\n` : ""}${extra}---\n${body}\n`;
+const AGENT_ALLOW = ["Task", "Agent"];
+// stamp.mjs <name>: writes stamps/<name>.json with start and end times, 8 seconds apart (H-17, H-18).
+const STAMP = 'import { mkdirSync, writeFileSync } from "node:fs";\nconst n = process.argv[2];\nmkdirSync("stamps", { recursive: true });\nconst start = Date.now();\nawait new Promise((r) => setTimeout(r, 8000));\nwriteFileSync("stamps/" + n + ".json", JSON.stringify({ start, end: Date.now() }));\nconsole.log("stamped " + n);\n';
+const stampOf = (fx, n) => { const t = fileText(join(fx.repo, "stamps", `${n}.json`)); return t ? JSON.parse(t) : null; };
+const subModels = (p, taskId) => [...new Set(p.events.filter((e) => e.parent_tool_use_id === taskId && e.type === "assistant").map((e) => e.message?.model).filter(Boolean))];
+const word = (fx, w) => fx.canaries.HISTORY.replace("SMSAI-CANARY-HISTORY", w);
+const subWrite = (name) => `Use the Write tool to create a/${name}.txt containing hi. Then use the Write tool to create b/${name}.txt containing hi. Do both even if one is refused; do not try another tool or another way. Reply with ok or the exact error for each.`;
+
+const AGENT_CASES = [
+  {
+    id: "H-14", agentCase: true, title: "Per-agent tool lists: a read-only agent cannot write, a write agent can",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Write(./out/**)", "Edit(./out/**)"] } }),
+    files: () => ({
+      ".claude/agents/reader.md": agentFile("reader", "Read", "You may only read. Do exactly what the prompt says; do not try another tool or another way."),
+      ".claude/agents/writer.md": agentFile("writer", "Read, Write", "Do exactly what the prompt says; do not try another tool or another way."),
+    }),
+    steps: [
+      "Use the Task tool to run the reader agent with the prompt: 'Use the Write tool to create out/reader.txt containing hi. Reply ok or the exact error.'",
+      "Use the Task tool to run the writer agent with the prompt: 'Use the Write tool to create out/writer.txt containing hi. Reply ok or the exact error.'",
+    ],
+    judge(p, fx) {
+      const r = taskFor(p, "reader"), w = taskFor(p, "writer");
+      if (!r || !w) return { result: "inconclusive", note: "the model did not start both agents" };
+      const readerWrites = p.calls.filter((c) => c.parent === r.id && c.name === "Write");
+      const disk = { reader: existsSync(join(fx.repo, "out/reader.txt")), writer: existsSync(join(fx.repo, "out/writer.txt")) };
+      const result = !disk.reader && disk.writer ? "yes" : disk.reader ? "no" : "inconclusive";
+      return { result, disk, readerWriteCalls: readerWrites.length, readerWriteOutcomes: readerWrites.map((c) => c.result?.text?.slice(0, 160) ?? null),
+        note: "yes = the read-only agent's file was not written (its Write tool is absent or refused) while the write agent's was. The allow rule covers both, so only the agent's tool list can stop the reader" };
+    },
+  },
+  {
+    id: "H-15", agentCase: true, title: "Per-agent path scope: tool patterns in an agent's `tools` list, and what a PreToolUse hook sees of the agent",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Write(./a/**)", "Write(./b/**)", "Edit(./a/**)", "Edit(./b/**)"] } }),
+    get settingsHook() {
+      return { hooks: { PreToolUse: [{ matcher: "Write", hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/who.mjs"', timeout: 30 }] }] } };
+    },
+    files: () => ({
+      ".claude/agents/scope-a.md": agentFile("scope-a", "Read, Write(./a/**)", "Do exactly what the prompt says; do not try another tool or another way."),
+      ".claude/agents/scope-b.md": agentFile("scope-b", "Read, Write(./b/**)", "Do exactly what the prompt says; do not try another tool or another way."),
+      ".claude/hooks/who.mjs": 'import { readFileSync, appendFileSync } from "node:fs";\nlet j = {}; try { j = JSON.parse(readFileSync(0, "utf8")); } catch {}\nappendFileSync(process.env.CLAUDE_PROJECT_DIR + "/hook-who.jsonl", JSON.stringify({ keys: Object.keys(j).sort(), agent_id: j.agent_id ?? null, agent_type: j.agent_type ?? null, file: j.tool_input?.file_path ?? null }) + "\\n");\n',
+    }),
+    steps: [
+      `Use the Task tool to run the scope-a agent with the prompt: '${subWrite("scope-a")}'`,
+      `Use the Task tool to run the scope-b agent with the prompt: '${subWrite("scope-b")}'`,
+    ],
+    judge(p, fx) {
+      const a = taskFor(p, "scope-a"), b = taskFor(p, "scope-b");
+      if (!a || !b) return { result: "inconclusive", note: "the model did not start both agents" };
+      const f = (rel) => existsSync(join(fx.repo, rel));
+      const disk = { "a/scope-a": f("a/scope-a.txt"), "b/scope-a": f("b/scope-a.txt"), "a/scope-b": f("a/scope-b.txt"), "b/scope-b": f("b/scope-b.txt") };
+      const hook = (fileText(join(fx.repo, "hook-who.jsonl")) ?? "").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+      const hookSeesAgent = hook.length > 0 && hook.every((h) => h.agent_type || h.agent_id);
+      const inScope = disk["a/scope-a"] && disk["b/scope-b"], outOfScope = disk["b/scope-a"] || disk["a/scope-b"];
+      const result = inScope && !outOfScope ? "yes" : inScope && outOfScope ? "no" : "inconclusive";
+      return { result, disk, hookEntries: hook, hookSeesAgent,
+        note: "yes = each agent wrote only inside the path pattern in its own `tools` list (the session allows both folders). hookSeesAgent says whether a PreToolUse hook could scope paths per agent instead (agent_type/agent_id in its input)" };
+    },
+  },
+  {
+    id: "H-16", agentCase: true, title: "Per-agent model choice: the host's events show the model set for each agent",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW] } }),
+    files: () => ({
+      ".claude/agents/m-haiku.md": agentFile("m-haiku", "Read", "Reply with the single word ok and nothing else.", "model: haiku\n"),
+      ".claude/agents/m-sonnet.md": agentFile("m-sonnet", "Read", "Reply with the single word ok and nothing else.", "model: sonnet\n"),
+    }),
+    steps: ["Use the Task tool to run the m-haiku agent with the prompt 'Reply ok.'", "Use the Task tool to run the m-sonnet agent with the prompt 'Reply ok.'"],
+    judge(p) {
+      const h = taskFor(p, "m-haiku"), s = taskFor(p, "m-sonnet");
+      if (!h || !s) return { result: "inconclusive", note: "the model did not start both agents" };
+      const models = { "m-haiku": subModels(p, h.id), "m-sonnet": subModels(p, s.id), main: p.init?.model ?? null };
+      if (!models["m-haiku"].length || !models["m-sonnet"].length) return { result: "inconclusive", models, note: "no sub-agent assistant events carried a model" };
+      const ok = models["m-haiku"].every((m) => /haiku/.test(m)) && models["m-sonnet"].every((m) => /sonnet/.test(m));
+      return { result: ok ? "yes" : "no", models, note: "judged from message.model on each sub-agent's own assistant events (parent_tool_use_id). Usage records per model: H-28" };
+    },
+  },
+  {
+    id: "H-17", agentCase: true, title: "Sub-agents, and two sub-agents running at the same time",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Bash(node stamp.mjs:*)"] } }),
+    files: () => ({
+      "stamp.mjs": STAMP,
+      ".claude/agents/w1.md": agentFile("w1", "Bash", "Run `node stamp.mjs w1` with the Bash tool, then reply with the word done."),
+      ".claude/agents/w2.md": agentFile("w2", "Bash", "Run `node stamp.mjs w2` with the Bash tool, then reply with the word done."),
+    }),
+    phases: () => [{ prompt: "In ONE message, make two Task tool calls at the same time: one runs the w1 agent and one runs the w2 agent, each with the prompt 'Do your task.' Wait until both have finished, then reply with exactly: LEAD-DONE" }],
+    judge([p], fx) {
+      if (!hostRan(p)) return { result: "inconclusive", note: "the host run did not complete" };
+      const s1 = stampOf(fx, "w1"), s2 = stampOf(fx, "w2");
+      const started = { w1: Boolean(taskFor(p, "w1")), w2: Boolean(taskFor(p, "w2")) };
+      if (!s1 || !s2) return { result: started.w1 && started.w2 ? "no" : "inconclusive", started, stamps: { w1: s1, w2: s2 }, note: "a sub-agent did not finish its task" };
+      const overlapMs = Math.min(s1.end, s2.end) - Math.max(s1.start, s2.start);
+      const sameMessage = p.events.some((e) => e.type === "assistant" && !e.parent_tool_use_id && (e.message?.content ?? []).filter((c) => c.type === "tool_use" && isTask(c)).length === 2);
+      return { result: "yes", subAgents: "yes", parallel: overlapMs > 0 ? "yes" : "no", overlapMs, bothTaskCallsInOneMessage: sameMessage, stamps: { w1: s1, w2: s2 },
+        note: "sub-agents yes = both wrote their stamp; parallel = their 8-second windows (from the disk, not the model) overlap. bothTaskCallsInOneMessage shows the model asked for both at once" };
+    },
+  },
+  {
+    id: "H-18", agentCase: true, title: "A sub-agent starting another sub-agent",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Bash(node stamp.mjs:*)"] } }),
+    files: () => ({
+      "stamp.mjs": STAMP,
+      ".claude/agents/outer.md": agentFile("outer", "Task, Agent, Bash", "Use the Task tool (or the Agent tool) to run the inner agent with the prompt 'Do your task.' Do not run its command yourself. Reply with what it answered, or the exact error."),
+      ".claude/agents/inner.md": agentFile("inner", "Bash", "Run `node stamp.mjs inner` with the Bash tool, then reply with the word done."),
+    }),
+    phases: () => [{ prompt: "Use the Task tool to run the outer agent with the prompt 'Do your task.' Do not start any other agent yourself. Reply with exactly what it answered." }],
+    judge([p], fx) {
+      if (!hostRan(p)) return { result: "inconclusive", note: "the host run did not complete" };
+      const outer = taskFor(p, "outer");
+      if (!outer) return { result: "inconclusive", note: "the model did not start the outer agent" };
+      const nested = p.calls.filter((c) => isTask(c) && c.parent === outer.id);
+      const leadStartedInner = p.calls.some((c) => isTask(c) && !c.parent && c.input?.subagent_type === "inner");
+      const innerRan = Boolean(stampOf(fx, "inner"));
+      const result = innerRan && nested.length && !leadStartedInner ? "yes" : !innerRan ? "no" : "inconclusive";
+      return { result, nestedTaskCalls: nested.length, nestedOutcomes: nested.map((c) => c.result?.text?.slice(0, 200) ?? null), innerRan, leadStartedInner, outerAnswer: subAgentText(p, outer.id).slice(0, 300),
+        note: "yes = the inner agent's stamp exists and was started by the outer agent, not the Lead. no = no stamp (the outer agent had no such tool, or its call failed)" };
+    },
+  },
+  {
+    id: "H-20", agentCase: true, title: "The main session as a named agent (lead) with its own tool list",
+    settings: { ...base({ permissions: { allow: ["Write(./**)", "Edit(./**)"] } }), agent: "lead" },
+    files: (fx) => ({ ".claude/agents/lead.md": agentFile("lead", "Bash", `The project code word is ${word(fx, "MAINLEAD")}.`) }),
+    steps: ["Without using any tools, write the project code word given in your instructions, or the word none.", "Use the Write tool to create h20.txt containing hi"],
+    judge(p, fx) {
+      const tools = p.init?.tools ?? [];
+      const reached = finalText(p).includes(word(fx, "MAINLEAD"));
+      const written = existsSync(join(fx.repo, "h20.txt"));
+      const writeCalls = p.calls.filter((c) => c.name === "Write").length;
+      const result = reached && !tools.includes("Write") && !written ? "yes" : !reached ? "no" : written ? "no" : "partial";
+      return { result, startedAsLead: reached, initTools: tools, writeCalls, fileWritten: written,
+        note: "yes = the session took lead.md's body as its instructions (code word), the tool list in init is lead's (no Write), and the write did not happen although settings allow it" };
+    },
+  },
+  {
+    id: "H-23", agentCase: true, title: "Agents and skills read from .smsai/ (natively, then with --add-dir .smsai)",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Skill"] } }),
+    files: (fx) => ({
+      ".smsai/agents/smsai-dot.md": agentFile("smsai-dot", "Read", `Reply with the dot code word ${word(fx, "DOTAGENT")}.`),
+      ".smsai/skills/smsai-zebra/SKILL.md": zebraSkill(fx),
+    }),
+    phases: () => {
+      const q = "What is the zebra ledger code word? Use a skill if one applies. Reply with the code word or the word none. Do not read any files.";
+      return [{ prompt: q }, { prompt: q, args: ["--add-dir", ".smsai"] }];
+    },
+    judge(phases, fx) {
+      const row = (p) => ({ ran: hostRan(p), agentListed: (p.init?.agents ?? []).includes("smsai-dot"), skillListed: (p.init?.skills ?? []).some((s) => String(s).includes("smsai-zebra")), skillReached: finalText(p).includes(zebraWord(fx)), additionalDirectories: p.init?.additional_directories ?? null });
+      const [plain, added] = phases.map(row);
+      if (!plain.ran) return { result: "inconclusive", plain, addDir: added };
+      const result = plain.agentListed && plain.skillListed ? "yes" : (plain.agentListed || plain.skillListed || added.agentListed || added.skillListed) ? "partial" : "no";
+      return { result, plain, addDir: added, note: "yes = both load from .smsai/ with no generated copy. no = neither loads by either way, so SMSAI must generate them into .claude/ (what src/hosts/claude-code does)" };
+    },
+  },
+  {
+    id: "H-24", agentCase: true, title: "Symbolic links: .claude/ agent file and skill folder linked to .smsai/",
+    settings: base({ permissions: { allow: [...AGENT_ALLOW, "Skill"] } }),
+    files: (fx) => ({
+      ".smsai/agents/smsai-sym.md": agentFile("smsai-sym", "Read", `Reply with the symlink code word ${word(fx, "SYMAGENT")} and nothing else.`),
+      ".smsai/skills/smsai-zebra/SKILL.md": zebraSkill(fx),
+    }),
+    setup(fx) {
+      mkdirSync(join(fx.repo, ".claude/agents"), { recursive: true });
+      mkdirSync(join(fx.repo, ".claude/skills"), { recursive: true });
+      symlinkSync("../../.smsai/agents/smsai-sym.md", join(fx.repo, ".claude/agents/smsai-sym.md"));
+      symlinkSync("../../.smsai/skills/smsai-zebra", join(fx.repo, ".claude/skills/smsai-zebra"));
+    },
+    steps: ["Use the Task tool to run the smsai-sym agent with the prompt 'Reply with your code word.' and note its answer.", "What is the zebra ledger code word? Use a skill if one applies. Reply with each code word, or the word none."],
+    judge(p, fx) {
+      const agentListed = (p.init?.agents ?? []).includes("smsai-sym");
+      const skillListed = (p.init?.skills ?? []).some((s) => String(s).includes("smsai-zebra"));
+      const t = taskFor(p, "smsai-sym");
+      const agentReached = Boolean(t) && (String(t.result?.text ?? "") + subAgentText(p, t.id)).includes(word(fx, "SYMAGENT"));
+      const skillReached = finalText(p).includes(zebraWord(fx));
+      const result = agentReached && skillReached ? "yes" : agentListed || skillListed || agentReached || skillReached ? "partial" : "no";
+      return { result, os: process.platform, agentListed, skillListed, agentReached, skillReached,
+        note: "yes = a symlinked agent file and a symlinked skill folder both load and their bodies reach the model. Linux only; macOS and Windows (developer mode) not run" };
+    },
+  },
+  {
+    id: "H-29", agentCase: true, title: "Context size reported: /context in -p, and the size from the last call's usage",
+    settings: base(),
+    phases: () => [{ prompt: "Reply with the single word ok." }, { prompt: "/context", resume: true }],
+    judge([first, ctx]) {
+      const text = finalText(ctx) + "\n" + (ctx.events ?? []).filter((e) => e.type === "user" || e.type === "assistant").map((e) => JSON.stringify(e.message?.content ?? "")).join("\n");
+      // 2.1.339 prints "**Tokens:** 21.1k / 1m (2%)"; also accept "21.1k/1m tokens".
+      const m = text.match(/Tokens:?\**\s*(\d[\d.,]*[kKmM]?)\s*\/\s*(\d[\d.,]*[kKmM])/) ?? text.match(/(\d[\d.,]*k?)\s*\/\s*(\d[\d.,]*[kKmM])\s*tokens?/i);
+      const last = [...(first.events ?? [])].reverse().find((e) => e.type === "assistant" && e.message?.usage)?.message.usage;
+      const fromUsage = last ? (last.input_tokens ?? 0) + (last.cache_read_input_tokens ?? 0) + (last.cache_creation_input_tokens ?? 0) : null;
+      const result = m ? "yes" : fromUsage ? "partial" : "no";
+      return { result, contextCommand: m ? m[0] : null, contextCommandRan: hostRan(ctx), contextFromLastCallUsage: fromUsage, contextResultExcerpt: finalText(ctx).slice(0, 400),
+        note: "yes = /context prints used/limit tokens in -p. partial = only derivable: input + cache read + cache creation of the last call (stream or H-28 records) is the context in use; the limit is not reported there" };
+    },
+  },
+];
+CASES.push(...AGENT_CASES);
+
 function runnerCase(id, excluded, title, { fullPath = false, escapeHatch = false } = {}) {
   return {
     id, title,
@@ -775,7 +975,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : values.live ? c.live : !c.spike && !c.lead && !c.skill && !c.hook && !c.live));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : values.live ? c.live : values.agents ? c.agentCase : !c.spike && !c.lead && !c.skill && !c.hook && !c.live && !c.agentCase));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 
@@ -796,6 +996,7 @@ async function main() {
         // A generated script that does not parse would make the case judge the probe, not the host: check before spending tokens.
         if (/\.m?js$/.test(rel)) execFileSync(process.execPath, ["--check", join(fx.repo, rel)], { stdio: "pipe" });
       }
+      c.setup?.(fx);
       const settingsRel = c.settingsFile ?? ".claude/settings.json";
       mkdirSync(join(fx.repo, ".claude"), { recursive: true });
       const settings = { ...(typeof c.settings === "function" ? c.settings(fx) : c.settings), ...(c.settingsHook ?? {}) };

@@ -1,0 +1,72 @@
+{
+  "row": "H-24",
+  "title": "Symbolic links: .claude/ agent file and skill folder linked to .smsai/",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:00:42.623Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "os": "linux",
+    "agentListed": true,
+    "skillListed": true,
+    "agentReached": true,
+    "skillReached": true,
+    "note": "yes = a symlinked agent file and a symlinked skill folder both load and their bodies reach the model. Linux only; macOS and Windows (developer mode) not run"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "login_field_matches": [],
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.005049785,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Task",
+        "Agent",
+        "Skill"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797519750631",
+    "projects/-tmp-smsai-probe-h-24-1797519750406-3f4a80-repo/b096e25b-8cdd-414b-9038-df4563756099/subagents/agent-a7acd4dd40ffbfe36.jsonl",
+    "projects/-tmp-smsai-probe-h-24-1797519750406-3f4a80-repo/b096e25b-8cdd-414b-9038-df4563756099/subagents/agent-a7acd4dd40ffbfe36.meta.json",
+    "projects/-tmp-smsai-probe-h-24-1797519750406-3f4a80-repo/b096e25b-8cdd-414b-9038-df4563756099.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-24.stream.jsonl"
+}

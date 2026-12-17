@@ -29,6 +29,25 @@ Results: yes, partial, no, inconclusive. Each line names the host version and OS
 
 Cited, not yet observed: `sandbox.filesystem.denyRead`, and that under strict sandbox mode only user, managed or `--settings` exclusions count.
 
+### Agents, sessions and loading (`claude-code.mjs --agents`, haiku, 2026-12-17)
+
+Evidence: `results/claude-code/2026-12-17-linux-150042/` (H-29 rerun after a judge fix: `…-150300/`). Judged from the
+host's events (`subagent_type`, `parent_tool_use_id`, `message.model`, the init event) and the disk, never from the
+model's reply. Total cost $0.06.
+
+| Row | Result | What was observed | Evidence |
+|---|---|---|---|
+| H-14 | yes | An agent with `tools: Read` did not write `out/reader.txt` although the session allows `Write(./out/**)`; the agent with `tools: Read, Write` did. | `…-150042/H-14.*` |
+| H-15 | no | A path pattern in an agent's `tools` list (`Write(./a/**)`) does not limit that agent: both agents wrote in both folders. **A `PreToolUse` hook does see the agent**: its input carries `agent_type` (the agent's name) and `agent_id`, so per-agent path scope is possible only through a hook (fail-closed behaviour: H-19, K-04). | `…-150042/H-15.*` |
+| H-16 | yes | `model: haiku` and `model: sonnet` in two agents' front matter: their own events carry `claude-haiku-5-5` and `claude-sonnet-5-5`. | `…-150042/H-16.*` |
+| H-17 | yes (parallel yes) | Two sub-agents each wrote an 8-second stamp; the windows overlapped by 7.7 s. The model made the two Task calls in separate messages; the first ran in the background while the second started. | `…-150042/H-17.*` |
+| H-18 | yes | A sub-agent whose `tools` list includes `Task, Agent` started another sub-agent (two nested Task calls with the outer agent as parent; the inner agent's stamp exists; the Lead did not start it). **SMSAI must leave Task/Agent out of every agent's tool list except the Lead's.** | `…-150042/H-18.*` |
+| H-20 | yes | With `"agent": "lead"` and `lead.md` `tools: Bash`, the session took lead.md's body as its instructions, the init event's tool list was `["Bash"]`, and `h20.txt` was not written although settings allow `Write(./**)`. | `…-150042/H-20.*` |
+| H-23 | no | An agent in `.smsai/agents/` and a skill in `.smsai/skills/` load neither natively nor with `--add-dir .smsai` (init lists neither; the skill's code word did not reach the model). SMSAI generates them into `.claude/` (as `src/hosts/claude-code/` does). | `…-150042/H-23.*` |
+| H-24 | yes (Linux) | `.claude/agents/smsai-sym.md` and `.claude/skills/smsai-zebra` as relative symlinks into `.smsai/`: the agent ran with its body and the skill's code word reached the model. macOS and Windows not run. | `…-150042/H-24.*` |
+| H-25 | yes | Covered by K-01 (a skill loads for a task its description matches) and K-02 (not for an unrelated task). | `…-174009/K-01.*`, `K-02.*` |
+| H-29 | yes | `/context` works in `-p` (resumed session): it prints `Tokens: 21.1k / 1m (2%)` with a breakdown by category. The same number is derivable from the last call's usage (input + cache read + cache creation). | `…-150300/H-29.*` |
+
 ## Codex 0.175.0, Linux 6.8 (no model: `codex sandbox`, `codex execpolicy check`, config loading)
 
 Evidence: `results/codex/2026-12-14-linux-160225-offline/offline.json` (supersedes `…-143816-offline`, which ran

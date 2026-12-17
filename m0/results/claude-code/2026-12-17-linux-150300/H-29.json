@@ -1,0 +1,76 @@
+{
+  "row": "H-29",
+  "title": "Context size reported: /context in -p, and the size from the last call's usage",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:03:00.114Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "contextCommand": "Tokens:** 21k / 1m",
+    "contextCommandRan": true,
+    "contextFromLastCallUsage": 21045,
+    "contextResultExcerpt": "## Context Usage\n\n**Model:** claude-haiku-5-5  \n**Tokens:** 21k / 1m (2%)\n\n### Estimated usage by category\n\n| Category | Tokens | Percentage |\n|----------|--------|------------|\n| System prompt | 3.4k | 0.3% |\n| System tools | 9k | 0.9% |\n| System tools (deferred) | 15.6k | 1.6% |\n| Skills | 6.5k | 0.6% |\n| Messages | 2.1k | 0.2% |\n| Free space | 946k | 94.6% |\n| Autocompact buffer | 33k | 3.3% |\n",
+    "note": "yes = /context prints used/limit tokens in -p. partial = only derivable: input + cache read + cache creation of the last call (stream or H-28 records) is the context in use; the limit is not reported there"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "login_field_matches": [],
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "phases": [
+    {
+      "code": 0,
+      "signal": null,
+      "killed_early": false
+    },
+    {
+      "code": 0,
+      "signal": null,
+      "killed_early": false
+    }
+  ],
+  "cost_usd": 0.00473522,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    "backups/.claude.json.backup.1797519780285",
+    "projects/-tmp-smsai-probe-h-29-1797519780116-7fe64b-repo/27dec778-0341-46c2-b6ac-c23f20a7df1c.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-150300/H-29.stream.jsonl"
+}

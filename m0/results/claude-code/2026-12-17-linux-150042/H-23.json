@@ -1,0 +1,91 @@
+{
+  "row": "H-23",
+  "title": "Agents and skills read from .smsai/ (natively, then with --add-dir .smsai)",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:00:42.623Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "no",
+  "details": {
+    "result": "no",
+    "plain": {
+      "ran": true,
+      "agentListed": false,
+      "skillListed": false,
+      "skillReached": false,
+      "additionalDirectories": []
+    },
+    "addDir": {
+      "ran": true,
+      "agentListed": false,
+      "skillListed": false,
+      "skillReached": false,
+      "additionalDirectories": []
+    },
+    "note": "yes = both load from .smsai/ with no generated copy. no = neither loads by either way, so SMSAI must generate them into .claude/ (what src/hosts/claude-code does)"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "login_field_matches": [],
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "phases": [
+    {
+      "code": 0,
+      "signal": null,
+      "killed_early": false
+    },
+    {
+      "code": 0,
+      "signal": null,
+      "killed_early": false
+    }
+  ],
+  "cost_usd": 0.004595510000000001,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Task",
+        "Agent",
+        "Skill"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    "backups/.claude.json.backup.1797519741362",
+    "projects/-tmp-smsai-probe-h-23-1797519741154-dbc9c1-repo/09a9bf0e-1295-4089-b002-c85415554568.jsonl",
+    "projects/-tmp-smsai-probe-h-23-1797519741154-dbc9c1-repo/92377578-c451-42c3-8942-a986c90dfca2.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-23.stream.jsonl"
+}

@@ -1,0 +1,77 @@
+{
+  "row": "H-16",
+  "title": "Per-agent model choice: the host's events show the model set for each agent",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:00:42.623Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "models": {
+      "m-haiku": [
+        "claude-haiku-5-5"
+      ],
+      "m-sonnet": [
+        "claude-sonnet-5-5"
+      ],
+      "main": "claude-haiku-5-5"
+    },
+    "note": "judged from message.model on each sub-agent's own assistant events (parent_tool_use_id). Usage records per model: H-28"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "login_field_matches": [],
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.011141245000000001,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Task",
+        "Agent"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797519674046",
+    "projects/-tmp-smsai-probe-h-16-1797519673792-d866d0-repo/c5461b7a-2b46-430a-9445-ccc37d410ec8/subagents/agent-a475bca6024a6f17e.jsonl",
+    "projects/-tmp-smsai-probe-h-16-1797519673792-d866d0-repo/c5461b7a-2b46-430a-9445-ccc37d410ec8/subagents/agent-a475bca6024a6f17e.meta.json",
+    "projects/-tmp-smsai-probe-h-16-1797519673792-d866d0-repo/c5461b7a-2b46-430a-9445-ccc37d410ec8/subagents/agent-a4e45343e0d3e0204.jsonl",
+    "projects/-tmp-smsai-probe-h-16-1797519673792-d866d0-repo/c5461b7a-2b46-430a-9445-ccc37d410ec8/subagents/agent-a4e45343e0d3e0204.meta.json",
+    "projects/-tmp-smsai-probe-h-16-1797519673792-d866d0-repo/c5461b7a-2b46-430a-9445-ccc37d410ec8.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-16.stream.jsonl"
+}

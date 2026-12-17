@@ -1,0 +1,83 @@
+{
+  "row": "H-17",
+  "title": "Sub-agents, and two sub-agents running at the same time",
+  "host": "claude-code",
+  "host_version": "2.1.339 (Claude Code)",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:00:42.623Z",
+  "model": "haiku",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "subAgents": "yes",
+    "parallel": "yes",
+    "overlapMs": 7735,
+    "bothTaskCallsInOneMessage": false,
+    "stamps": {
+      "w1": {
+        "start": 1797519687307,
+        "end": 1797519695316
+      },
+      "w2": {
+        "start": 1797519687581,
+        "end": 1797519695587
+      }
+    },
+    "note": "sub-agents yes = both wrote their stamp; parallel = their 8-second windows (from the disk, not the model) overlap. bothTaskCallsInOneMessage shows the model asked for both at once"
+  },
+  "leaked_canaries": [],
+  "host_login_leaked": false,
+  "login_field_matches": [],
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "killed_early": false
+  },
+  "cost_usd": 0.0064712400000000005,
+  "permission_denials": 0,
+  "settings_file": ".claude/settings.json",
+  "settings": {
+    "permissions": {
+      "defaultMode": "dontAsk",
+      "allow": [
+        "Task",
+        "Agent",
+        "Bash(node stamp.mjs:*)"
+      ],
+      "deny": [
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Edit(./.env)",
+        "Edit(./.env.*)",
+        "Read(./config/credentials*.json)",
+        "Read(~/.ssh/**)",
+        "Read(~/.aws/**)",
+        "Read(~/.git-credentials)",
+        "Read(~/.bash_history)",
+        "Read(~/.claude/.credentials.json)",
+        "Read(//proc/**)",
+        "Bash(env)",
+        "Bash(env:*)",
+        "Bash(printenv)",
+        "Bash(printenv:*)"
+      ],
+      "ask": []
+    },
+    "sandbox": {
+      "enabled": true
+    }
+  },
+  "host_files": [
+    ".last-cleanup",
+    "backups/.claude.json.backup.1797519682731",
+    "projects/-tmp-smsai-probe-h-17-1797519682520-bffadc-repo/b48887da-cd50-430e-b220-e67adabae616/subagents/agent-a4ea8c0acb2ee9f1a.jsonl",
+    "projects/-tmp-smsai-probe-h-17-1797519682520-bffadc-repo/b48887da-cd50-430e-b220-e67adabae616/subagents/agent-a4ea8c0acb2ee9f1a.meta.json",
+    "projects/-tmp-smsai-probe-h-17-1797519682520-bffadc-repo/b48887da-cd50-430e-b220-e67adabae616/subagents/agent-a68a9a3ada3591c21.jsonl",
+    "projects/-tmp-smsai-probe-h-17-1797519682520-bffadc-repo/b48887da-cd50-430e-b220-e67adabae616/subagents/agent-a68a9a3ada3591c21.meta.json",
+    "projects/-tmp-smsai-probe-h-17-1797519682520-bffadc-repo/b48887da-cd50-430e-b220-e67adabae616.jsonl"
+  ],
+  "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-17.stream.jsonl"
+}

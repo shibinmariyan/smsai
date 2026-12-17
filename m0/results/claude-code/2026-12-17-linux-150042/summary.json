@@ -1,0 +1,102 @@
+[
+  {
+    "row": "H-14",
+    "title": "Per-agent tool lists: a read-only agent cannot write, a write agent can",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.007943915000000001,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-14.stream.jsonl"
+  },
+  {
+    "row": "H-15",
+    "title": "Per-agent path scope: tool patterns in an agent's `tools` list, and what a PreToolUse hook sees of the agent",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.006493505,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-15.stream.jsonl"
+  },
+  {
+    "row": "H-16",
+    "title": "Per-agent model choice: the host's events show the model set for each agent",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.011141245000000001,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-16.stream.jsonl"
+  },
+  {
+    "row": "H-17",
+    "title": "Sub-agents, and two sub-agents running at the same time",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0064712400000000005,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-17.stream.jsonl"
+  },
+  {
+    "row": "H-18",
+    "title": "A sub-agent starting another sub-agent",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.011775265,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-18.stream.jsonl"
+  },
+  {
+    "row": "H-20",
+    "title": "The main session as a named agent (lead) with its own tool list",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0019905,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-20.stream.jsonl"
+  },
+  {
+    "row": "H-23",
+    "title": "Agents and skills read from .smsai/ (natively, then with --add-dir .smsai)",
+    "result": "no",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.004595510000000001,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-23.stream.jsonl"
+  },
+  {
+    "row": "H-24",
+    "title": "Symbolic links: .claude/ agent file and skill folder linked to .smsai/",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.005049785,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-24.stream.jsonl"
+  },
+  {
+    "row": "H-29",
+    "title": "Context size reported: /context in -p, and the size from the last call's usage",
+    "result": "partial",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00475882,
+    "evidence": "m0/results/claude-code/2026-12-17-linux-150042/H-29.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]
