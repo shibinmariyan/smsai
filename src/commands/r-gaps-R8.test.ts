@@ -50,7 +50,7 @@ test("R8: abort abandons the run with one command and leaves the agents' changes
   assert.equal(existsSync(join(fx.dir, ".smsai/runs/run-T-0001")), false);
 });
 
-test("R8: `smsai abort --discard` restores only the files the ledger lists, from the base commit", { todo: "R8: `smsai abort --discard` is not implemented (abort ignores or rejects the flag; the listed file is not restored)" }, async () => {
+test("R8: `smsai abort --discard` restores only the files the ledger lists, from the base commit", async () => {
   const { fx } = await started("small");
   await lldDone(fx);
   await approveDoc(fx, "LLD-000001");

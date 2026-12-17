@@ -47,7 +47,7 @@ test("R48: a check that exits while its child keeps running leaves no child proc
   assert.ok(await waitDead(await pidOf(pidFile)), "the orphaned child is still running");
 });
 
-test("R48: a cancelled runner (SIGTERM to the smsai process during a check) leaves no child process behind", { todo: "R48: runCheck starts the check in a detached process group and has no SIGTERM/SIGINT handler, so cancelling the runner leaves the check and its child running" }, async () => {
+test("R48: a cancelled runner (SIGTERM to the smsai process during a check) leaves no child process behind", async () => {
   const dir = tempDir();
   const pidFile = join(dir, "grandchild.pid");
   const { spawn } = await import("node:child_process");
@@ -67,7 +67,7 @@ await runCheck({ projectDir: ${JSON.stringify(dir)}, runDir: ${JSON.stringify(di
   assert.ok(gone, `the check's child ${pid} survived the runner being cancelled`);
 });
 
-test("R48: a log far past any sensible limit makes `smsai doctor` or `smsai status` warn about log size", { todo: "R48: no log-size warning exists; with a 300 MB audit log neither `doctor` nor `status` mentions the log size (the plan names no limit; none is implemented)" }, async () => {
+test("R48: a log far past any sensible limit makes `smsai doctor` or `smsai status` warn about log size", async () => {
   const fx = fixture();
   assert.equal((await fx.cli("setup")).code, 0);
   mkdirSync(join(fx.dir, ".smsai/logs"), { recursive: true });

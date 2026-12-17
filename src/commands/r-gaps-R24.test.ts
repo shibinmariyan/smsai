@@ -47,7 +47,7 @@ test("R24: with the ask rule for `init --confirm` removed, `smsai doctor` report
   assert.match(d.out, /init --confirm/);
 });
 
-test("R24: with the ask rule removed (and committed), `smsai run start` refuses to start", { todo: "R24: `run start` does not check that the ask rule for decision commands is present (the plan: the run refuses to start)" }, async () => {
+test("R24: with the ask rule removed (and committed), `smsai run start` refuses to start", async () => {
   const { fx, plan } = await started("small", false);
   const f = join(fx.dir, ".claude/settings.json");
   const s = JSON.parse(readFileSync(f, "utf8")) as { permissions: { ask: string[] } };

@@ -45,7 +45,7 @@ test("R3: every role agent can read, search and list project files", async () =>
   }
 });
 
-test("R3: `smsai policy explain read <project file>` does not say deny", { todo: "R3: `policy explain read src/index.js` answers deny (default-deny: nothing allows it); reading ordinary project files is not denied by the plan" }, async () => {
+test("R3: `smsai policy explain read <project file>` does not say deny", async () => {
   const { fx } = await settingsOf();
   const r = await fx.cli("policy", "explain", "read", "src/index.js");
   assert.equal(r.code, 0, r.out + r.err);

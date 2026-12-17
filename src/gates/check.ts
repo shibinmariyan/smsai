@@ -176,6 +176,7 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      detach();
       resolve({ ...r, timedOut });
     };
     const killGroup = (sig: NodeJS.Signals): void => {
@@ -185,6 +186,22 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
         /* already gone */
       }
     };
+    // Cancelling the runner (SIGTERM, SIGINT, SIGHUP) or exiting early must not leave the check or its children (R48):
+    // stop the whole process group, then let the signal take its usual effect.
+    const onSignal = (sig: NodeJS.Signals): void => {
+      killGroup("SIGKILL");
+      detach();
+      process.kill(process.pid, sig);
+    };
+    const onExit = (): void => killGroup("SIGKILL");
+    const SIGNALS: NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
+    const handlers = SIGNALS.map((sig) => [sig, () => onSignal(sig)] as const);
+    for (const [sig, h] of handlers) process.on(sig, h);
+    process.on("exit", onExit);
+    function detach(): void {
+      for (const [sig, h] of handlers) process.off(sig, h);
+      process.off("exit", onExit);
+    }
     const timer = setTimeout(() => {
       timedOut = true;
       killGroup("SIGTERM");

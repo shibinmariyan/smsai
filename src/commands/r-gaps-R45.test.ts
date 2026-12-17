@@ -27,13 +27,13 @@ test("R45: another task's approval cannot be used for this task's request", asyn
   assert.match(r.out, /never shown at this hash/);
 });
 
-test("R45: replaying an approval already used by a started run is refused", { todo: "R45: `smsai approve plan T-0001 --hash <same>` after the run started returns exit 0 (Approved plan ...) again; the approval is not consumed" }, async () => {
+test("R45: replaying an approval already used by a started run is refused", async () => {
   const { fx, plan } = await started("small");
   const r = await fx.cli("approve", "plan", "T-0001", "--hash", plan, "--tier", "small");
   assert.equal(r.code, 1, r.out);
 });
 
-test("R45: approving after a policy change since the view is refused", { todo: "R45: `smsai approve plan` succeeds after .smsai/policy.json changed between approval-view and approve; the approval is not bound to the policy it was shown under" }, async () => {
+test("R45: approving after a policy change since the view is refused", async () => {
   const { fx } = await started("small", false);
   const v = await fx.cliIn("# plan C\n", "approval-view", "plan", "T-0001");
   const h = hashOf(v.out);

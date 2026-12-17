@@ -1,5 +1,6 @@
 // Runner commands (plan section 2 and section 8 item 9; names match `RUNNER_ALLOW` in src/hosts/claude-code/settings.ts).
 // Each prints the catalog message and exits 1 on a refusal, listing the problems.
+import { logSizeWarning } from "../core/log-size.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { verifyLog, logDir } from "../core/audit-log.ts";
@@ -8,6 +9,7 @@ import {
   abortTask, acceptHandoff, addTask, getStatus, loadTasks, replanRun, resumeRun, reportBlocker, runStart, stageStart, taskEventCommand,
   type PlanProfile, type TaskEvent,
 } from "../run/index.ts";
+import { runStartRefusal } from "./prerun.ts";
 import { approvedPlanRecord, approvedPlanTier, FULL_HASH, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
 
 const NO_PROFILE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
@@ -26,11 +28,13 @@ export const status: Handler = (args, io) => {
   const { values } = parse(args, {});
   const project = projectDirOf(values);
   const s = getStatus(runnerContext(io, project, "smsai status"));
+  const logWarning = logSizeWarning(project);
   if (values.json) {
-    io.out(JSON.stringify(s, null, 2));
+    io.out(JSON.stringify(logWarning ? { ...s, logWarning } : s, null, 2));
     return s.integrity.ok ? 0 : 1;
   }
   io.out(s.message.text);
+  if (logWarning) io.out(logWarning);
   for (const p of s.integrity.problems) io.out(`  ${p.at ? `${p.at}: ` : ""}${p.message}`);
   if (s.activeRun) io.out(s.activeRun.tracker.trimEnd());
   for (const t of [...s.waiting, ...s.queued]) io.out(`  ${t.id}: ${t.status}: ${t.request.slice(0, 80)}`);
@@ -92,6 +96,8 @@ export const runCmd: Handler = (args, io) => {
     }
     let profile = NO_PROFILE;
     if (values.profile) profile = parseJson(values.profile, "--profile") as PlanProfile;
+    const blocked = runStartRefusal(io, project);
+    if (blocked) return print(io, values.json, blocked);
     const r = runStart(runnerContext(io, project, "smsai run start"), {
       task, tier, planHash, profile,
     });
@@ -166,8 +172,8 @@ export const handoff: Handler = (args, io) => {
 };
 
 export const abort: Handler = (args, io) => {
-  const { values, positionals } = parse(args, {});
-  return print(io, values.json, abortTask(runnerContext(io, projectDirOf(values), "smsai abort"), requireArg(positionals[0], "task id")));
+  const { values, positionals } = parse(args, { discard: { type: "boolean" } });
+  return print(io, values.json, abortTask(runnerContext(io, projectDirOf(values), "smsai abort"), requireArg(positionals[0], "task id"), { discard: values.discard === true }));
 };
 
 export const log: Handler = (args, io) => {

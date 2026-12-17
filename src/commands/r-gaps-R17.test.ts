@@ -30,7 +30,7 @@ test("R17: with that organisation file in place, a push is still decided as deni
   assert.match(r.out, /^deny: decided by core \(core-protection-P3\)/);
 });
 
-test("R17: an organisation file that allows push stops `smsai run start`", { todo: "R17: `smsai run start` starts the run although the organisation policy allows `git push` (no run-start check of the layers)" }, async () => {
+test("R17: an organisation file that allows push stops `smsai run start`", async () => {
   const { fx, plan } = await started("small", false);
   orgFile(fx.env["SMSAI_HOME"]!, PUSH);
   const r = await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", plan);

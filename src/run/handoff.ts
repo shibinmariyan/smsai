@@ -7,7 +7,7 @@ import { isSecretPath, resolveInside, safeRelative } from "./inputs.ts";
 import type { Problem } from "./types.ts";
 
 export const CONTROL_SCHEMA_VERSION = 1;
-export const OUTCOMES = ["done", "pass", "fail", "blocked"] as const;
+export const OUTCOMES = ["done", "pass", "fail", "blocked", "needs-design"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export interface Citation {

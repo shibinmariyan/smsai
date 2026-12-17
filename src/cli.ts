@@ -8,6 +8,7 @@ import { ConfigError } from "./config/index.ts";
 import { UsageError, packageVersion, type Handler, type Io } from "./commands/common.ts";
 import { approve, accept, skip } from "./commands/decide.ts";
 import { init } from "./commands/init.ts";
+import { dbRead } from "./commands/db-read.ts";
 import { abort, handoff, log, runCmd, stage, status, task, tasks } from "./commands/run.ts";
 import { setup, sync, uninstall, doctor } from "./commands/setup.ts";
 import { approvalViewCmd, check, nextId, prDoc, question, reindex } from "./commands/misc.ts";
@@ -33,7 +34,7 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   approval-view <doc id|path> | plan <task> (plan text on stdin) | flags <attempt> --record <f>
   approve <doc id> --hash <sha256> | plan <task> --hash <sha256> --tier <t> | flags <attempt> --hash <sha256>
   approve assumption <document path>#<A-id> --hash <sha256>   (hash and ref as approval-view <document> prints them)
-  skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task>
+  skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task> [--discard]
   commit --title <line> --summary <text> --test <text> [--base <branch>] [--ticket <id>] [--notes <text>] [--type <t>]
   next-id <BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG>   (allocates the next document id)
   question add <text> [--priority p] [--blocks a,b]      reindex      pr-doc --title .. --summary .. --test .. --base <branch>
@@ -52,11 +53,12 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   skill suggest | confirm --hash <h> | check <path> | add <path> --role <r> --hash <h> | remove <name> [--role <r>] | list
   upgrade [--hash <view hash>]   (the user's decision: without --hash it shows the version change, migrated files, host-file diff and pack policy changes; with it, applies that view)
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
+  db-read <request-id> --query <q>   (the user's decision: runs one approved database read; prints the row count and result path only)
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
-  approve, skip, accept, abort, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
+  approve, skip, accept, abort, "db-read": dbRead, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
 };
 
 function readStdin(): string {
@@ -68,7 +70,9 @@ export async function main(argv: string[], out: (s: string) => void = console.lo
   const io: Io = { out, err, env, stdin };
   const [cmd, ...rest] = argv;
   try {
-    if (cmd === "--version" || argv.includes("--version")) {
+    // Only before `--`: after it the words belong to a command the user asked `smsai check` to run (`check -- node --version`).
+    const dd = argv.indexOf("--");
+    if (cmd === "--version" || (dd < 0 ? argv : argv.slice(0, dd)).includes("--version")) {
       out(packageVersion());
       return 0;
     }

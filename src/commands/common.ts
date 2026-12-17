@@ -136,7 +136,7 @@ export function loadTeam(projectDir: string): TeamConfig {
 // ---- approval records ----------------------------------------------------------------------------------------
 
 interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; tier?: string; by: string; at: string }
-interface ShownRecord { subject: string; ref: string; sha256: string; at: string }
+interface ShownRecord { subject: string; ref: string; sha256: string; at: string; /** Policy in force when a plan or flag view was shown (R45); an approval after a change is refused. */ policy?: string }
 interface ApprovalsFile { schema: 1; approvals: ApprovalRecord[]; shown: ShownRecord[] }
 
 /** Plan section 8, item 11: `~/.smsai/approvals/<project>.json`, written only by `smsai approve` and `approval-view`. */
@@ -151,15 +151,24 @@ function readApprovals(file: string): ApprovalsFile {
   return v;
 }
 
-export function recordShown(io: Io, projectDir: string, rec: Omit<ShownRecord, "at">, at: Date): void {
+/** What a plan or flags approval is bound to: the project policy file and the organisation file, as bytes (R45). */
+export function policyStamp(io: Io, projectDir: string): string {
+  const h = createHash("sha256");
+  for (const f of [join(projectDir, ".smsai", "policy.json"), join(smsaiHome(io), "org", "policy.json")]) h.update(existsSync(f) ? readFileSync(f) : "(none)").update("\0");
+  return h.digest("hex");
+}
+const POLICY_BOUND = new Set(["plan", "flags"]);
+
+export function recordShown(io: Io, projectDir: string, rec: Omit<ShownRecord, "at" | "policy">, at: Date): void {
   const file = approvalsPath(io, projectDir);
   const f = readApprovals(file);
-  f.shown.push({ ...rec, at: at.toISOString() });
+  f.shown.push({ ...rec, at: at.toISOString(), ...(POLICY_BOUND.has(rec.subject) ? { policy: policyStamp(io, projectDir) } : {}) });
   writeJsonAtomic(file, f);
 }
 
 export function wasShownRecord(io: Io, projectDir: string, subject: string, ref: string, hash: string): boolean {
-  return readApprovals(approvalsPath(io, projectDir)).shown.some((s) => s.subject === subject && s.ref === ref && s.sha256 === hash);
+  const stamp = POLICY_BOUND.has(subject) ? policyStamp(io, projectDir) : null;
+  return readApprovals(approvalsPath(io, projectDir)).shown.some((s) => s.subject === subject && s.ref === ref && s.sha256 === hash && (s.policy === undefined || s.policy === stamp));
 }
 
 /** The tier the user approved with a plan (`approve plan <task> --tier <t>`), `undefined` when the plan was approved without one; `null` when no approval exists. */

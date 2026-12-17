@@ -38,6 +38,14 @@ export interface AssumptionNaming {
   hash(a: { id: string; text?: string; affects?: string; confirm?: string }): string;
 }
 
+/** R61: a "<Name> <version>" claim in the body that no lockfile, manifest or linked documentation backs. Shown as an assumption; not accept-able, the author must source it or declare it. */
+export interface VersionClaim {
+  line: number;
+  name: string;
+  version: string;
+  text: string;
+}
+
 export interface ApprovalView {
   path: string;
   id: string | null;
@@ -54,12 +62,48 @@ export interface ApprovalView {
   markers: Marker[];
   /** The `assumptions` of the front matter (R61). `ref` and `hash` are set when the caller says how to name and hash them; the user accepts one with `smsai approve assumption <ref> --hash <hash>`. */
   assumptions: AssumptionView[];
+  /** Version claims in the body with no lockfile, manifest or documentation source (R61). */
+  versionClaims: VersionClaim[];
   /** Null when no earlier version was given; `truncated` when the documents were too large to diff. */
   diff: { changes: DiffLine[]; truncated: boolean } | null;
 }
 
 const ID_RE = /\b(?:BR-[A-Z][A-Z0-9]*-\d{3,}(?:\.AC\d+)?|FEAT-\d+|Q-\d{3,}|(?:BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG)-\d{6})\b/g;
 const MARKER_RE = /\[ASSUMPTION\]|\[UNKNOWN\]|⚠\s*To confirm/gi;
+// A capitalised name followed by a version: "React 19", "Express v5.1", "PostgreSQL 16.2". Words that are not products are skipped.
+const VERSION_RE = /\b([A-Z][A-Za-z0-9.+#-]*)\s+v?(\d+(?:\.\d+){0,2})\b/g;
+const NOT_A_PRODUCT = /^(?:section|step|phase|round|page|table|figure|line|lines|day|days|week|weeks|task|tasks|option|level|tier|item|part|chapter|row|rule|rules|version|release|stage|case|test|tests|item|point|criterion|criteria|question|release|sprint|milestone|annex|appendix|top|max|min|up|about|over|under|at|of|in|on|for|to|and|or|the|a|an)$/i;
+const SOURCE_FILES = ["package.json", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "requirements.txt", "poetry.lock", "Pipfile.lock", "pyproject.toml", "composer.json", "composer.lock", "go.mod", "go.sum", "Cargo.toml", "Cargo.lock", "Gemfile.lock", "pom.xml", "build.gradle"];
+
+/** Version claims of `lines` that neither a project lockfile/manifest naming the product and version, nor a link on the same line, supports. */
+function unsourcedVersionClaims(lines: Line[], projectDir: string | undefined): VersionClaim[] {
+  const sources = (projectDir ? SOURCE_FILES : []).flatMap((f) => {
+    try {
+      return [readFileSync(join(projectDir!, f), "utf8").toLowerCase()];
+    } catch {
+      return [];
+    }
+  });
+  const seen = new Set<string>();
+  const out: VersionClaim[] = [];
+  lines.forEach(({ text, fenced }, i) => {
+    if (fenced || /^\s*#{1,6}\s/.test(text) || /https?:\/\//i.test(text)) return;
+    for (const m of text.matchAll(VERSION_RE)) {
+      const name = m[1]!;
+      const version = m[2]!;
+      if (NOT_A_PRODUCT.test(name) || /^(?:BR|FEAT|Q|BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG|AC|R|D|M)-?$/.test(name)) continue;
+      const lower = name.toLowerCase();
+      const major = version.split(".")[0]!;
+      const backed = sources.some((src) => src.split("\n").some((l) => l.includes(lower) && new RegExp(`(?:^|[^\\d])${major}(?:[^\\d]|$)`).test(l.slice(l.indexOf(lower) + lower.length))));
+      const key = `${lower} ${version}`;
+      if (backed || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ line: i + 1, name, version, text: text.trim() });
+    }
+  });
+  return out;
+}
+
 const MAX_DIFF_CELLS = 25_000_000;
 
 interface Line {
@@ -133,7 +177,7 @@ function lineDiff(a: string[], b: string[]): { changes: DiffLine[]; truncated: b
 }
 
 /** Build the view of one document. `lastShownBody` is the body of the version last shown to the user, if any. */
-export function approvalView(docPath: string, lastShownBody?: string, naming?: AssumptionNaming): ApprovalView {
+export function approvalView(docPath: string, lastShownBody?: string, naming?: AssumptionNaming, projectDir?: string): ApprovalView {
   const doc = parseDocument(readFileSync(docPath, "utf8"), docPath);
   const lines = linesOf(doc.body);
   const headings: ApprovalView["headings"] = [];
@@ -170,6 +214,7 @@ export function approvalView(docPath: string, lastShownBody?: string, naming?: A
     openQuestions: sectionItems(lines, /\bopen questions?\b/i),
     markers,
     assumptions,
+    versionClaims: unsourcedVersionClaims(lines, projectDir),
     diff: lastShownBody === undefined ? null : lineDiff(lastShownBody.split(/\r?\n/), doc.body.split(/\r?\n/)),
   };
 }
@@ -191,6 +236,7 @@ export function renderApprovalView(v: ApprovalView): string {
   list("Markers to check (assumptions, unknowns, to confirm)", v.markers.map((m) => `line ${m.line}: ${m.text}`));
   out.push("Assumptions (R61: an assumption nobody confirmed, answered or accepted blocks the stages that build on this document):");
   if (v.assumptions.length === 0) out.push("  (none declared)");
+  for (const c of v.versionClaims) out.push(`  - [undeclared] line ${c.line}: version claim "${c.name} ${c.version}" has no lockfile or documentation source, so it is an assumption: ${c.text}`);
   for (const a of v.assumptions) {
     out.push(`  - ${a.id} [declared ${a.status}${a.evidence ? `: ${a.evidence}` : ""}${a.question ? `: ${a.question}` : ""}]: ${a.text}`);
     if (a.affects) out.push(`      affects: ${a.affects}`);

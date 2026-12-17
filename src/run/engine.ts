@@ -15,6 +15,7 @@ import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from ".
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { traceProblems } from "./trace.ts";
+import { implRewriteProblems, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
 import { verifyUserSkills } from "../skills/user.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
 import { seal } from "./integrity.ts";
@@ -41,6 +42,7 @@ import { refuse, type Ok, type Problem, type Refusal } from "./types.ts";
 import { randomBytes } from "node:crypto";
 import { startedWith } from "../upgrade/check.ts";
 import { recordPersonal, scanStep } from "./personal.ts";
+import { discardFiles, ledgerFiles, type DiscardResult } from "./discard.ts";
 
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const MAX_RECORD_BYTES = 1024 * 1024;
@@ -427,11 +429,11 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     }
 
     // 3. Outcome, blockers and findings fit the stage.
-    const allowed = item.kind === "review" ? ["pass", "fail", "blocked"] : ["done", "blocked"];
+    const allowed = item.kind === "review" ? ["pass", "fail", "blocked"] : def.stages.includes("implementation") ? ["done", "blocked", "needs-design"] : ["done", "blocked"];
     if (!allowed.includes(rec.outcome)) return reject(msg("handoff.rejected.outcome", { stage: attempt.stage, outcome: rec.outcome, allowed: allowed.join(", ") }), []);
     const blockerProblems: Problem[] = [];
     if (rec.outcome === "blocked" && rec.blockers.length === 0) blockerProblems.push({ code: "blockers", at: "blockers", message: "outcome blocked needs at least one blocker" });
-    if (rec.outcome !== "blocked" && rec.blockers.length > 0) blockerProblems.push({ code: "blockers", at: "blockers", message: `blockers are listed but the outcome is ${rec.outcome}` });
+    if (rec.outcome !== "blocked" && rec.outcome !== "needs-design" && rec.blockers.length > 0) blockerProblems.push({ code: "blockers", at: "blockers", message: `blockers are listed but the outcome is ${rec.outcome}` });
     if (blockerProblems.length > 0) return reject(msg("handoff.rejected.blockers", { stage: attempt.stage }), blockerProblems);
     const owners = new Map<string, WorkItem>();
     const findingProblems: Problem[] = [];
@@ -478,6 +480,19 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       else if (!n || !changed.has(n) || !resolveInside(ctx.projectDir, n)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} must exist and be among the changed paths` });
     });
     if (pathProblems.length > 0) return reject(msg("handoff.rejected.path-not-writable", { stage: attempt.stage, first: pathProblems[0]!.at ?? "" }), pathProblems);
+
+    // 5a. R4: a changed file that cannot be read, or a produced document that cannot be parsed, stops the stage.
+    // R34: nobody but the QA Engineer changes the test specification; an IMPL file only grows.
+    const fileProblems = [
+      ...unreadableProblems({ projectDir: ctx.projectDir, changed: rec.changed_paths, produced: rec.produced ?? [] }),
+      ...qaOwnedProblems(rec.changed_paths, attempt.agent, projectLayout(ctx.projectDir).docs, ledger.produced.filter((p) => p.kind === "test-spec" && p.stage !== attempt!.stage).map((p) => p.path)),
+      ...implRewriteProblems(ctx.projectDir, runDir, rec.produced ?? []),
+    ];
+    if (fileProblems.length > 0) {
+      const f = { stage: attempt.stage, first: oneLine(fileProblems[0]!.message, 200) };
+      const code = fileProblems[0]!.code;
+      return reject(code === "not-owner" ? msg("handoff.rejected.not-owner", f) : code === "impl-rewritten" ? msg("handoff.rejected.impl-rewritten", f) : msg("handoff.rejected.unreadable-file", f), fileProblems);
+    }
 
     // 5b. R49: at every stage end the changed files are compared with the plan's stages. A change that needs stages the plan
     // lacks stops the run (the handoff is not accepted); the user re-plans.
@@ -571,7 +586,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     writeFileAtomic(dest, raw);
     const tokens = opts.tokens === undefined ? {} : { tokens: opts.tokens };
     const tr: Transition =
-      rec.outcome === "blocked" ? { type: "block", n: item.n, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) }
+      rec.outcome === "blocked" || rec.outcome === "needs-design" ? { type: "block", n: item.n, reason: (rec.outcome === "needs-design" ? "needs design: " : "") + rec.blockers.map((b) => b.summary).join("; ").slice(0, 260) }
       : rec.outcome === "done" ? { type: "handoff", n: item.n, handoff: rel, ...tokens }
       : { type: "verdict", n: item.n, handoff: rel, verdict: rec.outcome, ...tokens };
     // An implementation attempt for one task row finishes that row; the stage row is done when no task row is left.
@@ -584,7 +599,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       moved = siblings.length === 0 ? transition(rt, runDir, tr) : rowDone;
     } else {
       moved = transition(rt, runDir, tr);
-      if (taskRowN !== undefined && rec.outcome === "blocked" && !("error" in moved)) transition(rt, runDir, { type: "block", n: taskRowN, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) });
+      if (taskRowN !== undefined && (rec.outcome === "blocked" || rec.outcome === "needs-design") && !("error" in moved)) transition(rt, runDir, { type: "block", n: taskRowN, reason: rec.blockers.map((b) => b.summary).join("; ").slice(0, 280) });
     }
     if ("error" in moved) return reject(msg("handoff.rejected.stage-not-running", { stage: attempt.stage, status: moved.error }), []);
     const routed = rec.findings.filter((f) => owners.has(f.id)).map((f) => ({ finding: f.id, owner: f.owner!, stage: owners.get(f.id)!.name }));
@@ -699,6 +714,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     }
   }
   saveLedger(runDir, ledger);
+  snapshotImpl(rt.ctx.projectDir, runDir, rec.produced ?? []);
   ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
   if (rec.outcome === "pass") ev("verdict", { outcome: "pass", detail: { attempt: attempt.id, checks: rec.check_runs.length } });
@@ -719,6 +735,10 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   const base = { attempt: attempt.id, stage: attempt.stage, outcome: rec.outcome, handoff: rel, item: finalItem, routed, reopened, awaitingApproval: awaiting, tasksAdded: taskRows, evidence: (rec.check_runs.length > 0 ? "observed" : "reported") as "observed" | "reported", ...(bugNote ? { bugNote } : {}), ...(personalNote ? { personalDataNote: personalNote } : {}) };
   const p = { stage: attempt.stage, agent: attempt.agent };
 
+  if (rec.outcome === "needs-design") {
+    taskEvent(rt, task.id, "wait-for-user");
+    return { ok: true, message: msg("handoff.needs-design", p), ...base };
+  }
   if (rec.outcome === "blocked") {
     taskEvent(rt, task.id, "wait-for-user");
     return { ok: true, message: msg("handoff.blocked", { ...p, reason: finalItem.reason ?? "" }), ...base };
@@ -827,11 +847,19 @@ function endRun(rt: Runtime, run: string, outcome: "accepted" | "aborted"): { ok
  * The user stops a task. A task with a run gets its final report, then the run folder is removed; the agents' changes, the task
  * branch and any commit stay (plan section 9: "Rejecting or aborting never deletes the task branch or a commit").
  */
-export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; promoted?: string; report?: string }> | Refusal {
+export function abortTask(ctx: RunnerContext, taskId: string, opts: { discard?: boolean } = {}): Ok<{ task: Task; promoted?: string; report?: string; discarded?: DiscardResult }> | Refusal {
   return withRunner(ctx, (rt) => {
     const before = loadTasks(rt.smsaiDir).tasks.find((t) => t.id === taskId);
     const runDir = before?.run ? runDirOf(ctx, before.run) : null;
     let report: string | undefined;
+    // --discard: the ledger's files and the base commit are read before the run folder goes (plan section 9 item 7).
+    let toDiscard: { base: string; files: string[] } | undefined;
+    if (opts.discard && before?.run && runDir && existsSync(join(runDir, "state.json"))) {
+      const led = loadLedger(runDir);
+      const base = led.branch?.base_sha;
+      if (!base) return refuse(msg("run.refused.discard-no-base", { task: taskId }));
+      toDiscard = { base, files: ledgerFiles(runDir, led) };
+    }
     if (before?.run && runDir && existsSync(join(runDir, "state.json")) && ["running", "waiting for user", "waiting for acceptance"].includes(before.status)) {
       const ledger = loadLedger(runDir);
       for (const a of ledger.attempts) if (a.status === "open") a.status = "superseded";
@@ -846,9 +874,14 @@ export function abortTask(ctx: RunnerContext, taskId: string): Ok<{ task: Task; 
       appendEvent(rt.smsaiDir, rt.lock, { event: "run.abort", run: r.task.run, task: taskId }, rt.now);
       if (report && runDir) removeRunFolder(rt.smsaiDir, runDir);
     }
+    const discarded = toDiscard ? discardFiles(ctx.projectDir, toDiscard.base, toDiscard.files) : undefined;
+    if (discarded) appendEvent(rt.smsaiDir, rt.lock, { event: "run.discard", run: r.task.run ?? "", task: taskId, detail: { restored: discarded.restored.length, removed: discarded.removed.length, failed: discarded.failed.length } }, rt.now);
     return {
-      ok: true, message: report ? msg("run.aborted.report", { task: taskId, report }) : msg("run.aborted", { task: taskId }),
-      task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}), ...(report ? { report } : {}),
+      ok: true,
+      message: discarded ? msg("run.aborted.discarded", { task: taskId, restored: String(discarded.restored.length + discarded.removed.length), failed: String(discarded.failed.length) })
+        : report ? msg("run.aborted.report", { task: taskId, report })
+        : msg("run.aborted", { task: taskId }),
+      task: r.task, ...(r.promoted ? { promoted: r.promoted } : {}), ...(report ? { report } : {}), ...(discarded ? { discarded } : {}),
     };
   }, { abortsRun: true });
 }

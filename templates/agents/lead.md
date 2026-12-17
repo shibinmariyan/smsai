@@ -125,6 +125,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.resume.attempt-open`: wait for that attempt's handoff, or start the stage again for a new attempt.
 - `run.resume.all-done`: every row is finished; give the final report and ask the user to accept.
 - `run.aborted`: tell the user the task was aborted and that the agents' changes stay in the working tree.
+- `run.aborted.discarded`: tell the user the task was aborted, how many files were restored, and that unlisted files, the task branch and commits were left alone.
+- `run.refused.discard-no-base`: tell the user `--discard` cannot run for lack of a base commit; offer a plain abort.
 - `run.aborted.report`: tell the user the task was aborted, name the final report, and say the changes, the task branch and any commit stay.
 - `accept.done`: tell the user the task is accepted (PR open) and where the final report is; they push the branch and open the pull request.
 
@@ -164,6 +166,9 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.gates-passed`: trivial tier only. Tell the user the runner gates passed on the staged tree and that this is not a security review or a QA clearance; run `smsai commit` with the PR title, summary and test notes. Never call it cleared.
 - `handoff.verdict-fail`: send the findings to the named owners and rerun the listed reviews afterwards.
 - `handoff.rounds-exceeded`: stop and ask the user how to proceed.
+- `handoff.needs-design`: tell the user the developer found the LLD wrong or incomplete; ask the Architect to update the LLD and ask the user to approve it before the developer resumes.
+- `handoff.rejected.unreadable-file`: report the file; send the handoff back to its author to make it readable or fix its front matter.
+- `handoff.rejected.not-owner`, `handoff.rejected.impl-rewritten`: send the handoff back to its author; a developer never changes the QA Engineer's tests, and a new IMPL round only adds to the end.
 - `handoff.blocked`: report the blocker to the user and wait for the user's decision.
 - `handoff.rejected.unreadable`, `handoff.rejected.schema`: ask the same agent to correct the control record and hand off again.
 - `handoff.rejected.attempt-unknown`: stages start only through the runner; start the stage with `smsai stage start`.
@@ -210,6 +215,9 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 ### Integrity
 
 - `integrity.stopped.approvals`: stop all work. An approval exists that no view the runner printed backs, or that was made before its view. Tell the user what the message says and run `smsai doctor --verify-approvals`; never record an approval or a view yourself. Continue only after the user decides.
+- `integrity.stopped.host`: stop all work. The project policy or the generated host settings were changed during the run. Tell the user which file the message names and run `smsai status`; never edit either file yourself. Continue only after the user decides.
+- `run.refused.host-not-enforced`: the host settings do not make the decision commands ask the user. Tell the user to run `smsai sync` (or `smsai doctor`); never start the run another way.
+- `run.refused.org-policy`: an organisation policy lowers a core protection (for example allows `git push`). Tell the user what the message says; only an admin can fix the organisation file.
 - `integrity.stopped.records`, `integrity.stopped.log`, `integrity.stopped.copy-missing`: stop all work, tell the user what the message says and run `smsai status`; continue only after the user decides.
 - `integrity.resealed`: tell the user the current records are the new baseline and that it was logged.
 

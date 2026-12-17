@@ -15,7 +15,7 @@ test("R15: an allow written straight into .smsai/policy.json is held as a reques
   assert.match(r, /pending requests not approved by you/);
 });
 
-test("R15: a check command added by hand to .smsai/facts.json after the facts were confirmed is refused", { todo: "R15: `smsai check -- node --version` runs a command hand-added to facts.json after confirmation (the confirmed hash is not compared)" }, async () => {
+test("R15: a check command added by hand to .smsai/facts.json after the facts were confirmed is refused", async () => {
   const { fx } = await started("small");
   const fp = join(fx.dir, ".smsai/facts.json");
   const facts = JSON.parse(readFileSync(fp, "utf8")) as { commands: unknown[] };

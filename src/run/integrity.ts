@@ -22,7 +22,11 @@ export interface Anchor {
   /** True from the start of a runner call until it finishes; a kill leaves it set. */
   pending: boolean;
   sealed_at: string;
+  /** SHA-256 of the project policy file and of the generated host settings at the last seal (R44). Absent in a copy older than this check. */
+  host?: HostFingerprint;
 }
+
+export interface HostFingerprint { policy: string; settings: string }
 
 const sha = (buf: Buffer | string): string => createHash("sha256").update(buf).digest("hex");
 
@@ -40,6 +44,16 @@ export function recordFiles(runDir: string): Record<string, string> {
     for (const f of readdirSync(d).sort()) add(`${dir}/${f}`);
   }
   return out;
+}
+
+/** The files whose change during a run stops it (R44): `.smsai/policy.json` and the generated host settings. */
+export function hostFingerprint(ctx: RunnerContext): HostFingerprint {
+  const of = (files: string[]): string => {
+    const h = createHash("sha256");
+    for (const f of files) h.update(f).update(existsSync(join(ctx.projectDir, f)) ? readFileSync(join(ctx.projectDir, f)) : "(none)").update("\0");
+    return h.digest("hex");
+  };
+  return { policy: of([".smsai/policy.json"]), settings: of([".claude/settings.json", ".claude/settings.local.json"]) };
 }
 
 export function anchorPath(ctx: RunnerContext): string {
@@ -104,13 +118,21 @@ export function checkIntegrity(ctx: RunnerContext, activeRun: string | null): In
     }
   }
 
+  const hostProblems: Problem[] = [];
+  if (anchor?.run && anchor.run === activeRun && anchor.host) {
+    const now = hostFingerprint(ctx);
+    if (now.policy !== anchor.host.policy) hostProblems.push({ code: "policy-changed", at: ".smsai/policy.json", message: "the project policy changed since the last runner call" });
+    if (now.settings !== anchor.host.settings) hostProblems.push({ code: "settings-changed", at: ".claude/settings.json", message: "the generated host settings changed since the last runner call" });
+  }
+
   const interrupted = anchor?.pending === true && logProblems.length === 0 && recordProblems.length > 0;
-  const problems = [...logProblems, ...(interrupted ? [] : recordProblems)];
+  const problems = [...logProblems, ...(interrupted ? [] : recordProblems), ...hostProblems];
   if (problems.length === 0) return { ok: true, interrupted, forgiven: interrupted ? recordProblems.length : 0, problems: [] };
 
   let message: RunnerMessage;
   if (logProblems.length > 0) message = msg("integrity.stopped.log", { detail: cap(logProblems.map((p) => p.message)) });
   else if (recordProblems.some((p) => p.code === "copy-missing")) message = msg("integrity.stopped.copy-missing", { run: activeRun ?? "" });
+  else if (recordProblems.length === 0 || interrupted) message = msg("integrity.stopped.host", { what: hostProblems.some((p) => p.code === "policy-changed") ? "project policy" : "host settings", files: cap(hostProblems.map((p) => p.at ?? "")) });
   else message = msg("integrity.stopped.records", { files: cap(recordProblems.map((p) => p.at ?? "")) });
   return { ok: false, interrupted: false, forgiven: 0, problems, message };
 }
@@ -119,7 +141,7 @@ export function checkIntegrity(ctx: RunnerContext, activeRun: string | null): In
 export function markPending(rt: Runtime, run: string | null): void {
   const old = readAnchor(rt.ctx);
   const log = verifyLog(rt.smsaiDir);
-  writeAnchor(rt.ctx, old ? { ...old, pending: true } : { schema: 1, run, files: run ? recordFiles(runDirOf(rt.ctx, run)) : {}, log: { entries: log.entries, head: log.head }, pending: true, sealed_at: rt.now.toISOString() });
+  writeAnchor(rt.ctx, old ? { ...old, pending: true } : { schema: 1, run, files: run ? recordFiles(runDirOf(rt.ctx, run)) : {}, log: { entries: log.entries, head: log.head }, pending: true, sealed_at: rt.now.toISOString(), host: hostFingerprint(rt.ctx) });
 }
 
 /** Write the copy of the records and of the log's head and count. Call after any runner write. */
@@ -132,6 +154,7 @@ export function seal(rt: Runtime, run: string | null): void {
     log: { entries: log.entries, head: log.head },
     pending: false,
     sealed_at: rt.now.toISOString(),
+    host: hostFingerprint(rt.ctx),
   });
 }
 

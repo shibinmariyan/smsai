@@ -113,6 +113,9 @@ export function decide(layers: readonly Layer[], call: Call): Decision {
       return { decision: "allow", layer: layer.name, rule: `allow.${a.list}: ${a.value}`, reason: a.reason, ...(pending.length ? { pending } : {}) };
     }
   }
+  // Plan section 8 item 14, P7: deny by default covers change-making actions. Reading the project is not blocked unless a deny
+  // (core P1 secrets above, or a layer's deny) says so (R3).
+  if (call.kind === "read_paths") return { decision: "allow", layer: "default", rule: "default-read", reason: "reading the project is not denied by default; only secret and protected paths are", ...(pending.length ? { pending } : {}) };
   return { decision: "deny", layer: "default", rule: "default-deny", reason: "nothing allows it", ...(pending.length ? { pending } : {}) };
 }
 

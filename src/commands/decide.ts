@@ -1,6 +1,6 @@
 // Decision commands: `approve`, `skip`, `accept` (plan section 8, item 17). They are on the host's ask list and never
 // allowed, and each carries the decision in its own arguments. An approval counts only for a hash whose view was shown first.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "../docs/frontmatter.ts";
 import { appendEvent } from "../core/audit-log.ts";
@@ -8,9 +8,11 @@ import { TIER_NAMES } from "../config/team.ts";
 import { loadDocuments, parseId, staleApprovals, wasShown, writeApproval, writeReapproval } from "../documents/index.ts";
 import { assumptionHash } from "../run/gating.ts";
 import { resolveInside, safeRelative } from "../run/inputs.ts";
+import { loadLedger } from "../run/attempts.ts";
+import { runIdFor } from "../run/index.ts";
 import { acceptCurrentRecords, acceptTask, skipStage, withRunner, loadTasks } from "../run/index.ts";
 import {
-  addApprovalRecord, cliMessage, docsDirOf, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName,
+  addApprovalRecord, approvalRecords, cliMessage, docsDirOf, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName,
   wasShownRecord, type Handler,
 } from "./common.ts";
 import { activeRun } from "./run.ts";
@@ -34,7 +36,14 @@ export const approve: Handler = (args, io) => {
 
   if (first === "plan" || first === "flags") {
     const ref = requireArg(second, first === "plan" ? "task id" : "attempt id");
-    if (!wasShownRecord(io, project, first, ref, hash)) return print(io, values.json, notShown(`The ${first} of ${ref}`));
+    if (!wasShownRecord(io, project, first, ref, hash)) {
+      const moved = approvalViewPolicyMoved(io, project, first, ref, hash);
+      return print(io, values.json, moved ? refusal("approve.policy-changed", `The policy changed after the ${first} of ${ref} was shown. Show it again with \`smsai approval-view\`; an approval counts only for the policy it was shown under.`) : notShown(`The ${first} of ${ref}`));
+    }
+    // An approval is used once (R45): a plan the run already started with, or applied in a re-plan, is not approved a second time.
+    if (first === "plan" && planAlreadyUsed(project, ref, hash)) {
+      return print(io, values.json, refusal("approve.replayed", `The plan of ${ref} at ${hash.slice(0, 12)} was already used by its run. An approval counts once; a changed plan needs its own view and approval.`));
+    }
     const r = withRunner(ctx, (rt) => {
       const task = first === "plan" ? ref : loadTasks(rt.smsaiDir).tasks.find((t) => t.run !== undefined && ["running", "waiting for user"].includes(t.status))?.id ?? "";
       addApprovalRecord(io, project, { subject: first, ref, sha256: hash, task, ...(first === "plan" && values.tier ? { tier: values.tier } : {}), ...(task ? { run: `run-${task}` } : {}) }, rt.now);
@@ -83,6 +92,23 @@ export const approve: Handler = (args, io) => {
   });
   return print(io, values.json, r);
 };
+
+/** A view of this subject at this hash exists but was shown under another policy (R45). */
+function approvalViewPolicyMoved(io: Parameters<Handler>[1], project: string, subject: string, ref: string, hash: string): boolean {
+  return approvalRecords(io, project).shown.some((s) => s.subject === subject && s.ref === ref && s.sha256 === hash);
+}
+
+/** Did the run of this task start with this plan, or apply it in a re-plan? */
+function planAlreadyUsed(project: string, task: string, hash: string): boolean {
+  const dir = join(project, ".smsai", "runs", runIdFor(task));
+  if (!existsSync(dir)) return false;
+  try {
+    const l = loadLedger(dir);
+    return l.plan_hash === hash || (l.replans ?? []).some((r) => r.plan_hash === hash);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The user approves one policy request for themselves (plan section 8, item 12): an allow added from the chat, or the removal

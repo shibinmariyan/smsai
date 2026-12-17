@@ -14,7 +14,7 @@ function atImplementation() {
   return { fx, run };
 }
 
-test("R4: a handoff that lists a changed file the runner cannot read is refused, naming the file", { todo: "R4: a handoff listing an unreadable changed file (mode 000) is accepted (handoff.accepted-reported)" }, () => {
+test("R4: a handoff that lists a changed file the runner cannot read is refused, naming the file", () => {
   const { fx, run } = atImplementation();
   fx.write("src/a.ts", "export const a = 1;\n");
   fx.write("docs/impl/IMPL-1.md", doc("IMPL-1"));
@@ -29,7 +29,7 @@ test("R4: a handoff that lists a changed file the runner cannot read is refused,
   }
 });
 
-test("R4: a produced document whose front matter cannot be parsed is refused, naming the file", { todo: "R4: an impl-status document with unparseable front matter is accepted (handoff.accepted-reported)" }, () => {
+test("R4: a produced document whose front matter cannot be parsed is refused, naming the file", () => {
   const { fx, run } = atImplementation();
   fx.write("src/a.ts", "export const a = 1;\n");
   fx.write("docs/impl/IMPL-1.md", "---json\n{bad\n---\n# broken\n");

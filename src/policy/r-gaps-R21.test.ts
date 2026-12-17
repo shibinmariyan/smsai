@@ -34,7 +34,7 @@ test("R21: UPDATE and two statements are rejected before anything runs", () => {
   for (const q of ["UPDATE t SET a = 1", "SELECT 1; SELECT 2"]) assert.equal(checkReadQuery(q).ok, false, q);
 });
 
-test("R21: `smsai db-read` exists and refuses a query that differs from the approved request", { todo: "R21: `smsai db-read` is not a CLI command (unknown command, exit 2); the approval gate, the --query comparison, the audit row count and result-file removal have no implementation to run" }, async () => {
+test("R21: `smsai db-read` exists and refuses a query that differs from the approved request", async () => {
   const fx = fixture(SAMPLE_PROJECT);
   const r = await fx.cli("db-read", "--request", "Q-000001", "--query", "SELECT 1");
   assert.notEqual(r.code, 2, `unknown command: ${r.err}`);

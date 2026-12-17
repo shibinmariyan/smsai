@@ -19,7 +19,7 @@ test("R34: a developer handoff that edited the approved LLD is refused (its pinn
   refused(r, "handoff.rejected.inputs-changed");
 });
 
-test("R34: a developer handoff that changes the QA Engineer's test specification is refused or flagged", { todo: "R34: a dev-1 handoff listing docs/tests/TS-1.md (the QA Engineer's file; dev-1 writable_paths is **) is accepted with no flag" }, () => {
+test("R34: a developer handoff that changes the QA Engineer's test specification is refused or flagged", () => {
   const fx = fixture();
   const { run } = startRun(fx);
   approveDoc(fx, lldDone(fx, run));
@@ -30,7 +30,7 @@ test("R34: a developer handoff that changes the QA Engineer's test specification
   assert.ok(!r.ok || /flag|owner|not yours|QA/i.test(r.message.text), `accepted: ${r.message.text}`);
 });
 
-test("R34: a handoff that says the design is wrong stops the task at *needs design*", { todo: "R34: the runner has no needs-design outcome or status; `needs design` exists only as wording in the IMPL template and the developer cards" }, () => {
+test("R34: a handoff that says the design is wrong stops the task at *needs design*", () => {
   const fx = fixture();
   const { run } = startRun(fx);
   approveDoc(fx, lldDone(fx, run));
@@ -41,7 +41,7 @@ test("R34: a handoff that says the design is wrong stops the task at *needs desi
   assert.match(JSON.stringify(r), /needs design/i);
 });
 
-test("R34: rewriting an earlier IMPL entry in a later round fails the stage", { todo: "R34: a second implementation round that rewrites the earlier IMPL entry is accepted (no append-only check on IMPL)" }, async () => {
+test("R34: rewriting an earlier IMPL entry in a later round fails the stage", async () => {
   const fx = fixture();
   const { run } = startRun(fx);
   approveDoc(fx, lldDone(fx, run));
