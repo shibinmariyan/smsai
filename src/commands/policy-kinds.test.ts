@@ -57,6 +57,11 @@ test("policy add: each kind is shown with its strength and whether it tightens o
   const ok = await run(fx, "add", p, "--hash", hashOf(view.out));
   assert.equal(ok.code, 0, ok.out);
   assert.match(ok.out, /5 tightening entries applied, 2 requests pending approval/);
+  // Item 11: the paths reach the host's settings at the next sync, and the output says so.
+  assert.match(ok.out, /run `smsai sync` to add the protected and forbidden paths to the host's settings/);
+  must(await fx.cli("sync"));
+  const hostDeny = (JSON.parse(readFileSync(join(fx.dir, ".claude/settings.json"), "utf8")) as { permissions: { deny: string[] } }).permissions.deny;
+  for (const r of ["Edit(./backend/legal/**)", "Write(./backend/legal/**)", "Read(./data/exports/**)", "Edit(./data/exports/**)"]) assert.ok(hostDeny.includes(r), r);
   const stored = JSON.parse(readFileSync(join(fx.dir, ".smsai/policy.json"), "utf8")) as PolicyFile;
   assert.deepEqual(stored.protected_paths, file.protected_paths);
   assert.deepEqual(stored.check_commands, file.check_commands);

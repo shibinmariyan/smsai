@@ -48,15 +48,46 @@ export interface SettingsInput {
   mode: "committed" | "local";
   /** Absolute project path for `sandbox.filesystem.denyWrite`; added in local mode only (see the choice in the report). */
   absoluteProjectDir?: string;
+  /** Protected and forbidden path patterns from the policy files (`policyPathPatterns`); each becomes deny rules. */
+  pathPolicy?: PathPolicy;
 }
+
+export interface PathPolicy { protected: readonly string[]; forbidden: readonly string[] }
 
 export interface GeneratedSettings {
   entries: Array<Omit<JsonEntrySpec, "file">>;
   /** Writable paths that were not turned into allow rules, with the reason. */
   skippedWritable: Array<{ path: string; reason: string }>;
+  /** Policy path patterns that were not turned into deny rules, with the reason (the runner still enforces them). */
+  skippedPolicyPaths: Array<{ pattern: string; reason: string }>;
 }
 
 const rel = (p: string): string => `./${p}`;
+
+/**
+ * Deny rules for the policy's protected paths (no agent writes them: Edit and Write) and forbidden paths (no agent reads or
+ * writes them: Read, Edit and Write). The runner's `patternCovers` lets a pattern without wildcards cover the folder's
+ * files too, so such a pattern gets a second rule with `/**`. A pattern that cannot be written as a rule is skipped and
+ * reported, never widened: the policy check already refuses paths outside the project, and `(` or `)` would end the rule.
+ */
+export function policyPathDenyRules(pp: PathPolicy): { rules: string[]; skipped: GeneratedSettings["skippedPolicyPaths"] } {
+  const rules: string[] = [];
+  const skipped: GeneratedSettings["skippedPolicyPaths"] = [];
+  const lists: Array<[readonly string[], readonly string[]]> = [[pp.forbidden, ["Read", "Edit", "Write"]], [pp.protected, ["Edit", "Write"]]];
+  for (const [patterns, tools] of lists) {
+    for (const raw of patterns) {
+      const p = raw.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+      const why = !p ? "empty pattern"
+        : /[()\r\n]/.test(p) ? "contains ( ) or a line break, which a host rule cannot hold"
+        : p.startsWith("/") || p.startsWith("~") || p.includes("$") || p.split("/").includes("..") ? "not inside the project"
+        : null;
+      if (why) { skipped.push({ pattern: raw, reason: why }); continue; }
+      const pats = /[*?[]/.test(p) ? [p] : [p, `${p}/**`];
+      for (const t of tools) for (const x of pats) rules.push(`${t}(${rel(x)})`);
+    }
+  }
+  return { rules: [...new Set(rules)], skipped };
+}
 
 export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
   const skipped: GeneratedSettings["skippedWritable"] = [];
@@ -81,6 +112,11 @@ export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
       return [`Edit(${pat})`, `Write(${pat})`];
     }),
   ];
+  // Plan item 11: protected and forbidden paths are "generated into host permission and sandbox settings". Claude Code's
+  // settings reference says Edit and Read deny rules are merged into the sandbox's denyWrite and denyRead, so no separate
+  // sandbox entry is written. NOT YET PROBED here: that a sandboxed shell command is refused on such a glob (m3/PLAN.md).
+  const policyDeny = policyPathDenyRules(input.pathPolicy ?? { protected: [], forbidden: [] });
+  for (const r of policyDeny.rules) if (!deny.includes(r)) deny.push(r);
   const denyWrite = ["./.smsai", ...(input.mode === "local" && input.absoluteProjectDir ? [`${input.absoluteProjectDir}/.smsai`] : [])];
   const entries: GeneratedSettings["entries"] = [
     { path: ["permissions", "defaultMode"], op: "set", value: "dontAsk" },
@@ -94,7 +130,7 @@ export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
     // M0: SMSAI sets this on every host so npm's registry check does not hit the sandbox.
     { path: ["env", "npm_config_update_notifier"], op: "set", value: "false" },
   ];
-  return { entries, skippedWritable: skipped };
+  return { entries, skippedWritable: skipped, skippedPolicyPaths: policyDeny.skipped };
 }
 
 /** The generated allow rules, for `checkClaudeCodeSettings({ generatedAllow })`. */

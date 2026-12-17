@@ -26,6 +26,17 @@ export function protectedPathProblems(layers: readonly Layer[], paths: readonly 
   return out;
 }
 
+/**
+ * Every protected and forbidden path pattern in the given policy files, for the host's settings (plan item 11: "generated
+ * into host permission and sandbox settings"). No user's removal approval is consulted: the generated settings are shared,
+ * so an entry that is in a file is in the settings until it leaves the file. The runner still applies removals per user.
+ */
+export function policyPathPatterns(layers: ReadonlyArray<Pick<Layer, "name" | "policy">>): { protected: string[]; forbidden: string[] } {
+  const bare: Layer[] = layers.map((l) => ({ name: l.name, policy: l.policy }));
+  const values = (kind: "protected_paths" | "forbidden_paths"): string[] => [...new Set(activeEntries(bare, kind).map((e) => e.value))];
+  return { protected: values("protected_paths"), forbidden: values("forbidden_paths") };
+}
+
 export interface RequiredStage { stage: string; reason: string; layer: LayerName }
 export function requiredStages(layers: readonly Layer[]): RequiredStage[] {
   const seen = new Set<string>();

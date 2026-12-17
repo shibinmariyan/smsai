@@ -86,7 +86,10 @@ export const policyChat: Handler = (args: string[], io: Io) => {
       const tight = result.fresh.filter((e) => !e.loosens);
       const loose = result.fresh.filter((e) => e.loosens);
       const out: Outcome = { ok: true, message: cliMessage("policy.added", `policy add: ${tight.length} tightening entr${tight.length === 1 ? "y" : "ies"} applied, ${loose.length} request${loose.length === 1 ? "" : "s"} pending approval${result.skipped ? `, ${result.skipped} already present` : ""}.`) };
-      return print(io, values.json, out, [...tight.map((e) => `  applied ${e.id} ${entryName(e)}: ${e.value}`), ...loose.map((e) => `  request ${e.id} ${entryName(e)}: ${e.value}; approve with: smsai approve request ${e.id} --hash ${e.hash}`)]);
+      // Protected and forbidden paths are also host deny rules, written by `smsai sync`; until then only the runner holds them.
+      const hostPaths = tight.some((e) => e.section === "protected_paths" || e.section === "forbidden_paths")
+        ? ["  run `smsai sync` to add the protected and forbidden paths to the host's settings; until then the runner enforces them at handoff and commit"] : [];
+      return print(io, values.json, out, [...tight.map((e) => `  applied ${e.id} ${entryName(e)}: ${e.value}`), ...loose.map((e) => `  request ${e.id} ${entryName(e)}: ${e.value}; approve with: smsai approve request ${e.id} --hash ${e.hash}`), ...hostPaths]);
     }
     case "remove": {
       const { values, positionals } = parse(rest, {});

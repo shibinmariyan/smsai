@@ -2,7 +2,14 @@ import { parseDocument } from "../../docs/frontmatter.ts";
 import { parseJson } from "../../core/json-file.ts";
 import { assertValid } from "../../config/schema.ts";
 import { AGENTS_SCHEMA, type AgentsFile } from "../../config/team.ts";
-import { CONFIG_PATHS } from "../../config/load.ts";
+import { CONFIG_PATHS, DEFAULT_CONFIG_DIR } from "../../config/load.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { policyPathPatterns } from "../../policy/kinds.ts";
+import type { PolicyFile } from "../../policy/layers.ts";
+
+/** The project's policy file (same path as `POLICY_FILE` in commands/governance.ts, which this module does not import). */
+const POLICY_PATH = ".smsai/policy.json";
 import { SetupError, type Desired, type HostAdapter, type HostContext, type JsonEntrySpec } from "../../setup/index.ts";
 import { agentFile, parseModelMap } from "./agents.ts";
 import { confirmedSourceFolders } from "../../init/source-folders.ts";
@@ -62,6 +69,7 @@ export function generateClaudeCode(ctx: HostContext): Desired {
   ];
   const settingsFile = ctx.mode === "local" ? LOCAL_SETTINGS_FILE : SETTINGS_FILE;
   const s = claudeCodeSettings({
+    pathPolicy: pathPolicyOf(ctx),
     writablePaths: agents.flatMap((a) => a.writable_paths),
     ...(agents.some((a) => a.writable_paths.includes("**")) ? { developerPaths: developerWrites((r) => ctx.read(r)).paths } : {}),
     mode: ctx.mode,
@@ -78,6 +86,20 @@ export function generateClaudeCode(ctx: HostContext): Desired {
     ? [{ file: ctx.mode === "local" ? LOCAL_INSTRUCTION_FILE : INSTRUCTION_FILE, id: "instructions", content: LEAD_IMPORT, style: "html" as const }]
     : [];
   return { files, entries, blocks };
+}
+
+/**
+ * Protected and forbidden paths from the pack's policy and the project's `.smsai/policy.json`. The organisation's policy
+ * (`~/.smsai/org/policy.json`) differs per user, and these settings files are shared or regenerated per project, so its
+ * paths stay with the runner, which enforces every layer at handoff and at the commit gate.
+ */
+function pathPolicyOf(ctx: HostContext): { protected: string[]; forbidden: string[] } {
+  const parse = (text: string | null, file: string): PolicyFile | null => (text === null ? null : (parseJson(text, file) as PolicyFile));
+  const packFile = join(DEFAULT_CONFIG_DIR, "policy.json");
+  return policyPathPatterns([
+    { name: "pack", policy: parse(existsSync(packFile) ? readFileSync(packFile, "utf8") : null, packFile) },
+    { name: "project", policy: parse(ctx.read(POLICY_PATH), POLICY_PATH) },
+  ]);
 }
 
 export const claudeCodeAdapter: HostAdapter = { id: CLAUDE_CODE, generate: generateClaudeCode };

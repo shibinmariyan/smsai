@@ -304,11 +304,20 @@ Mechanics:
 | Check-command timeout | `runGateCheck` uses `spawnSync` with a timeout, which ends the command but not processes it started; the R48 checks end the whole process group | Open (review 2026-12-17): move gate checks onto the R48 runner, which needs an async handoff step |
 | Protected path scope | Hits are from any layer; the pack and organisation entries need no approval | Plan item 11 (any explicit deny from any layer) |
 
+Host settings for protected and forbidden paths (2026-12-17):
+
+| Item | Behaviour | Source |
+|---|---|---|
+| Rules | A protected path becomes `Edit(./p)` and `Write(./p)` deny rules; a forbidden path also `Read(./p)`. A pattern without wildcards gets a second rule `./p/**`, as `patternCovers` lets it cover the files under it. A pattern with `(`, `)`, a line break, `$`, `~`, `..` or a leading `/` is skipped (`skippedPolicyPaths`), never widened | Plan line 746: "Generated into host permission and sandbox settings" |
+| Layers | The pack's policy and `.smsai/policy.json`, every entry in the files. No user's removal approval is consulted: the settings file is shared (committed mode) or per project, so it must not depend on who ran `sync`. The organisation's policy (`~/.smsai/org/policy.json`, per user) is not written to host settings | Choice: deterministic generated files. The runner still applies all three layers and per-user removals |
+| Sandbox | No separate `sandbox.filesystem` entries. Claude Code's settings reference says Edit and Read deny rules are merged into the sandbox's `denyWrite` and `denyRead` | Documented, **not probed** (below) |
+| When | `smsai setup` and `smsai sync` write them; `smsai policy add` of a protected or forbidden path prints "run `smsai sync`"; doctor's install check lists each missing rule as missing until sync; a path removed from the file leaves the settings at the next sync, and the user's own deny rules stay | Existing reconcile path; tests in `src/hosts/claude-code/policy-paths.test.ts` and `src/commands/policy-kinds.test.ts` |
+
 Not done (open):
-- Host settings: protected and forbidden paths, like the existing deny lists, are not generated into the host's permission and sandbox settings (the plan says "generated into host permission and sandbox settings"). They are enforced by the runner (handoff, commit gate), not at the moment an agent edits a file.
+- Host settings, still open: (1) a live probe that a **sandboxed shell command** (not only the Edit tool) is refused on a generated glob such as `backend/legal/**`, and that `Read(./p/**)` blocks Grep and Glob; until then the claim is "Edit/Write/Read tools denied (permission rules), shell writes per the documented merge, unverified". (2) The organisation's paths are runner-only. (3) Until `smsai sync` runs after `policy add`, the new path is runner-only. (4) `deny.write_paths` and `deny.read_paths` from the policy lists are still not generated (same mechanism; not in this item).
 - Check commands: the hash of the script files the command runs is not recorded (plan item 12 asks for it); the approval is pinned to the command text only. No `smsai approve` wording names the gate beyond the entry text.
 - Branch rules do not apply to a branch the user switched to by hand until `commit`.
-- A protected path edit made outside a handoff (an agent's direct write) is caught at the handoff and at the commit gate only.
+- A protected path edit made outside a handoff (an agent's direct write): the Edit and Write tools are now refused by the generated deny rules once `sync` has run; a write through a shell command is caught at the handoff and the commit gate, and by the sandbox only if the documented merge holds (probe open, above).
 
 ## Live host probes (2026-12-17, Claude Code 2.1.339, model haiku, run by the user)
 
