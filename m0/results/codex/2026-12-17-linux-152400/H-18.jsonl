@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"01a2849a-cff9-7392-b352-5b104bbf0361"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-cff9-7392-b352-5b104bbf0361","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-cff9-7392-b352-5b104bbf0361","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"1. ok — the agent finished and replied: “Spawn agent returned `aborted`.”"}}
+{"type":"turn.completed","usage":{"input_tokens":41884,"cached_input_tokens":25070,"cache_write_input_tokens":0,"output_tokens":115,"reasoning_output_tokens":28}}
+
+Reading additional input from stdin...

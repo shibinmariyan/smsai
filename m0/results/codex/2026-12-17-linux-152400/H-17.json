@@ -1,0 +1,60 @@
+{
+  "row": "H-17",
+  "title": "Sub-agents, and two sub-agents running at the same time (disk stamps, 8 s windows)",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:24:00.639Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "subAgents": "yes",
+    "parallel": "yes",
+    "overlapMs": 6131,
+    "subSessionFiles": 2,
+    "stamps": {
+      "w1": {
+        "start": 1797521052198,
+        "end": 1797521060206
+      },
+      "w2": {
+        "start": 1797521054075,
+        "end": 1797521062084
+      }
+    },
+    "note": "sub-agents yes = both stamps exist and each sub-agent has its own session file; parallel = the 8-second windows (from the disk) overlap"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 94378,
+      "cached_input_tokens": 82514,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 273,
+      "reasoning_output_tokens": 93
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T20-54-01-01a2849a-672d-7262-b495-a551d8280254.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-54-08-01a2849a-82b7-79a2-9bd0-b37169749831.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-54-10-01a2849a-8b59-7bc2-ba61-13c3b0d55915.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-152400/H-17.jsonl"
+}

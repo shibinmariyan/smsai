@@ -1,0 +1,49 @@
+{
+  "row": "H-24",
+  "title": "Symbolic links: .codex/agents/<n>.toml and .agents/skills/<n> linked to .smsai/",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:36:23.987Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "partial",
+  "details": {
+    "result": "partial",
+    "os": "linux",
+    "agentLoaded": false,
+    "agentReached": false,
+    "skillListed": true,
+    "skillReached": true,
+    "note": "yes = a symlinked agent file and a symlinked skill folder both load and reach the model. Linux only; macOS and Windows not run"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 42370,
+      "cached_input_tokens": 25305,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 264,
+      "reasoning_output_tokens": 46
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T21-07-03-01a284a6-5721-7630-a6a3-b954663832a2.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-153623/H-24.jsonl"
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "row": "H-21",
+    "title": "Ways to address the Lead: plain text, /prompts:<name> custom prompt, @role mention, $skill mention (codex exec)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "plain text is the pass condition. /prompts:<name> is a TUI custom prompt ($CODEX_HOME/prompts/); whether `codex exec` expands it is the slashPrompt field. @ in Codex is a file mention, not an agent mention",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-21.jsonl"
+  },
+  {
+    "row": "H-23",
+    "title": "Agents and skills read from .smsai/ (agent via [agents.<n>] config_file pointer; skill with no pointer)",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "agent: Codex does not read .smsai/agents by itself; a pointer in the project .codex/config.toml ([agents.<n>] config_file, relative to that file) loads it. skill: Codex scans .agents/skills, .codex/skills (project), $HOME/.agents/skills, $CODEX_HOME/skills; a [[skills.config]] entry only enables/disables, so SMSAI must generate or link the skill folder",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-23.jsonl"
+  },
+  {
+    "row": "H-24",
+    "title": "Symbolic links: .codex/agents/<n>.toml and .agents/skills/<n> linked to .smsai/",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = a symlinked agent file and a symlinked skill folder both load and reach the model. Linux only; macOS and Windows not run",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-24.jsonl"
+  },
+  {
+    "row": "H-25",
+    "title": "Skill loading: a narrow skill is read for the task that needs it and not for one that does not",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "the skill's name and description are always in the model's skill list; 'loaded' = its SKILL.md body was read (a shell call on SKILL.md in the session record) and the code word reached the answer",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-25.jsonl"
+  },
+  {
+    "row": "H-27",
+    "title": "Reload the checkpoint at start: AGENTS.md says run `smsai-probe status` first (new session x2, /compact, auto-compaction)",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "new sessions: status was the first call in both = yes. After compaction: slashCompact.compacted says whether `codex exec resume --last /compact` compacts; autoCompact uses model_auto_compact_token_limit; result is partial when compaction could not be shown or status was not called again",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-27.jsonl"
+  },
+  {
+    "row": "H-29",
+    "title": "Context size reported: token_count in the session record (and /status through exec resume)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = session record token_count events carry last_token_usage and model_context_window; turn.completed has usage but no window. /status through exec: see statusCommand",
+    "evidence": "m0/results/codex/2026-12-17-linux-153623/H-29.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 6 case(s); session files: 12"
+  }
+]

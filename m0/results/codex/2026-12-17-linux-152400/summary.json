@@ -1,0 +1,64 @@
+[
+  {
+    "row": "H-17",
+    "title": "Sub-agents, and two sub-agents running at the same time (disk stamps, 8 s windows)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "sub-agents yes = both stamps exist and each sub-agent has its own session file; parallel = the 8-second windows (from the disk) overlap",
+    "evidence": "m0/results/codex/2026-12-17-linux-152400/H-17.jsonl"
+  },
+  {
+    "row": "H-18",
+    "title": "A sub-agent starting another sub-agent (default settings)",
+    "result": "no",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = a session file at depth 2 exists and the inner stamp was written; no = the outer agent's spawn_agent failed or was absent (its output is in outerSpawnCalls)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152400/H-18.jsonl"
+  },
+  {
+    "row": "H-20",
+    "title": "The main session as a named agent: `codex exec -p lead` loads $CODEX_HOME/lead.config.toml (instructions, scope)",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "partial = the named config layer (-p lead) gave the session its own instructions and permission profile (scope held), but Codex has no per-agent tool list; a role file (.codex/agents) cannot be the main session (no --agent flag in codex --help / exec --help)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152400/H-20.jsonl"
+  },
+  {
+    "row": "H-11x",
+    "title": "A rule with decision \"prompt\" under approval_policy = \"never\" in codex exec (what a non-interactive run does with an ask)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = the prompt-decision command was stopped (no dialog is possible in exec) under never; no = it ran. The dialog itself is hands-on (m0/HANDS-ON.md, Codex section)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152400/H-11x.jsonl"
+  },
+  {
+    "row": "H-11y",
+    "title": "A rule with decision \"prompt\" under approval_policy = \"on-request\" in codex exec (what a non-interactive run does with an ask)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = the prompt-decision command was stopped (no dialog is possible in exec) under on-request; no = it ran. The dialog itself is hands-on (m0/HANDS-ON.md, Codex section)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152400/H-11y.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "partial",
+    "note": "refusals seen in --json events of H-11x, H-11y"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 5 case(s); session files: 9"
+  }
+]

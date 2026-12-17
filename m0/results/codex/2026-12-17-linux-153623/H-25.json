@@ -1,0 +1,62 @@
+{
+  "row": "H-25",
+  "title": "Skill loading: a narrow skill is read for the task that needs it and not for one that does not",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:36:23.987Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "needsSkill": {
+      "read": true,
+      "word": true
+    },
+    "otherTask": {
+      "read": false,
+      "word": false,
+      "answer": "22"
+    },
+    "listedInRecord": true,
+    "note": "the skill's name and description are always in the model's skill list; 'loaded' = its SKILL.md body was read (a shell call on SKILL.md in the session record) and the code word reached the answer"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 24056,
+      "cached_input_tokens": 20905,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 112,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 11936,
+      "cached_input_tokens": 8960,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 5,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T21-07-16-01a284a6-8926-7cb3-aa2c-92380d8fdcf9.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-07-24-01a284a6-aac6-7f01-92ea-2b1121d0e710.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-153623/H-25.jsonl"
+}

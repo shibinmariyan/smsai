@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"01a284a2-597a-7051-bb71-5a779e471b07"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a2-597a-7051-bb71-5a779e471b07","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a2-597a-7051-bb71-5a779e471b07","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"1. ok — the agent replied: “done.”"}}
+{"type":"turn.completed","usage":{"input_tokens":41839,"cached_input_tokens":25034,"cache_write_input_tokens":0,"output_tokens":123,"reasoning_output_tokens":48}}
+
+Reading additional input from stdin...

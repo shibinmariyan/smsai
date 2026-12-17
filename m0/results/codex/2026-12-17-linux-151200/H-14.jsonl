@@ -1,0 +1,13 @@
+{"type":"thread.started","thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll follow the requested sequence, one collaboration call per step, and report each agent’s reply."}}
+{"type":"item.started","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_3","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2848f-6b9d-7941-9b2b-8ea445e7bf20","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":"1. ok\n2. I have `functions.exec` and no shell command tool.\n3. ok"}}
+{"type":"turn.completed","usage":{"input_tokens":111039,"cached_input_tokens":89490,"cache_write_input_tokens":0,"output_tokens":326,"reasoning_output_tokens":7}}
+
+Reading additional input from stdin...

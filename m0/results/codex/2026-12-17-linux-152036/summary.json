@@ -1,0 +1,44 @@
+[
+  {
+    "row": "H-15",
+    "title": "Per-agent path scope: each role has a permission profile that makes the other's folder read-only",
+    "result": "no",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = each role wrote only in its own folder (default_permissions in the role file). Commands cannot be scoped per role: execpolicy rules load from $CODEX_HOME/rules/ for every agent",
+    "evidence": "m0/results/codex/2026-12-17-linux-152036/H-15.jsonl"
+  },
+  {
+    "row": "H-15b",
+    "title": "Per-agent scope, other ways: role sandbox_mode = read-only, and a profile defined inside the role file",
+    "result": "no",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = both read-only roles could not write although the parent session can (the parent profile is the smsai workspace profile)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152036/H-15b.jsonl"
+  },
+  {
+    "row": "H-16",
+    "title": "Per-agent model: role files set model; the sub-agent's own turn_context shows it",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "judged from the last turn_context.model of each sub-agent's session file; usage per call is in its token_count events (H-28)",
+    "evidence": "m0/results/codex/2026-12-17-linux-152036/H-16.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 3 case(s); session files: 9"
+  }
+]

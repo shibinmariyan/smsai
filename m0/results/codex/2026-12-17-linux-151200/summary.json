@@ -1,0 +1,34 @@
+[
+  {
+    "row": "H-14",
+    "title": "Per-agent tool lists: role files (reader = read-only profile, noshell = features.shell_tool false, writer = default)",
+    "result": "no",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "no tool list: a role file with a `tools` key is dropped whole and silently (observed with codex debug prompt-input: roles list lacked it), and the role keys are those of config.toml; enabled_tools/disabled_tools exist only for [mcp_servers.*]. Closest: a per-role permission profile (read-only role did not work); a role with features.shell_tool=false did not write",
+    "evidence": "m0/results/codex/2026-12-17-linux-151200/H-14.jsonl"
+  },
+  {
+    "row": "H-15",
+    "title": "Per-agent path scope: each role has a permission profile that makes the other's folder read-only",
+    "result": "inconclusive",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "timed out; yes = each role wrote only in its own folder (default_permissions in the role file). Commands cannot be scoped per role: execpolicy rules load from $CODEX_HOME/rules/ for every agent",
+    "evidence": "m0/results/codex/2026-12-17-linux-151200/H-15.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 1 case(s); session files: 7"
+  }
+]

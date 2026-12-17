@@ -1,0 +1,11 @@
+{"type":"thread.started","thread_id":"01a2849a-672d-7262-b495-a551d8280254"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll make the two requested agent calls, then wait for both replies."}}
+{"type":"item.started","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-672d-7262-b495-a551d8280254","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-672d-7262-b495-a551d8280254","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-672d-7262-b495-a551d8280254","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2849a-672d-7262-b495-a551d8280254","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"1. ok"}}
+{"type":"turn.completed","usage":{"input_tokens":94378,"cached_input_tokens":82514,"cache_write_input_tokens":0,"output_tokens":273,"reasoning_output_tokens":93}}
+
+Reading additional input from stdin...

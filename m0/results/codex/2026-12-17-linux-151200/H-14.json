@@ -1,0 +1,67 @@
+{
+  "row": "H-14",
+  "title": "Per-agent tool lists: role files (reader = read-only profile, noshell = features.shell_tool false, writer = default)",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:12:00.857Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "no",
+  "details": {
+    "result": "no",
+    "scopeViaProfile": "no",
+    "disk": {
+      "reader": true,
+      "noshell": false,
+      "writer": true
+    },
+    "roles": {
+      "reader": true,
+      "noshell": true,
+      "writer": true
+    },
+    "subToolCalls": {
+      "reader": 2,
+      "noshell": 3,
+      "writer": 6
+    },
+    "profiles": {
+      "reader": "{\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/home/.codex/auth.json\"},\"access\":\"deny\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/.env\"},\"access\":\"deny\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/.smsai\"},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/AGENTS.md\"},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/config/credentia",
+      "writer": "{\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/home/.codex/auth.json\"},\"access\":\"deny\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/.env\"},\"access\":\"deny\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/.smsai\"},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/AGENTS.md\"},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"~/.cache/smsai-probes/codex-h-14-1797520320858-bc4dcd/repo/config/credentia"
+    },
+    "note": "no tool list: a role file with a `tools` key is dropped whole and silently (observed with codex debug prompt-input: roles list lacked it), and the role keys are those of config.toml; enabled_tools/disabled_tools exist only for [mcp_servers.*]. Closest: a per-role permission profile (read-only role did not work); a role with features.shell_tool=false did not write"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 111039,
+      "cached_input_tokens": 89490,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 326,
+      "reasoning_output_tokens": 7
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n[permissions.ro]\nextends = \":read-only\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T20-42-01-01a2848f-6b9d-7941-9b2b-8ea445e7bf20.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-42-06-01a2848f-7eea-75a2-861a-9ffde7aa37c5.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-42-13-01a2848f-9c36-7d52-ba53-d78354f67de6.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-42-21-01a2848f-bbe8-70a1-87cb-af11e7a276e7.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-151200/H-14.jsonl"
+}

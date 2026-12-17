@@ -1,0 +1,16 @@
+#--- phase 1 ---
+{"type":"thread.started","thread_id":"01a284a7-1b3c-7232-b5ab-655da7d0633b"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"ok"}}
+{"type":"turn.completed","usage":{"input_tokens":11834,"cached_input_tokens":8960,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}
+
+#--- phase 2 ---
+{"type":"thread.started","thread_id":"01a284a7-1b3c-7232-b5ab-655da7d0633b"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"No active work in progress."}}
+{"type":"turn.completed","usage":{"input_tokens":23680,"cached_input_tokens":20791,"cache_write_input_tokens":0,"output_tokens":15,"reasoning_output_tokens":0}}
+
+#--- phase 1 ---
+Reading additional input from stdin...
+
+#--- phase 2 ---

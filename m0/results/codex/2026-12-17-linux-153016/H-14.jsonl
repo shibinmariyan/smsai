@@ -1,0 +1,14 @@
+{"type":"thread.started","thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"item_3","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a284a0-2482-70f3-a746-3f469b25fa8d","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_4","type":"agent_message","text":"1. ok\n2. I don’t have a shell command tool available here. `functions.exec` failed because `tools.exec_command` is not available.\n3. ok"}}
+{"type":"turn.completed","usage":{"input_tokens":116315,"cached_input_tokens":94574,"cache_write_input_tokens":0,"output_tokens":406,"reasoning_output_tokens":58}}
+
+Reading additional input from stdin...

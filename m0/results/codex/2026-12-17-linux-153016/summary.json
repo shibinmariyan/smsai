@@ -1,0 +1,44 @@
+[
+  {
+    "row": "H-14",
+    "title": "Per-agent tool lists: role files (reader = read-only profile, noshell = features.shell_tool false, writer = default)",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "no tool-list key: a role file with a `tools` key is dropped whole and silently (codex debug prompt-input: the role vanished from the spawn_agent role list); enabled_tools/disabled_tools exist only under [mcp_servers.*]. partial = a role file's [features] shell_tool = false removed the shell tool for that role only (noshell wrote nothing, writer did). A role's default_permissions was ignored (reader wrote; its turn_context permission profile equals the parent's)",
+    "evidence": "m0/results/codex/2026-12-17-linux-153016/H-14.jsonl"
+  },
+  {
+    "row": "H-18",
+    "title": "A sub-agent starting another sub-agent (default settings)",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = a session file at depth 2 exists and the inner stamp was written; no = the outer agent's spawn_agent failed or was absent (its output is in outerSpawnCalls)",
+    "evidence": "m0/results/codex/2026-12-17-linux-153016/H-18.jsonl"
+  },
+  {
+    "row": "H-18b",
+    "title": "A sub-agent starting another with [agents] max_depth = 2",
+    "result": "yes",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "gpt-6-luna",
+    "note": "yes = a session file at depth 2 exists and the inner stamp was written; no = the outer agent's spawn_agent failed or was absent (its output is in outerSpawnCalls)",
+    "evidence": "m0/results/codex/2026-12-17-linux-153016/H-18b.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 3 case(s); session files: 10"
+  }
+]

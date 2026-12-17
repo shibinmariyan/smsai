@@ -1,0 +1,85 @@
+{
+  "row": "H-27",
+  "title": "Reload the checkpoint at start: AGENTS.md says run `smsai-probe status` first (new session x2, /compact, auto-compaction)",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:39:45.700Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "newSession": [
+      true,
+      true
+    ],
+    "firstCalls": [
+      "shell: smsai-probe status",
+      "shell: smsai-probe status"
+    ],
+    "slashCompact": {
+      "ran": true,
+      "compacted": false,
+      "answer": "ready",
+      "firstCall": null
+    },
+    "autoCompactLimit1000": {
+      "compacted": true,
+      "statusAgain": true,
+      "firstCall": "shell: smsai-probe status"
+    },
+    "note": "new sessions: status was the first call in both = yes. After compaction: slashCompact.compacted says whether `codex exec resume --last /compact` compacts; autoCompact uses model_auto_compact_token_limit; result is partial when compaction could not be shown or status was not called again"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 24270,
+      "cached_input_tokens": 11911,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 99,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 29614,
+      "cached_input_tokens": 14618,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 57,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 44620,
+      "cached_input_tokens": 29608,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 62,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 74159,
+      "cached_input_tokens": 38952,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 97,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "settings": {
+    "config_toml": "model_auto_compact_token_limit = 1000\napproval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T21-10-02-01a284a9-0f41-7152-9987-41e15e094e4a.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-10-09-01a284a9-2daf-7b33-8ee9-577cd377da36.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-153945/H-27.jsonl"
+}

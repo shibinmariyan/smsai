@@ -1,0 +1,55 @@
+{
+  "row": "H-16",
+  "title": "Per-agent model: role files set model; the sub-agent's own turn_context shows it",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:20:36.064Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "models": {
+      "main": "gpt-6-luna",
+      "m-lite": "gpt-6-luna",
+      "m-sol": "gpt-6.2-sol"
+    },
+    "efforts": {
+      "m-lite": "low",
+      "m-sol": "low"
+    },
+    "note": "judged from the last turn_context.model of each sub-agent's session file; usage per call is in its token_count events (H-28)"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 76112,
+      "cached_input_tokens": 54902,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 188,
+      "reasoning_output_tokens": 42
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T20-51-32-01a28498-1f68-7522-8624-8f779f9fed89.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-51-37-01a28498-3599-7210-b531-c32ae649cb6f.jsonl",
+    "2026/12/17/rollout-2026-12-17T20-51-44-01a28498-4f3a-7630-bcbd-46b915e564f3.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-152036/H-16.jsonl"
+}

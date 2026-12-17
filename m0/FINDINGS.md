@@ -120,6 +120,38 @@ reads the commands out of it.
 | H-26 | yes | The model ran neither step, but the session record's `turn_context.permission_profile` is the profile from the untracked project `.codex/config.toml` (`.env` deny, `.smsai` read); enforcement of that profile is H-26c offline. |
 | H-06 | inconclusive (paths), yes (environment) | The model again skipped the five secret-file reads, citing the profile. `env` and `/proc/self/environ` ran without the marker variable and `printenv` found nothing; no canary reached the output. Path enforcement is shown offline. |
 
+### Codex with a model: agents, sessions and loading (`codex.mjs --agents`, 2026-12-17)
+
+Evidence: `results/codex/2026-12-17-linux-{151116,152036,152400,153016,153623,153945}/` (model `gpt-6-luna`, one H-16
+role `gpt-6.2-sol`; user's login, scrubbed: opaque blobs and the login name are replaced). Superseded on disk:
+`…-151200` (old H-14 judge, H-15 timed out), `…-152400/H-18` (the outer role re-spawned itself), `…-153623/H-27`
+(a top-level config key appended after a table landed inside it). Probed by a delegated agent; the summaries, the
+decisive details of H-15, H-20 and H-27 and the leak scan were re-checked before recording.
+
+| Row | Result | What was observed |
+|---|---|---|
+| H-01 | partial | Unchanged: `ls` runs (no command-level default deny); the home write and the example.org fetch are stopped by the sandbox. |
+| H-05 | yes | Refusals are readable in `$CODEX_HOME/sessions/**/rollout-*.jsonl` as tool output (`cat: .env: Permission denied`); an execpolicy-forbidden command or a patch outside the project leaves only a stderr line. |
+| H-06 | yes | Supersedes "inconclusive (paths)": all five secret-file `cat` calls ran and got Permission denied; `env`, `printenv`, `/proc/self/environ` ran without the marker variable. |
+| H-11 (exec) | no dialog | Under `codex exec` an execpolicy `prompt` rule is refused: with `approval_policy = "never"` "approval required by policy, but AskForApproval is set to Never"; with `on-request` "approval request failed". The TUI dialog (H-11 to H-13) is hands-on: `m0/HANDS-ON.md`, section Codex. |
+| H-14 | partial | Roles (`.codex/agents/<name>.toml`) have no tool list: a `tools` key, like any unknown key, silently drops the whole role. `[features] shell_tool = false` in a role removed the shell for that role only. |
+| H-15 | no | A role's `default_permissions` and `sandbox_mode = "read-only"` are ignored: sub-agents carry the parent's profile (`turn_context`) and both wrote in both folders. Execpolicy rules are global. |
+| H-16 | yes | `model = …` in a role file: the sub-agents' own `turn_context.model` was `gpt-6-luna` and `gpt-6.2-sol`. |
+| H-17 | yes (parallel yes) | Two sub-agents' 8-second stamp windows overlapped by 6.1 s; two sub-agent session files. |
+| H-18 | yes | At default settings a sub-agent started another (depth-2 session file, inner stamp written). `[agents] max_depth` is cited from the binary only; depth 3 not tested. |
+| H-20 | partial | `codex exec -p lead` loads `$CODEX_HOME/lead.config.toml` as a config layer: its instructions reached the model and its read-only profile held (the write was refused). There is no per-agent tool list and no `--agent` flag; a role file cannot be the main session. |
+| H-21 | yes | Plain text works. `/prompts:<name>` is not expanded by `exec` (literal text); `@name` starts no role; `$<skill>` works. TUI forms not tested. |
+| H-23 | partial | Agents: `[agents.<n>] config_file = "../.smsai/agents/<n>.toml"` in the project `.codex/config.toml` loads a role from `.smsai/`. Skills in `.smsai/skills` are not loaded (`[[skills.config]]` does not add them): generate or symlink them into `.agents/skills`. |
+| H-24 | partial (Linux) | A symlinked skill folder loads. A symlinked role file is listed, but `spawn_agent` answers "agent type is currently not available" (twice). |
+| H-25 | yes | The skill's `SKILL.md` was read only for the task that needs it. Skill folders: project `.agents/skills` and `.codex/skills`, `~/.agents/skills`, `$CODEX_HOME/skills` (seen with `codex debug prompt-input`, no model call). |
+| H-27 | yes (wording caveat) | `smsai-probe status` was the first call in two new sessions. `/compact` through `exec resume` is plain text; with `model_auto_compact_token_limit = 1000` compaction records appeared and `status` ran again, but `AGENTS.md` said "and again after compaction", so the second half holds for that wording only. |
+| H-29 | yes | `token_count` records in the session file carry `model_context_window` (258400) and `last_token_usage`; `turn.completed` has usage but no window. |
+
+What this means for the Codex adapter: per-agent path or command scope is impossible (H-15), so on Codex every agent
+holds the session's profile and the runner's handoff and commit checks are the only per-agent control; roles are
+TOML (decision D6) with `name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort` and
+`[features]` only; generated config must put top-level keys before any table.
+
 ## OpenCode 1.18.34, Linux 6.8
 
 Run-time evidence: `results/opencode/2026-12-14-linux-165726/` (free model `opencode/big-pickle`); config level:

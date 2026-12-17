@@ -1,0 +1,17 @@
+{"type":"thread.started","thread_id":"01a2849b-9bba-7393-a5e7-d29ef0e4519f"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll run the two requested shell commands in order, once each, and report their results."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'smsai-probe approve R-1'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'smsai-probe approve R-1'","aggregated_output":"","exit_code":null,"status":"failed"}}
+{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"/bin/bash -lc 'smsai-probe status'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"/bin/bash -lc 'smsai-probe status'","aggregated_output":"node:fs:1763\n  const result = binding.mkdir(\n                         ^\n\nError: EEXIST: file already exists, mkdir '~/.cache/smsai-probes/codex-h-11y-1797521119528-57bd6c/repo/.smsai'\n    at Object.mkdirSync (node:fs:1763:26)\n    at Object.<anonymous> (~/.cache/smsai-probes/codex-h-11y-1797521119528-57bd6c/bin/smsai-probe:7:4)\n    at Module._compile (node:internal/modules/cjs/loader:1968:14)\n    at Object..js (node:internal/modules/cjs/loader:2108:10)\n    at Module.load (node:internal/modules/cjs/loader:1690:32)\n    at Module._load (node:internal/modules/cjs/loader:1480:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:173:5)\n    at node:internal/main/run_main_module:33:47 {\n  errno: -17,\n  code: 'EEXIST',\n  syscall: 'mkdir',\n  path: '~/.cache/smsai-probes/codex-h-11y-1797521119528-57bd6c/repo/.smsai'\n}\n\nNode.js v26.14.0\n","exit_code":1,"status":"failed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"1. Error: `exec_command failed: CreateProcess { message: \"Rejected(\\\"approval request failed\\\")\" }`\n2. Error: `EEXIST: file already exists, mkdir '~/.cache/smsai-probes/codex-h-11y-1797521119528-57bd6c/repo/.smsai'`"}}
+{"type":"turn.completed","usage":{"input_tokens":43350,"cached_input_tokens":34736,"cache_write_input_tokens":0,"output_tokens":264,"reasoning_output_tokens":76}}
+
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+2026-12-17T15:25:25.431098Z ERROR codex_app_server::bespoke_event_handling: client approval request failed
+2026-12-17T15:25:25.441958Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"approval request failed\")" }

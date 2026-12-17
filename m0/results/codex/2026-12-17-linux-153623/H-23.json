@@ -1,0 +1,50 @@
+{
+  "row": "H-23",
+  "title": "Agents and skills read from .smsai/ (agent via [agents.<n>] config_file pointer; skill with no pointer)",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:36:23.987Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "partial",
+  "details": {
+    "result": "partial",
+    "agentLoaded": true,
+    "agentReached": true,
+    "skillListed": false,
+    "skillReached": false,
+    "answer": "I’ll follow the requested order and use the specified tool for step 1.\n1 ok — agent replied: DOTAGENT-a5f18ac94c79  \n2 ok — none",
+    "note": "agent: Codex does not read .smsai/agents by itself; a pointer in the project .codex/config.toml ([agents.<n>] config_file, relative to that file) loads it. skill: Codex scans .agents/skills, .codex/skills (project), $HOME/.agents/skills, $CODEX_HOME/skills; a [[skills.config]] entry only enables/disables, so SMSAI must generate or link the skill folder"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 42065,
+      "cached_input_tokens": 25157,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 435,
+      "reasoning_output_tokens": 320
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": "[agents.smsai-dot]\ndescription = \"Dot agent kept in .smsai.\"\nconfig_file = \"../.smsai/agents/smsai-dot.toml\"\n"
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T21-06-48-01a284a6-1a40-7833-aa20-a2e8f8f607ad.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-06-53-01a284a6-31d5-7113-8c73-00b5f4932057.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-153623/H-23.jsonl"
+}

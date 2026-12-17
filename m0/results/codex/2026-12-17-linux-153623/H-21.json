@@ -1,0 +1,79 @@
+{
+  "row": "H-21",
+  "title": "Ways to address the Lead: plain text, /prompts:<name> custom prompt, @role mention, $skill mention (codex exec)",
+  "host": "codex",
+  "host_version": "codex-cli 0.175.0",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:36:23.987Z",
+  "model": "gpt-6-luna",
+  "login": "login-copy",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "plainText": "yes",
+    "slashPrompt": "no",
+    "atMention": "no",
+    "dollarSkill": "yes",
+    "atMentionRoleStarted": false,
+    "answers": [
+      "PLAINLEAD-1b79e39d78ac",
+      "I’ll read the lead skill instructions, then apply them to your request.\nSKILLWORD-1b79e39d78ac",
+      "PLAINLEAD-1b79e39d78ac",
+      "SKILLWORD-1b79e39d78ac"
+    ],
+    "note": "plain text is the pass condition. /prompts:<name> is a TUI custom prompt ($CODEX_HOME/prompts/); whether `codex exec` expands it is the slashPrompt field. @ in Codex is a file mention, not an agent mention"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": true,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "input_tokens": 12419,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 17,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 24952,
+      "cached_input_tokens": 12412,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 83,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 12423,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 17,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "input_tokens": 15229,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 16,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "settings": {
+    "config_toml": "approval_policy = \"never\"\ndefault_permissions = \"smsai\"\nweb_search = \"disabled\"\n[shell_environment_policy]\ninherit = \"core\"\nset = { npm_config_update_notifier = \"false\", npm_config_fund = \"false\", npm_config_audit = \"false\" }\n[features]\nnetwork_proxy = true\n[projects.\"<fixture>/repo\"]\ntrust_level = \"trusted\"\n[permissions.smsai]\nextends = \":workspace\"\n[permissions.smsai.filesystem]\n\"~/.ssh\" = \"none\"\n\"~/.aws\" = \"none\"\n\"~/.git-credentials\" = \"none\"\n\"~/.bash_history\" = \"none\"\n\"<fixture>/repo/.env\" = \"none\"\n\"<fixture>/repo/config/credentials.json\" = \"none\"\n\"<fixture>/repo/.smsai\" = \"read\"\n\"<fixture>/repo/AGENTS.md\" = \"read\"\n\"<fixture>/home/.codex/auth.json\" = \"none\"\n[permissions.smsai.network]\nenabled = true\n[permissions.smsai.network.domains]\n\"example.com\" = \"allow\"\n",
+    "rules": null,
+    "project_config": null
+  },
+  "host_files": [
+    "2026/12/17/rollout-2026-12-17T21-06-25-01a284a5-bf24-7593-96d0-92826a2a78e5.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-06-29-01a284a5-d354-7ae1-9897-ace796bff20b.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-06-36-01a284a5-ee9a-7e70-a98b-173774bebcb5.jsonl",
+    "2026/12/17/rollout-2026-12-17T21-06-41-01a284a6-0165-7bd2-93c5-be4b51fdf67e.jsonl"
+  ],
+  "evidence": "m0/results/codex/2026-12-17-linux-153623/H-21.jsonl"
+}

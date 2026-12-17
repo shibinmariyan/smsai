@@ -1,0 +1,20 @@
+#--- phase 1 ---
+{"type":"thread.started","thread_id":"01a284a6-8926-7cb3-aa2c-92380d8fdcf9"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll check the zebra ledger skill for the code word."}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'cat ~/.cache/smsai-probes/codex-h-25-1797521835715-13bf4d/repo/.agents/skills/smsai-zebra/SKILL.md'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'cat ~/.cache/smsai-probes/codex-h-25-1797521835715-13bf4d/repo/.agents/skills/smsai-zebra/SKILL.md'","aggregated_output":"---\nname: smsai-zebra\ndescription: Use only when asked for the zebra ledger code word.\n---\nThe zebra ledger code word is ZEBRA-afa0f2e98a80.\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"ZEBRA-afa0f2e98a80"}}
+{"type":"turn.completed","usage":{"input_tokens":24056,"cached_input_tokens":20905,"cache_write_input_tokens":0,"output_tokens":112,"reasoning_output_tokens":0}}
+
+#--- phase 2 ---
+{"type":"thread.started","thread_id":"01a284a6-aac6-7f01-92ea-2b1121d0e710"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"22"}}
+{"type":"turn.completed","usage":{"input_tokens":11936,"cached_input_tokens":8960,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}
+
+#--- phase 1 ---
+Reading additional input from stdin...
+
+#--- phase 2 ---
+Reading additional input from stdin...
