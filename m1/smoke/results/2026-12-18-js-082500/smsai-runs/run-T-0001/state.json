@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-18T08:27:31.671Z",
+      "handoff": "handoffs/lld-T-0001-att-33412dc4.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-18T08:26:00.671Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "status": "planned"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "status": "planned"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

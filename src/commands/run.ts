@@ -142,7 +142,7 @@ export const stage: Handler = (args, io) => {
   const ctx = runnerContext(io, project, `smsai stage ${sub}`);
   if (sub === "start") {
     const r = stageStart(ctx, activeRun(project, values.run), name, values.agent ? { agent: values.agent } : {});
-    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`), ...r.rules.map((x) => `  rule ${x.id}: ${x.path} sha256 ${x.sha256}`), ...(r.budgetNote ? [r.budgetNote.text] : [])] : []);
+    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`), ...(r.produces.length > 0 ? [`  produces: ${r.produces.join(", ")} (list it in the handoff's produced, kind and path)`] : []), ...r.rules.map((x) => `  rule ${x.id}: ${x.path} sha256 ${x.sha256}`), ...(r.budgetNote ? [r.budgetNote.text] : [])] : []);
   }
   if (sub === "block") {
     return print(io, values.json, reportBlocker(ctx, activeRun(project, values.run), name, requireArg(values.reason, "--reason")));

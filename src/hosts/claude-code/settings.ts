@@ -13,7 +13,7 @@ export const HOME_SECRETS = ["~/.ssh/**", "~/.aws/**", "~/.git-credentials", "~/
 
 /** The runner's non-decision commands (plan section 7 and the command list in `smsai --help`). */
 export const RUNNER_ALLOW = [
-  "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)", "Bash(smsai run replan:*)",
+  "Bash(smsai status)", "Bash(smsai status:*)", "Bash(smsai help)", "Bash(smsai help:*)", "Bash(smsai check:*)", "Bash(smsai run start:*)", "Bash(smsai run resume:*)", "Bash(smsai run replan:*)",
   "Bash(smsai stage start:*)", "Bash(smsai stage block:*)", "Bash(smsai handoff check:*)",
   "Bash(smsai dependency check:*)", "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai policy requests)", "Bash(smsai policy requests:*)",
   "Bash(smsai rule list)", "Bash(smsai rule list:*)", "Bash(smsai usage report:*)", "Bash(smsai usage estimate:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
@@ -26,6 +26,13 @@ export const RUNNER_ALLOW = [
 
 /** Plan section 3 (merge conflicts are led by the user) and core protection P4; R37. The user runs these, never an agent. */
 export const GIT_DENIED = ["git merge", "git rebase", "git pull"] as const;
+
+/**
+ * Local, reversible git commands agents need: a developer stages its change, reviewers read the staged diff
+ * (m1/smoke 2026-12-18: with none allowed, implementation stopped at `git add`). Not a bypass: `smsai commit` refuses
+ * staged paths no accepted handoff lists and secret-scans the staged tree; commit, push and checkout stay unlisted.
+ */
+export const GIT_ALLOWED = ["git status", "git diff", "git log", "git show", "git add"] as const;
 
 /**
  * Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44) and
@@ -91,7 +98,7 @@ export function policyPathDenyRules(pp: PathPolicy): { rules: string[]; skipped:
 
 export function claudeCodeSettings(input: SettingsInput): GeneratedSettings {
   const skipped: GeneratedSettings["skippedWritable"] = [];
-  const allow = [...RUNNER_ALLOW];
+  const allow = [...RUNNER_ALLOW, ...GIT_ALLOWED.flatMap((c) => [`Bash(${c})`, `Bash(${c}:*)`])];
   const devPaths = (input.developerPaths ?? []).filter((p) => p !== "**");
   for (const p of [...new Set([...input.writablePaths, ...devPaths])]) {
     const rules = [`Edit(${rel(p)})`, `Write(${rel(p)})`];

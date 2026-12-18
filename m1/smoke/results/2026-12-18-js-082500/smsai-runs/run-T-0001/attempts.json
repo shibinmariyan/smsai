@@ -1,0 +1,71 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "handoff": "handoffs/lld-T-0001-att-33412dc4.json",
+      "id": "att-33412dc4",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "f9169cf4bdc76d8a7ffaf8fc4b418190c3dace0c0b0a23fb5151eb1081fc5ad6"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "f711c640bbe978ef991fac0f36f45689ca1afb256eeeac2ee92eb3e3d6aba735"
+        }
+      ],
+      "issued": "2026-12-18T08:26:00.671Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "used"
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "44e3455f7b24de2f5e237b25bef2dc9e752de2e6",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-to-src-index"
+  },
+  "created": "2026-12-18T08:25:41.631Z",
+  "incompatible": [],
+  "omitted": [],
+  "personal_data": [],
+  "plan_hash": "f711c640bbe978ef991fac0f36f45689ca1afb256eeeac2ee92eb3e3d6aba735",
+  "produced": [
+    {
+      "attempt": "att-33412dc4",
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md",
+      "sha256": "21a0f08e0ea45824d9cb1cf02765b0ef7372bef513d56b04e13a28314350f3d5",
+      "stage": "lld"
+    }
+  ],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

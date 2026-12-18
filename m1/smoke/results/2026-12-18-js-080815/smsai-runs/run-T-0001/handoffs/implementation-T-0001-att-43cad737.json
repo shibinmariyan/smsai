@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-43cad737",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000001.md",
+      "sha256": "2fc712ec233aab2516a9cf34963d780105dcd48d75a0ad0e5f73d873e447200d"
+    }
+  ],
+  "changed_paths": [
+    "src/index.js",
+    "test/index.test.js",
+    "docs/impl/IMPL-000001.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"}
+  ],
+  "check_runs": [
+    "chk-003",
+    "chk-004"
+  ]
+}

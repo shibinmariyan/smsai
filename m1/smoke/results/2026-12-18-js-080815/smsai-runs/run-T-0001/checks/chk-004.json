@@ -1,0 +1,25 @@
+{
+  "argv": [
+    "npm",
+    "run",
+    "test"
+  ],
+  "exitCode": 0,
+  "finishedAt": "2026-12-18T08:13:20.117Z",
+  "id": "chk-004",
+  "omittedBytes": 0,
+  "origin": {
+    "agent": "dev-1",
+    "attempt": "att-43cad737",
+    "stage": "implementation",
+    "stageKind": "stage"
+  },
+  "outputPath": "/tmp/smsai-smoke-js-1797581295064-e072dc/repo/.smsai/runs/run-T-0001/checks/chk-004.log",
+  "signal": null,
+  "spawnError": null,
+  "startedAt": "2026-12-18T08:13:19.733Z",
+  "timedOut": false,
+  "totalBytes": 210,
+  "treeHash": "2122fc14bad47df081384272c14d2b75f608c5138c08e2458dfe0a21a5b408b9",
+  "truncated": false
+}

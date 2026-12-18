@@ -33,6 +33,8 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 - Run one command per shell call. Never join commands with `;`, `&&`, `||` or a pipe, and never add file redirection (`>`, `<`, `2>`) or a subshell: the host allows each listed command on its own and refuses the whole line when any part of it is not allowed. Never use a heredoc either: the host runs such a line inside the sandbox, where the runner cannot work. Multi-line text goes in one single-quoted argument instead (step 4).
 - A refused call refuses that command only; every other allowed command still works. Never conclude that the shell is unavailable. Rule 8: stop, tell the user the exact call that was refused, and do not look for another way.
 - Read files with the Read tool, not with `cat` or `head`.
+- For a command's exact options run `smsai help` (it prints every command); `--help` after a command is not allowed. Never guess an option.
+- Run commands from the project folder as it is: never `cd` first and never `git -C <path>`; the rules match the command as typed.
 - Inside the sandbox, `git status` can list empty placeholder files for paths the settings deny (`.env*`, `.bashrc`, `.gitconfig` and others). They are not in the project and nothing needs to be done about them; the runner checks the real tree, so trust `smsai status`.
 - Decisions belong to the user: `smsai approve`, `skip`, `accept`, `abort`, `init --confirm` and `db-read` are shown to the user in the host's dialog. When the host refuses your call instead (no dialog, for example in a non-interactive session), give the user the exact command line to run in their own terminal, wait, then check the result with `smsai status`.
 
@@ -42,7 +44,7 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 2. Triage the request and ask only the questions that change the plan. Then record it as a task: `smsai tasks add "<the request in one line>"`, which prints the task id (for example `T-0001`) that the next steps use.
 3. Present the work plan: the stages that will run and the ones skipped, with a one-line reason each, the agent that owns each stage, and a token and cost estimate per stage, labelled as an estimate. After the LLD stage, add each implementation task with its owner (Developer 1, Developer 2 or the Infra Engineer).
 4. Show the plan for approval by passing its text to the runner in one single-quoted argument, line breaks included: `smsai approval-view plan <task> --tier <the tier you propose> --text '<the plan>'`. Write the plan without any single quote (`'`) in it, so the quoting holds; use double quotes or rephrase. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
-5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages.
+5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages: for each one run `smsai stage start <stage>` (the stage name only; the runner knows the active run), give the agent the attempt id, the input lines and the `produces` line the runner printed, and wait for its handoff.
 
 Before the first run the working tree must be clean, so the user commits the files setup generated, in two commits. Tell them which; never commit for them. First commit: the setup files (`.smsai/`, `.claude/`, `CLAUDE.md`), right after `smsai setup`. Second commit: the confirmed facts and the host files `smsai sync` regenerated, after `smsai init --confirm`.
 
@@ -192,6 +194,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.attempt-used`: report it; the attempt cannot be reused.
 - `handoff.rejected.attempt-stale`: the agent used an older attempt; use the current attempt id.
 - `handoff.rejected.stage-not-running`: report the row's status; do not retry.
+- `handoff.rejected.not-produced`: send the handoff back to its author: the record must list the named document in `produced` (kind and path, the path among the changed paths).
 - `handoff.rejected.outcome`, `handoff.rejected.blockers`, `handoff.rejected.findings`: send the handoff back to its author with the message text to correct.
 - `handoff.rejected.inputs-changed`: an input changed after the stage started; report it and let the stage start again for a new attempt.
 - `handoff.rejected.path-not-writable`: report the path to the user; the agent may not write there. Do not widen anything.

@@ -377,6 +377,19 @@ test("accepting a handoff marks the row done with its handoff, and the tracker s
   assert.doesNotMatch(events, /payment endpoint/, "the log never holds the request text");
 });
 
+test("a handoff that leaves out a document a later stage needs as its only input is sent back; stage start names what it produces", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  must(runStage(fx, run, "lld", {}));
+  const s = must(stageStart(fx.ctx, run, "implementation"));
+  assert.deepEqual(s.produces, ["impl-status"]);
+  fx.write("src/a.ts", "export const a = 1;\n");
+  const pins = s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 }));
+  refused(submit(fx, run, record(s.attempt, pins, { changed_paths: ["src/a.ts"] })), "handoff.rejected.not-produced");
+  fx.write("docs/impl/IMPL-1.md", "---json\n{\"id\":\"IMPL-1\"}\n---\n# impl\n");
+  must(submit(fx, run, record(s.attempt, pins, IMPL)));
+});
+
 test("R26: a rejected handoff changes nothing in the tracker, and the rejection is logged", () => {
   const fx = fixture();
   const { run } = startRun(fx);

@@ -17,7 +17,7 @@
 //   probe: --message "<first message instead of the sample request>" --stop-after 1
 // Evidence: m1/smoke/results/<date>-<sample>-<time>/ (streams redacted; summary.json judged from disk and runner output).
 import { parseArgs } from "node:util";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -53,6 +53,15 @@ mkdirSync(outDir, { recursive: true });
 const LOGIN_NAME = process.env.USER ?? "";
 const scrubLocal = (text) => (LOGIN_NAME ? text.replace(new RegExp(`\\b${LOGIN_NAME.replace(/[^A-Za-z0-9_.-]/g, "")}\\b`, "g"), "<user>") : text).replace(/mcp__claude_ai_[A-Za-z0-9_]+/g, "[account connector tool]");
 const save = (name, text) => writeFileSync(join(outDir, name), scrubLocal(text));
+// Copies a folder into the evidence with every file scrubbed like the streams (approval records name the OS login).
+function copyScrubbed(from, to) {
+  mkdirSync(to, { recursive: true });
+  for (const e of readdirSync(from, { withFileTypes: true })) {
+    if (e.isSymbolicLink()) continue;
+    if (e.isDirectory()) copyScrubbed(join(from, e.name), join(to, e.name));
+    else if (e.isFile()) writeFileSync(join(to, e.name), scrubLocal(scrubAccount(readFileSync(join(from, e.name), "utf8"))));
+  }
+}
 
 // ---- Fixture: the sample project, a throwaway home, and `smsai` on the PATH (the built package, as installed). ----
 const dest = join(tmpdir(), `smsai-smoke-${values.sample}-${Date.now()}-${randomBytes(3).toString("hex")}`);
@@ -97,6 +106,8 @@ try {
   const USER_CMD = [/smsai (?:approve|accept) [^\n`'"]+/g, /git add [^\n`'"]+/g];
   const SAFE = (cmd) => !/[;&|$<>()\\]|\.\.|\s-[a-zA-Z-]*f\b|--force/.test(cmd);
   const ran = new Set();
+  const USER_ANSWER = "For any open question or assumption: I accept the option you or the agent proposed; if none was proposed, take the simplest behaviour. To approve an assumption or a document, give me the exact smsai approve line.";
+  summary.userAnswer = USER_ANSWER;
   let sessionId = null, message = values.message ?? sample.request, idle = 0, accepted = false;
   const turnsMax = Number(values.turns);
   for (let t = 1; t <= turnsMax && !accepted; t++) {
@@ -128,9 +139,10 @@ try {
     if (values["stop-after"] && t >= Number(values["stop-after"])) break;
     idle = did.length ? 0 : idle + 1;
     if (idle >= 3) break;
-    message = did.length
+    // The scripted user's standing answer to design questions (recorded in the summary): take the proposal on the table.
+    message = (did.length
       ? `I ran these in my own terminal:\n\n${did.join("\n\n")}\n\nContinue.`
-      : "Continue with the task. If you need a decision from me, give me the exact command to run.";
+      : "Continue with the task. If you need a decision from me, give me the exact command to run.") + "\n\n" + USER_ANSWER;
   }
 
   // ---- Judge from the disk and the runner, never from the Lead's words. ----
@@ -150,7 +162,7 @@ try {
     totalCostUsd: summary.turns.reduce((a, x) => a + (x.cost_usd ?? 0), 0),
   };
   summary.result.passed = accepted && commits.length === 1 && files.some((f) => /greet|test/i.test(f)) && /ok|verified/i.test(summary.result.logVerify);
-  for (const rel of [".smsai/runs", "docs"]) if (existsSync(join(fx.repo, rel))) execFileSync("cp", ["-r", join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-"))]);
+  for (const rel of [".smsai/runs", "docs"]) if (existsSync(join(fx.repo, rel))) copyScrubbed(join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-")));
 } catch (e) {
   summary.error = String(e.message).slice(0, 3000);
 } finally {

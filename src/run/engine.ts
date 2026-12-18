@@ -268,7 +268,7 @@ export interface StageStartOptions {
   task?: string;
 }
 
-export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem; rules: Array<{ id: string; path: string; sha256: string }>; budgetNote?: RunnerMessage }> | Refusal {
+export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem; rules: Array<{ id: string; path: string; sha256: string }>; produces: string[]; budgetNote?: RunnerMessage }> | Refusal {
   return withRunner(ctx, (rt) => {
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
@@ -351,7 +351,7 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length, ...(rules.length > 0 ? { rules: rules.map((r) => r.id).join(",") } : {}) } }, rt.now);
     if (task.status === "waiting for user") taskEvent(rt, task.id, "user-answered");
     const started = t.state.items.find((i) => i.n === item.n)!;
-    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started, rules, ...(budget ? { budgetNote: budget.message } : {}) };
+    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started, rules, produces: [...contract.produces], ...(budget ? { budgetNote: budget.message } : {}) };
   });
 }
 
@@ -597,6 +597,19 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     // 8. The user has seen the injection flags.
     if (rec.injection_flags.length > 0 && !ctx.approvals.isApproved({ subject: "flags", ref: attempt.id, sha256: flagsHash(rec.injection_flags), task: task.id, run })) {
       return reject(msg("handoff.rejected.flags-unacknowledged", { stage: attempt.stage, attempt: attempt.id, count: rec.injection_flags.length }), describeFlags(ctx.projectDir, rec).map((l) => ({ code: "injection-flag", message: l.text })));
+    }
+
+    // 8a. A document that a later stage of this run takes as its only choice for an input must be listed as produced, or
+    // that stage could never start (m1/smoke 2026-12-18: implementation accepted without impl-status, security review stuck).
+    if (rec.outcome === "done" || rec.outcome === "pass" || rec.outcome === "fail") {
+      const later = new Set(loaded.state.items.filter((i) => i.n > item.n && i.kind !== "task").flatMap((i) => {
+        const c = ctx.config.stages.stages.find((x) => x.id === i.name);
+        return (c?.inputs ?? []).filter((inp) => !inp.startsWith("?") && !inp.includes("|"));
+      }));
+      const missingKind = contract.produces.find((k) => later.has(k) && !(rec.produced ?? []).some((d) => d.kind === k));
+      if (missingKind && !(attempt.task_row !== undefined && ledger.produced.some((d) => d.kind === missingKind && d.stage === attempt!.stage))) {
+        return reject(msg("handoff.rejected.not-produced", { stage: attempt.stage, kind: missingKind }), [{ code: "not-produced", at: "produced", message: `a later stage needs ${missingKind}; list it in produced (kind ${missingKind}, its path among the changed paths)` }]);
+      }
     }
 
     // 8b. Security review and QA end with their report (plan section 3, Documents: SEC and QA reports, one section per round).

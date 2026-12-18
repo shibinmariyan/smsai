@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "attempt": "att-33412dc4",
+  "inputs": [
+    {"ref": "request:T-0001", "sha256": "f9169cf4bdc76d8a7ffaf8fc4b418190c3dace0c0b0a23fb5151eb1081fc5ad6"},
+    {"ref": "plan:T-0001", "sha256": "f711c640bbe978ef991fac0f36f45689ca1afb256eeeac2ee92eb3e3d6aba735"}
+  ],
+  "changed_paths": [
+    "docs/lld/LLD-000001.md"
+  ],
+  "outcome": "done",
+  "findings": [
+    {"id": "F-1", "summary": "Facts file .smsai/facts-confirmed.json holds no command list; the test and lint commands are taken from .smsai/facts.json (status detected, source package.json)."},
+    {"id": "F-2", "summary": "Lint command (npm run lint, node --check src/index.js) covers src/index.js syntax only, not the test file."}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js"},
+    {"type": "file", "path": "test/index.test.js"},
+    {"type": "file", "path": "package.json"},
+    {"type": "file", "path": ".smsai/facts-confirmed.json"},
+    {"type": "file", "path": ".smsai/facts.json"},
+    {"type": "file", "path": "docs/lld/LLD-000001.md"}
+  ],
+  "check_runs": [],
+  "produced": [
+    {"kind": "lld", "path": "docs/lld/LLD-000001.md"}
+  ]
+}
