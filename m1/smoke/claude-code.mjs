@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+// M1 real-model smoke test on Claude Code: plan section 2 (expected behaviour) end to end, on a sample project,
+// with the real host, the real Lead and agents, and the real `smsai` runner. Working rule 6: the scripted suite
+// (src/e2e/) tests the runner; this tests whether the team, driven by a model, gets one change to a cleared commit.
+//
+// The harness plays the user, and only the user:
+//   - before the first message: `smsai setup`, the facts confirmation (`init --scan`, `init --confirm --hash`),
+//     `sync`, and committing the generated files (plan section 7; the Lead's offer to initialise is not exercised);
+//   - during the run: in `-p` mode Claude Code has no dialog, so the decision commands on the ask list are refused
+//     (plan section 8: "or the user runs it"). The harness runs exactly the `smsai approve …`, `smsai accept …` and
+//     `git add <paths>` lines the Lead asked for (from the host's permission_denials or the Lead's reply), as a user
+//     would in their own terminal, then resumes the session saying what it ran. Nothing else is ever run for the Lead.
+//
+// Usage (from the smsai-v2 root):
+//   node m1/smoke/claude-code.mjs --sample js --use-login          # or py; --use-login copies your Claude login
+//   options: --model haiku (main session and every agent tier)  --turns 30  --budget 2.00 (USD per turn)  --keep
+// Evidence: m1/smoke/results/<date>-<sample>-<time>/ (streams redacted; summary.json judged from disk and runner output).
+import { parseArgs } from "node:util";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { REPO_ROOT, claudeLogin, parseStream, redact, run, scrubAccount, trustWorkspace, hostInfo } from "../../m0/probes/lib.mjs";
+import { JS_SAMPLE, PY_SAMPLE } from "../../src/e2e/samples.ts";
+
+const { values } = parseArgs({
+  options: {
+    sample: { type: "string", default: "js" },
+    model: { type: "string", default: "haiku" },
+    turns: { type: "string", default: "30" },
+    budget: { type: "string", default: "2.00" },
+    "use-login": { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
+    "stop-after": { type: "string" },
+  },
+});
+
+const SAMPLES = {
+  js: { files: JS_SAMPLE, request: "Add a greet(name) function to the project that returns the string 'hello <name>', with a unit test." },
+  py: { files: PY_SAMPLE, request: "Add a greet(name) function to the project that returns the string 'hello <name>', with a unit test." },
+};
+const sample = SAMPLES[values.sample];
+if (!sample) { console.error(`--sample must be one of ${Object.keys(SAMPLES).join(", ")}`); process.exit(2); }
+
+const info = hostInfo("claude");
+const runId = `${info.date.slice(0, 10)}-${values.sample}-${info.date.slice(11, 19).replaceAll(":", "")}`;
+const outDir = join(REPO_ROOT, "m1/smoke/results", runId);
+mkdirSync(outDir, { recursive: true });
+// Evidence leaves out the local login name and any account connector tool names (account inventory, not test data).
+const LOGIN_NAME = process.env.USER ?? "";
+const scrubLocal = (text) => (LOGIN_NAME ? text.replace(new RegExp(`\\b${LOGIN_NAME.replace(/[^A-Za-z0-9_.-]/g, "")}\\b`, "g"), "<user>") : text).replace(/mcp__claude_ai_[A-Za-z0-9_]+/g, "[account connector tool]");
+const save = (name, text) => writeFileSync(join(outDir, name), scrubLocal(text));
+
+// ---- Fixture: the sample project, a throwaway home, and `smsai` on the PATH (the built package, as installed). ----
+const dest = join(tmpdir(), `smsai-smoke-${values.sample}-${Date.now()}-${randomBytes(3).toString("hex")}`);
+const fx = { dest, repo: join(dest, "repo"), home: join(dest, "home"), bin: join(dest, "bin") };
+for (const d of [fx.repo, fx.home, fx.bin]) mkdirSync(d, { recursive: true });
+for (const [rel, text] of Object.entries(sample.files)) { mkdirSync(dirname(join(fx.repo, rel)), { recursive: true }); writeFileSync(join(fx.repo, rel), text); }
+const git = (...a) => execFileSync("git", a, { cwd: fx.repo, encoding: "utf8", env: { ...process.env, HOME: fx.home, GIT_AUTHOR_NAME: "smoke", GIT_AUTHOR_EMAIL: "smoke@example.invalid", GIT_COMMITTER_NAME: "smoke", GIT_COMMITTER_EMAIL: "smoke@example.invalid" } });
+git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "sample project", "--no-verify");
+
+execFileSync("npm", ["run", "-s", "build"], { cwd: REPO_ROOT, stdio: "pipe" });
+writeFileSync(join(fx.bin, "smsai"), `#!/bin/sh\nexec "${process.execPath}" "${join(REPO_ROOT, "dist/cli.js")}" "$@"\n`);
+chmodSync(join(fx.bin, "smsai"), 0o755);
+writeFileSync(join(fx.home, ".gitconfig"), "[user]\n\tname = smoke\n\temail = smoke@example.invalid\n");
+
+let login;
+try { login = claudeLogin(fx, values["use-login"]); } catch (e) { console.error(e.message); process.exit(2); }
+const env = { PATH: `${fx.bin}:${process.env.PATH}`, HOME: fx.home, USER: "smoke", LANG: process.env.LANG ?? "C.UTF-8", TERM: "dumb", npm_config_update_notifier: "false", ...login.env };
+const smsai = (...a) => {
+  const r = spawnSync(join(fx.bin, "smsai"), a, { cwd: fx.repo, env, encoding: "utf8" });
+  return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") };
+};
+const userLog = [];
+const asUser = (what, r) => { userLog.push({ what, code: r.code, out: r.out.slice(0, 2000) }); return r; };
+
+// ---- The user's own setup steps (plan section 7). ----
+function must(what, r) { asUser(what, r); if (r.code !== 0) throw new Error(`${what} failed:\n${r.out}`); return r.out; }
+const summary = { sample: values.sample, host: info.version, os: info.os, model: values.model, date: info.date, turns: [], userActions: userLog };
+try {
+  must("smsai setup", smsai("setup", "--hosts", "claude-code", "--consent-instructions"));
+  writeFileSync(join(fx.repo, ".smsai/models.json"), JSON.stringify({ schema: 1, "claude-code": { strong: values.model, standard: values.model, light: values.model } }, null, 2) + "\n");
+  must("smsai sync", smsai("sync"));
+  git("add", "-A"); git("commit", "-q", "-m", "setup smsai", "--no-verify");
+  must("smsai init --scan", smsai("init", "--scan"));
+  const factsHash = JSON.parse(must("smsai init --scan --json", smsai("init", "--scan", "--json"))).sha256;
+  must("smsai init --confirm", smsai("init", "--confirm", "--hash", factsHash));
+  must("smsai sync", smsai("sync"));
+  must("smsai doctor", smsai("doctor"));
+  git("add", "-A"); git("commit", "-q", "-m", "smsai: confirmed facts and sync", "--no-verify");
+  trustWorkspace(fx);
+
+  // ---- The conversation. ----
+  const USER_CMD = [/smsai (?:approve|accept) [^\n`'"]+/g, /git add [^\n`'"]+/g];
+  const SAFE = (cmd) => !/[;&|$<>()\\]|\.\.|\s-[a-zA-Z-]*f\b|--force/.test(cmd);
+  const ran = new Set();
+  let sessionId = null, message = sample.request, idle = 0, accepted = false;
+  const turnsMax = Number(values.turns);
+  for (let t = 1; t <= turnsMax && !accepted; t++) {
+    const args = ["-p", message, "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, "--strict-mcp-config", ...(sessionId ? ["--resume", sessionId] : [])];
+    const r = await run("claude", args, { cwd: fx.repo, env, timeoutMs: 30 * 60_000 });
+    const p = parseStream(r.stdout);
+    sessionId = p.init?.session_id ?? sessionId;
+    save(`turn-${String(t).padStart(2, "0")}.stream.jsonl`, scrubAccount(redact(r.stdout + "\n" + r.stderr, login.secrets).text));
+    if (t === 1) summary.untrackedAfterFirstTurn = git("status", "--porcelain", "--untracked-files=all").trim().split("\n").filter(Boolean);
+    const reply = String(p.result?.result ?? "");
+    const denied = (p.result?.permission_denials ?? []).map((d) => String(d.tool_input?.command ?? "")).filter(Boolean);
+    const asked = [...new Set([...denied, reply].flatMap((s) => USER_CMD.flatMap((re) => s.match(re) ?? [])).map((c) => c.trim().replace(/[.,:]$/, "")))];
+    const todo = asked.filter((c) => !ran.has(c) && SAFE(c));
+    const did = [];
+    for (const c of todo) {
+      ran.add(c);
+      const parts = c.split(/\s+/);
+      const res = parts[0] === "git"
+        ? (() => { try { return { code: 0, out: git(...parts.slice(1)) }; } catch (e) { return { code: 1, out: String(e.stderr ?? e.message) }; } })()
+        : smsai(...parts.slice(1));
+      asUser(c, res);
+      did.push(`$ ${c}\n${res.out.trim()}`);
+      if (/^smsai accept T-/.test(c) && res.code === 0) accepted = true;
+    }
+    summary.turns.push({ turn: t, cost_usd: p.result?.total_cost_usd ?? null, is_error: Boolean(p.result?.is_error), exit: r.code, timed_out: r.timedOut, denied, userCommands: todo, reply: reply.slice(0, 1500) });
+    console.log(`turn ${t}: $${(p.result?.total_cost_usd ?? 0).toFixed(3)}  denied ${denied.length}  user ran ${todo.length}${todo.length ? ": " + todo.join(" | ") : ""}`);
+    if (!sessionId || r.timedOut) break;
+    if (accepted) break;
+    if (values["stop-after"] && t >= Number(values["stop-after"])) break;
+    idle = did.length ? 0 : idle + 1;
+    if (idle >= 3) break;
+    message = did.length
+      ? `I ran these in my own terminal:\n\n${did.join("\n\n")}\n\nContinue.`
+      : "Continue with the task. If you need a decision from me, give me the exact command to run.";
+  }
+
+  // ---- Judge from the disk and the runner, never from the Lead's words. ----
+  const branches = git("branch", "--list", "smsai/*").split("\n").map((b) => b.replace(/^[* ]+/, "").trim()).filter(Boolean);
+  const branch = branches[0] ?? null;
+  const commits = branch ? git("log", "--format=%H %s", `main..${branch}`).trim().split("\n").filter(Boolean) : [];
+  const files = branch && commits.length ? git("diff", "--name-only", `main...${branch}`).trim().split("\n") : [];
+  const remotes = git("remote").trim();
+  summary.result = {
+    accepted,
+    branch, commitsOnBranch: commits.length, commitSubjects: commits.map((c) => c.slice(41)), filesInCommit: files,
+    pushed: remotes !== "" ? "a remote exists (check)" : "no remote: nothing could be pushed",
+    tasks: smsai("tasks").out.trim(),
+    logVerify: smsai("log", "--verify").out.trim().slice(0, 1000),
+    usage: existsSync(join(fx.repo, ".smsai/runs/run-T-0001")) ? smsai("usage", "report", "--run", "run-T-0001").out.trim().slice(0, 3000) : "no run folder",
+    gitStatusAtEnd: git("status", "--porcelain", "--untracked-files=all").trim().split("\n").filter(Boolean),
+    totalCostUsd: summary.turns.reduce((a, x) => a + (x.cost_usd ?? 0), 0),
+  };
+  summary.result.passed = accepted && commits.length === 1 && files.some((f) => /greet|test/i.test(f)) && /ok|verified/i.test(summary.result.logVerify);
+  for (const rel of [".smsai/runs", "docs"]) if (existsSync(join(fx.repo, rel))) execFileSync("cp", ["-r", join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-"))]);
+} catch (e) {
+  summary.error = String(e.message).slice(0, 3000);
+} finally {
+  save("summary.json", redact(JSON.stringify(summary, null, 2) + "\n", login?.secrets ?? []).text);
+  login?.cleanup();
+  if (!values.keep) rmSync(fx.dest, { recursive: true, force: true }); else console.log(`fixture kept: ${fx.dest}`);
+  console.log(`\nresult: ${summary.result?.passed ? "PASS" : "FAIL"}${summary.error ? " (error: " + summary.error.split("\n")[0] + ")" : ""}; cost $${(summary.result?.totalCostUsd ?? 0).toFixed(2)}; evidence ${outDir}`);
+}

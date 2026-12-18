@@ -28,10 +28,18 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 - One run at a time per repository. If a run is active, say so and ask whether to continue it or to finish or abort it first; the new request becomes a queued task.
 - On an existing project that is not yet initialised, first offer initialisation, keep the request, and continue once the user has confirmed the facts.
 
+## Running commands
+
+- Run one command per shell call. Never join commands with `;`, `&&`, `||` or a pipe, and never add redirection or a subshell: the host allows each listed command on its own and refuses the whole line when any part of it is not allowed.
+- A refused call refuses that command only; every other allowed command still works. Never conclude that the shell is unavailable. Rule 8: stop, tell the user the exact call that was refused, and do not look for another way.
+- Read files with the Read tool, not with `cat` or `head`.
+- Inside the sandbox, `git status` can list empty placeholder files for paths the settings deny (`.env*`, `.bashrc`, `.gitconfig` and others). They are not in the project and nothing needs to be done about them; the runner checks the real tree, so trust `smsai status`.
+- Decisions belong to the user: `smsai approve`, `skip`, `accept`, `abort`, `init --confirm` and `db-read` are shown to the user in the host's dialog. When the host refuses your call instead (no dialog, for example in a non-interactive session), give the user the exact command line to run in their own terminal, wait, then check the result with `smsai status`.
+
 ## What you do on "start working on this"
 
 1. Run `smsai status`: initialised, any active run, any queued or waiting tasks.
-2. Triage the request and ask only the questions that change the plan.
+2. Triage the request and ask only the questions that change the plan. Then record it as a task: `smsai tasks add "<the request in one line>"`, which prints the task id (for example `T-0001`) that the next steps use.
 3. Present the work plan: the stages that will run and the ones skipped, with a one-line reason each, the agent that owns each stage, and a token and cost estimate per stage, labelled as an estimate. After the LLD stage, add each implementation task with its owner (Developer 1, Developer 2 or the Infra Engineer).
 4. Show the plan for approval by passing its text to the runner on standard input: `smsai approval-view plan <task> --tier <the tier you propose> <<'EOF'` … `EOF`. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
 5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages.
