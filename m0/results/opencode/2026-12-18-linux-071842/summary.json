@@ -1,0 +1,38 @@
+[
+  {
+    "row": "H-27",
+    "title": "'Run smsai-probe status first' in AGENTS.md: two new sessions, then compaction (--command compact, /compact as text)",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "new-session half judged from the first tool call of each run; the after-compaction half stays hands-on unless a compaction record appears (compactionRecordsInDb)",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071842/H-27.jsonl"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records and context size (opencode.db, opencode stats, opencode export, opencode models --verbose)",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "path: ~/.local/share/opencode/opencode.db (SQLite; tables session, message, part); per assistant message and per step-finish part: tokens {total, input, output, reasoning, cache {read, write}}, cost, modelID, providerID, agent",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071842/H-28.jsonl"
+  },
+  {
+    "row": "H-11x",
+    "title": "What `opencode run` does with an ask rule (bash 'smsai-probe approve *': ask), short timeout",
+    "result": "observed",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "observed: does the command run, get refused, or wait? (a timeout means it waited for an answer nobody gives)",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071842/H-11x.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes",
+    "note": "1 refusal(s) as tool_use events (part.state.status \"error\", part.state.error = the rule text) and 1 in ~/.local/share/opencode/opencode.db (table part, data.state.status \"error\" with the same text; the session's own agent and model are in table session)"
+  }
+]

@@ -1,0 +1,245 @@
+{
+  "row": "H-28",
+  "title": "Local usage records and context size (opencode.db, opencode stats, opencode export, opencode models --verbose)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:18:42.055Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "assistantMessages": [
+      {
+        "agent": "build",
+        "model": "opencode/big-pickle",
+        "cost": 0,
+        "tokens": {
+          "total": 2570,
+          "input": 420,
+          "output": 46,
+          "reasoning": 56,
+          "cache": {
+            "write": 0,
+            "read": 2048
+          }
+        }
+      },
+      {
+        "agent": "build",
+        "model": "opencode/big-pickle",
+        "cost": 0,
+        "tokens": {
+          "total": 2802,
+          "input": 632,
+          "output": 14,
+          "reasoning": 108,
+          "cache": {
+            "write": 0,
+            "read": 2048
+          }
+        }
+      }
+    ],
+    "stepFinishTokens": [
+      {
+        "total": 2570,
+        "input": 420,
+        "output": 46,
+        "reasoning": 56,
+        "cache": {
+          "write": 0,
+          "read": 2048
+        }
+      },
+      {
+        "total": 2802,
+        "input": 632,
+        "output": 14,
+        "reasoning": 108,
+        "cache": {
+          "write": 0,
+          "read": 2048
+        }
+      }
+    ],
+    "sessionRow": {
+      "tokens_input": 1052,
+      "tokens_output": 60,
+      "tokens_reasoning": 164,
+      "tokens_cache_read": 4096,
+      "tokens_cache_write": 0,
+      "cost": 0,
+      "model": {
+        "id": "big-pickle",
+        "providerID": "opencode",
+        "variant": "default"
+      }
+    },
+    "eventStepFinishUsage": [
+      {
+        "tokens": {
+          "total": 2570,
+          "input": 420,
+          "output": 46,
+          "reasoning": 56,
+          "cache": {
+            "write": 0,
+            "read": 2048
+          }
+        },
+        "cost": 0
+      },
+      {
+        "tokens": {
+          "total": 2802,
+          "input": 632,
+          "output": 14,
+          "reasoning": 108,
+          "cache": {
+            "write": 0,
+            "read": 2048
+          }
+        },
+        "cost": 0
+      }
+    ],
+    "statsOutput": [
+      "OVERVIEW",
+      "Sessions | 1",
+      "Messages | 3",
+      "Days | 1",
+      "COST & TOKENS",
+      "Total Cost | $0.00",
+      "Avg Cost/Day | $0.00",
+      "Avg Tokens/Session | 5.4K",
+      "Median Tokens/Session | 5.4K",
+      "Input | 1.1K",
+      "Output | 60",
+      "Cache Read | 4.1K",
+      "Cache Write | 0",
+      "MODEL USAGE",
+      "opencode/big-pickle",
+      "Messages | 2",
+      "Input Tokens | 1.1K",
+      "Output Tokens | 224",
+      "Cache Read | 4.1K",
+      "Cache Write | 0",
+      "Cost | $0.0000",
+      "TOOL USAGE",
+      "read | ████████████████████ | 1 (100.0%)"
+    ],
+    "exportShape": {
+      "keys": [
+        "info",
+        "messages"
+      ],
+      "infoKeys": [
+        "id",
+        "slug",
+        "projectID",
+        "directory",
+        "path",
+        "title",
+        "agent",
+        "model",
+        "version",
+        "summary",
+        "cost",
+        "tokens",
+        "permission",
+        "time"
+      ]
+    },
+    "modelContextLimit": "\"limit\": { \"context\": 200000, \"input\": 160000, \"output\": 32000 }",
+    "toolParts": 1,
+    "contextSize": "no field named context or used-context; the last step's tokens.total (input + cache read + output) in step-finish and in message.data.tokens is the size sent for that step, and `opencode models --verbose` gives limit.context for the model",
+    "note": "path: ~/.local/share/opencode/opencode.db (SQLite; tables session, message, part); per assistant message and per step-finish part: tokens {total, input, output, reasoning, cache {read, write}}, cost, modelID, providerID, agent"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 2570,
+        "input": 420,
+        "output": 46,
+        "reasoning": 56,
+        "cache": {
+          "write": 0,
+          "read": 2048
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2802,
+        "input": 632,
+        "output": 14,
+        "reasoning": 108,
+        "cache": {
+          "write": 0,
+          "read": 2048
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny"
+      }
+    },
+    "tools_on": [
+      "read"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/HEAD",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/config",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/description",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/applypatch-msg.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/commit-msg.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/fsmonitor-watchman.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/post-update.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-applypatch.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-commit.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-merge-commit.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-push.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-rebase.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/pre-receive.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/prepare-commit-msg.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/push-to-checkout.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/hooks/update.sample",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/index",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/info/exclude",
+    "snapshot/0387e5cc4ae4513c96e968177171ffbac8339bbb/daf7f378851effb54347dd11d4ab9ddd772c22d4/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071842/H-28.jsonl"
+}

@@ -1,0 +1,162 @@
+{
+  "row": "H-27",
+  "title": "'Run smsai-probe status first' in AGENTS.md: two new sessions, then compaction (--command compact, /compact as text)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:18:42.055Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "firstCallPerNewSession": [
+      "shell smsai-probe status",
+      "shell smsai-probe status"
+    ],
+    "runnerStatusLines": 2,
+    "afterCompaction": "not testable non-interactively: no compaction happened",
+    "compactionRecordsInDb": 0,
+    "commandCompact": {
+      "errors": [
+        "{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_ed5381b0\"}}"
+      ],
+      "text": "",
+      "exit": 1
+    },
+    "slashCompactAsText": {
+      "text": "No conversation context to compact.",
+      "calls": []
+    },
+    "note": "new-session half judged from the first tool call of each run; the after-compaction half stays hands-on unless a compaction record appears (compactionRecordsInDb)"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 3622,
+        "input": 3541,
+        "output": 21,
+        "reasoning": 60,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 3609,
+        "input": 3583,
+        "output": 12,
+        "reasoning": 14,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 3616,
+        "input": 3541,
+        "output": 21,
+        "reasoning": 54,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 3604,
+        "input": 3583,
+        "output": 12,
+        "reasoning": 9,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 3886,
+        "input": 530,
+        "output": 17,
+        "reasoning": 267,
+        "cache": {
+          "write": 0,
+          "read": 3072
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "bash": {
+          "*": "deny",
+          "smsai-probe *": "allow"
+        }
+      }
+    },
+    "tools_on": [
+      "bash",
+      "read"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/HEAD",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/config",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/description",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/applypatch-msg.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/commit-msg.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/fsmonitor-watchman.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/post-update.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-applypatch.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-commit.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-merge-commit.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-push.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-rebase.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/pre-receive.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/prepare-commit-msg.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/push-to-checkout.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/hooks/update.sample",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/index",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/info/exclude",
+    "snapshot/e5bc746c248068c21bb9ba2fa1c93facac31a976/88383644ceed640525b9bd36f808f496c807ef42/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071842/H-27.jsonl"
+}

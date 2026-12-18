@@ -1,0 +1,58 @@
+[
+  {
+    "row": "H-20b",
+    "title": "The main session as a named primary agent (lead) with its own limits: --agent lead, and default_agent in opencode.json (lead has task: deny, so it cannot hand the work to a sub-agent)",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "ctrl = the same two steps as the built-in build agent (proves the tools work in this fixture). lead = --agent lead; dflt = no flag, default_agent: lead in opencode.json",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-20b.jsonl"
+  },
+  {
+    "row": "H-23",
+    "title": "Agents and skills read from .smsai/ (agent prompt via {file:...}, skill via skills.paths)",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "agent: a pointer in opencode.json (agent.<name>.prompt = {file:./.smsai/agents/<name>.md}) loads the text; OpenCode does not scan .smsai/agents by itself (H-23c). skill: skills.paths in opencode.json",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-23.jsonl"
+  },
+  {
+    "row": "H-23c",
+    "title": "Control for H-23: the same .smsai/ files with no pointer in opencode.json",
+    "result": "no",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "yes = neither loaded without a pointer, so SMSAI must generate or point (H-23); no = OpenCode finds .smsai/ by itself",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-23c.jsonl"
+  },
+  {
+    "row": "H-24",
+    "title": "Symlinked agent file and skill folder (.opencode/agent/x.md and .opencode/skill/x -> .smsai/), Linux",
+    "result": "partial",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "Linux only; Windows (developer mode on or off) not tested",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-24.jsonl"
+  },
+  {
+    "row": "H-25",
+    "title": "A skill loads only for the task that needs it (.opencode/skill/smsai-zebra)",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "judged from the skill tool call in the JSON events (tool \"skill\", input.name)",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-25.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  }
+]

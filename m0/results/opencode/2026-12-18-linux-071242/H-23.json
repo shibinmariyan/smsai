@@ -1,0 +1,149 @@
+{
+  "row": "H-23",
+  "title": "Agents and skills read from .smsai/ (agent prompt via {file:...}, skill via skills.paths)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:12:42.777Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "agentFromSmsai": "yes",
+    "skillFromSmsai": "yes",
+    "skillCalls": [
+      "smsai-dotskill"
+    ],
+    "answers": [
+      "DOTAGENT-0e39394764af",
+      "DOTSKILL-0e39394764af"
+    ],
+    "note": "agent: a pointer in opencode.json (agent.<name>.prompt = {file:./.smsai/agents/<name>.md}) loads the text; OpenCode does not scan .smsai/agents by itself (H-23c). skill: skills.paths in opencode.json"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 1011,
+        "input": 930,
+        "output": 20,
+        "reasoning": 61,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 1234,
+        "input": 571,
+        "output": 21,
+        "reasoning": 130,
+        "cache": {
+          "write": 0,
+          "read": 512
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2786,
+        "input": 2689,
+        "output": 20,
+        "reasoning": 77,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2891,
+        "input": 282,
+        "output": 21,
+        "reasoning": 28,
+        "cache": {
+          "write": 0,
+          "read": 2560
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "skill": "allow"
+      },
+      "skills": {
+        "paths": [
+          ".smsai/skills"
+        ]
+      },
+      "agent": {
+        "smsai-dot": {
+          "mode": "primary",
+          "description": "Dot agent kept in .smsai.",
+          "prompt": "{file:./.smsai/agents/smsai-dot.md}"
+        }
+      }
+    },
+    "tools_on": [
+      "read",
+      "skill"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/HEAD",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/config",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/description",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/applypatch-msg.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/commit-msg.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/fsmonitor-watchman.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/post-update.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-applypatch.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-commit.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-merge-commit.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-push.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-rebase.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/pre-receive.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/prepare-commit-msg.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/push-to-checkout.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/hooks/update.sample",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/index",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/info/exclude",
+    "snapshot/5df53f910de7a48463fd42554ef8be6169620f05/8e5195145f48d89b5afa8170591e77d2e39f2ac4/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-23.jsonl"
+}

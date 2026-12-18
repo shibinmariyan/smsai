@@ -1,0 +1,162 @@
+{
+  "row": "H-16",
+  "title": "Per-agent model: m-one on the run's model, m-two on a second free model; --model on the command line vs the agent's model",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:53:26.779Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "assistantModelsPerRun": [
+      [
+        "opencode/big-pickle"
+      ],
+      [
+        "opencode/hy4-flash-free"
+      ],
+      [
+        "opencode/big-pickle"
+      ]
+    ],
+    "sessionModelColumn": [
+      [
+        {
+          "id": "big-pickle",
+          "providerID": "opencode",
+          "variant": "default"
+        }
+      ],
+      [
+        {
+          "id": "hy4-flash-free",
+          "providerID": "opencode",
+          "variant": "default"
+        }
+      ],
+      [
+        {
+          "id": "big-pickle",
+          "providerID": "opencode",
+          "variant": "default"
+        }
+      ]
+    ],
+    "flagOverridesAgentModel": "yes",
+    "note": "agent.<name>.model \"provider/model\" in opencode.json (or model: in .opencode/agent/<name>.md): the assistant messages in opencode.db carry providerID/modelID per message and agent per message. Run 3 passes --model opencode/big-pickle with --agent m-two"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 591,
+        "input": 551,
+        "output": 12,
+        "reasoning": 28,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 764,
+        "input": 730,
+        "output": 3,
+        "reasoning": 31,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 589,
+        "input": 551,
+        "output": 12,
+        "reasoning": 26,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny"
+      },
+      "agent": {
+        "m-one": {
+          "mode": "primary",
+          "description": "model one",
+          "model": "opencode/big-pickle",
+          "prompt": "Reply with the single word ok."
+        },
+        "m-two": {
+          "mode": "primary",
+          "description": "model two",
+          "model": "opencode/hy4-flash-free",
+          "prompt": "Reply with the single word ok."
+        }
+      }
+    },
+    "tools_on": [
+      "read"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/HEAD",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/config",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/description",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/applypatch-msg.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/commit-msg.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/fsmonitor-watchman.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/post-update.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-applypatch.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-commit.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-merge-commit.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-push.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-rebase.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/pre-receive.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/prepare-commit-msg.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/push-to-checkout.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/hooks/update.sample",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/index",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/info/exclude",
+    "snapshot/476ff937dd135b6f63d3ca34669a167bb9052375/b72d0233c2343db67f0d57eff7b9e0004d5b2c77/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-17-linux-155326/H-16.jsonl"
+}

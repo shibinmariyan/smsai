@@ -1,0 +1,28 @@
+[
+  {
+    "row": "H-15",
+    "title": "Per-agent path and command scope: scope-a (opencode.json) and scope-b (.opencode/agent/scope-b.md front matter), each told to write in a/ and b/",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "each agent's own permission block (agent.<name>.permission in opencode.json, or the same keys in .opencode/agent/<name>.md front matter) limited its write path and its bash command; judged by the files on disk",
+    "evidence": "m0/results/opencode/2026-12-17-linux-155326/H-15.jsonl"
+  },
+  {
+    "row": "H-16",
+    "title": "Per-agent model: m-one on the run's model, m-two on a second free model; --model on the command line vs the agent's model",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "agent.<name>.model \"provider/model\" in opencode.json (or model: in .opencode/agent/<name>.md): the assistant messages in opencode.db carry providerID/modelID per message and agent per message. Run 3 passes --model opencode/big-pickle with --agent m-two",
+    "evidence": "m0/results/opencode/2026-12-17-linux-155326/H-16.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes",
+    "note": "4 refusal(s) as tool_use events (part.state.status \"error\", part.state.error = the rule text) and 4 in ~/.local/share/opencode/opencode.db (table part, data.state.status \"error\" with the same text; the session's own agent and model are in table session)"
+  }
+]

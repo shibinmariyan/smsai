@@ -1,0 +1,38 @@
+[
+  {
+    "row": "H-21",
+    "title": "Ways to address the Lead: plain text, custom command (--command smsai), /smsai typed as text, @agent mention",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "plain text is the pass condition. Custom command = .opencode/command/<name>.md run with `opencode run --command <name> <args>`; the @mention is typed inside the message text",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071611/H-21.jsonl"
+  },
+  {
+    "row": "H-23c",
+    "title": "Control for H-23: the same .smsai/ files with no pointer in opencode.json",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "yes = neither loaded without a pointer (stderr: agent \"smsai-dot\" not found. Falling back to default agent), so SMSAI must generate or point (H-23); the model may still read .smsai/ files with the read tool, which is not loading",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071611/H-23c.jsonl"
+  },
+  {
+    "row": "H-24",
+    "title": "Symlinked agent file and skill folder (.opencode/agent/x.md and .opencode/skill/x -> .smsai/), Linux",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "Linux only; Windows (developer mode on or off) not tested",
+    "evidence": "m0/results/opencode/2026-12-18-linux-071611/H-24.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  }
+]

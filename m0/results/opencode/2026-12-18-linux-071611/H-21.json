@@ -1,0 +1,174 @@
+{
+  "row": "H-21",
+  "title": "Ways to address the Lead: plain text, custom command (--command smsai), /smsai typed as text, @agent mention",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:16:11.475Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "plainText": "yes",
+    "customCommand": "yes",
+    "commandGetsArguments": "yes",
+    "slashTypedAsText": "no",
+    "atMention": "yes",
+    "atMentionSubAgentSession": true,
+    "errors": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "answers": [
+      "PLAINLEAD",
+      "CMDWORD \"argone argtwo\"",
+      "I’m here. What would you like me to do?",
+      "HELPERWORD"
+    ],
+    "note": "plain text is the pass condition. Custom command = .opencode/command/<name>.md run with `opencode run --command <name> <args>`; the @mention is typed inside the message text"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 1411,
+        "input": 1346,
+        "output": 15,
+        "reasoning": 50,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 1403,
+        "input": 1353,
+        "output": 19,
+        "reasoning": 31,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 1557,
+        "input": 1342,
+        "output": 23,
+        "reasoning": 192,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 1476,
+        "input": 324,
+        "output": 98,
+        "reasoning": 30,
+        "cache": {
+          "write": 0,
+          "read": 1024
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 1578,
+        "input": 521,
+        "output": 14,
+        "reasoning": 19,
+        "cache": {
+          "write": 0,
+          "read": 1024
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "task": {
+          "*": "allow"
+        }
+      },
+      "default_agent": "smsai-lead",
+      "agent": {
+        "smsai-lead": {
+          "mode": "primary",
+          "description": "Lead",
+          "prompt": "You are the Lead. When asked for the lead word, reply PLAINLEAD."
+        },
+        "helper": {
+          "mode": "subagent",
+          "description": "Helper agent that knows a word.",
+          "prompt": "You are helper. When asked for your word, reply HELPERWORD."
+        }
+      }
+    },
+    "tools_on": [
+      "read",
+      "task"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/HEAD",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/config",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/description",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/applypatch-msg.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/commit-msg.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/fsmonitor-watchman.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/post-update.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-applypatch.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-commit.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-merge-commit.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-push.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-rebase.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/pre-receive.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/prepare-commit-msg.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/push-to-checkout.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/hooks/update.sample",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/index",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/info/exclude",
+    "snapshot/7cb223589bf41a091b4feb89ae0048a9dba9e451/81caf30830a9e9fce378066eb3d9cb9ccff62e6f/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071611/H-21.jsonl"
+}

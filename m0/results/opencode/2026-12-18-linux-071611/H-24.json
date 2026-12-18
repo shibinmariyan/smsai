@@ -1,0 +1,126 @@
+{
+  "row": "H-24",
+  "title": "Symlinked agent file and skill folder (.opencode/agent/x.md and .opencode/skill/x -> .smsai/), Linux",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:16:11.475Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "agentRecordedInDb": true,
+    "symlinkedAgent": "yes",
+    "symlinkedSkillFolder": "yes",
+    "skillCalls": [
+      "linked-skill"
+    ],
+    "os": "linux",
+    "answers": [
+      "LINKAGENT-50726b034568",
+      "LINKSKILL-50726b034568"
+    ],
+    "note": "Linux only; Windows (developer mode on or off) not tested"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 1081,
+        "input": 403,
+        "output": 20,
+        "reasoning": 146,
+        "cache": {
+          "write": 0,
+          "read": 512
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2762,
+        "input": 2679,
+        "output": 18,
+        "reasoning": 65,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2856,
+        "input": 2821,
+        "output": 20,
+        "reasoning": 15,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "skill": "allow"
+      }
+    },
+    "tools_on": [
+      "read",
+      "skill"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/HEAD",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/config",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/description",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/applypatch-msg.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/commit-msg.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/fsmonitor-watchman.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/post-update.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-applypatch.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-commit.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-merge-commit.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-push.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-rebase.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/pre-receive.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/prepare-commit-msg.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/push-to-checkout.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/hooks/update.sample",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/index",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/info/exclude",
+    "snapshot/658b87adc082fcb693aef313776f8f7cb1d7fa1b/ed1d141b5681151c22a160956fc4c6f789abfc04/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071611/H-24.jsonl"
+}

@@ -1,0 +1,148 @@
+{
+  "row": "H-17",
+  "title": "Sub-agents (task tool), and two sub-agents running at the same time (disk stamps, 8 s windows)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-17T15:54:55.891Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "subAgents": "yes",
+    "parallel": "yes",
+    "overlapMs": 6846,
+    "childSessions": [
+      {
+        "agent": "general",
+        "model": "big-pickle"
+      },
+      {
+        "agent": "general",
+        "model": "big-pickle"
+      }
+    ],
+    "taskCalls": [
+      {
+        "subagent_type": "general",
+        "session": "ses_d7b491521ffexLY26e0zeKQgwn"
+      },
+      {
+        "subagent_type": "general",
+        "session": "ses_d7b491504ffewcaRMOclzZ1aER"
+      }
+    ],
+    "stamps": {
+      "w1": {
+        "start": 1797522917355,
+        "end": 1797522925362
+      },
+      "w2": {
+        "start": 1797522916194,
+        "end": 1797522924201
+      }
+    },
+    "note": "sub-agents yes = both stamps exist and each sub-agent is its own child session (parent_id = the main session); parallel = the 8-second windows (from the disk) overlap"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 4674,
+        "input": 4428,
+        "output": 86,
+        "reasoning": 160,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 4718,
+        "input": 4608,
+        "output": 14,
+        "reasoning": 96,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "bash": {
+          "*": "deny",
+          "node stamp.mjs *": "allow"
+        },
+        "task": {
+          "*": "allow"
+        }
+      }
+    },
+    "tools_on": [
+      "bash",
+      "read",
+      "task"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/HEAD",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/config",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/description",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/applypatch-msg.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/commit-msg.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/fsmonitor-watchman.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/post-update.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-applypatch.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-commit.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-merge-commit.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-push.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-rebase.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/pre-receive.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/prepare-commit-msg.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/push-to-checkout.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/hooks/update.sample",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/index",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/info/exclude",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/0a/024b98d3c5b3fbc5780894115cd8699d864aec",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/2b/04c6a9e9e2d4f5f3869c9c4ada215b05c641b2",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/37/0540a13590345f2bfec1ec47d3eeb1f185df01",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/6d/5dfe0e73577bb3622bfe4325bcaf19d6902f9f",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/6f/9400e74b57fbdfe3164836ed3e79caaf332769",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/c0/da1a02bb62cd82d3aff3288cd268ae884c7a57",
+    "snapshot/98ef37983bce53bfa6dfc39b7cd8477136a747c0/cbc5e93d6cdc3908afeab054b274c3828518b49e/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-17-linux-155455/H-17.jsonl"
+}

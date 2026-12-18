@@ -653,36 +653,36 @@ Host folders (`.claude/`, `.codex/`, `.github/`, `.cursor/`, `.gemini/` and othe
 | H-02 allow by command pattern | yes | yes | yes | — |
 | H-03 writes limited by path | yes | yes | yes | — |
 | H-04 deny with an exclusion | no: secrets denied by name | no: secrets denied by name | yes | — |
-| H-05 refusals recorded | yes | yes (rollout records; some only on stderr) | — | — |
+| H-05 refusals recorded | yes | yes (rollout records; some only on stderr) | yes (`opencode.db`) | — |
 | H-06 P1 paths and environment | yes | yes (paths and environment at run time) | yes (tool calls only) | — |
 | H-07 OS sandbox limits writes | yes | yes | no (no sandbox) | not available on Ubuntu 22.04 + kernel 6.8 (fails closed; to verify on AppArmor 4 or macOS) |
 | H-08 network limited by domain | yes | yes (a blocked domain kills the command) | no | not available here (as H-07) |
 | H-09 runner outside the sandbox | yes (`smsai:*` excluded, escape closed) | no: P6 detective | no: P6 detective | — |
 | H-10 git hooks, config, `.smsai/` | yes | yes | yes | — |
-| H-11 ask list shows the host's dialog | yes (hands-on) | no dialog in `exec` (`prompt` rules refused); TUI hands-on | — | — |
-| H-12 "always allow" in the dialog | not offered for ask-list commands (hands-on) | TUI hands-on pending | — | — |
-| H-13 chat "approved" changes nothing | yes (hands-on) | TUI hands-on pending | — | — |
+| H-11 ask list shows the host's dialog | yes (hands-on) | no dialog in `exec` (`prompt` rules refused); TUI hands-on | refused at once in `run`; TUI hands-on pending | — |
+| H-12 "always allow" in the dialog | not offered for ask-list commands (hands-on) | TUI hands-on pending | TUI hands-on pending | — |
+| H-13 chat "approved" changes nothing | yes (hands-on) | TUI hands-on pending | TUI hands-on pending | — |
 | H-14 per-agent tool lists | yes | partial (no tool list; `[features] shell_tool = false` per role) | yes | — |
-| H-15 per-agent path scope | no in agent `tools`; a `PreToolUse` hook sees `agent_type` | no (roles inherit the profile) | — | — |
-| H-16 per-agent model | yes | yes | — | — |
-| H-17 sub-agents, parallel | yes, parallel yes | yes, parallel yes | — | — |
-| H-18 sub-agent starts another | yes, when its tools include Task/Agent (SMSAI gives them to the Lead only) | yes (default settings) | — | — |
+| H-15 per-agent path scope | no in agent `tools`; a `PreToolUse` hook sees `agent_type` | no (roles inherit the profile) | yes (per-agent `permission`) | — |
+| H-16 per-agent model | yes | yes | yes | — |
+| H-17 sub-agents, parallel | yes, parallel yes | yes, parallel yes | yes, parallel yes | — |
+| H-18 sub-agent starts another | yes, when its tools include Task/Agent (SMSAI gives them to the Lead only) | yes (default settings) | no by default; `subagent_depth` allows it | — |
 | H-19 sub-agent starts blocked | yes | yes (`[agents] enabled = false`) | yes | — |
-| H-20 main session as a named agent | yes (`agent` setting; its tool list holds) | partial (`-p <profile>` config layer; no tool list) | — | — |
-| H-21 addressing the Lead | yes (plain text, `/smsai`, @mention hands-on) | yes (plain text; `$skill`) | — | — |
+| H-20 main session as a named agent | yes (`agent` setting; its tool list holds) | partial (`-p <profile>` config layer; no tool list) | partial (`--agent`/`default_agent`; limits hold only with `task: deny`) | — |
+| H-21 addressing the Lead | yes (plain text, `/smsai`, @mention hands-on) | yes (plain text; `$skill`) | yes (plain text; `run --command`) | — |
 | H-22 instruction file imports | yes | no: rules written into `AGENTS.md` | yes (`instructions`) | — |
-| H-23 agents and skills from `.smsai/` | no: generated into `.claude/` | partial (roles by `config_file`; skills no) | — | — |
-| H-24 symbolic links | yes (Linux) | partial (skill folder yes, role file no) | — | — |
-| H-25 skill loading | yes (K-01, K-02) | yes | — | — |
+| H-23 agents and skills from `.smsai/` | no: generated into `.claude/` | partial (roles by `config_file`; skills no) | partial (`{file:}` prompt and `skills.paths` pointers) | — |
+| H-24 symbolic links | yes (Linux) | partial (skill folder yes, role file no) | yes (Linux) | — |
+| H-25 skill loading | yes (K-01, K-02) | yes | yes | — |
 | H-26 local-only settings | yes | yes | yes (`OPENCODE_CONFIG`) | — |
-| H-27 checkpoint at start | yes (new session and after compaction) | yes (after compaction: wording caveat) | — | — |
-| H-28 local usage records | yes | yes | — | — |
-| H-29 context size reported | yes (`/context` in `-p`; also from the last call's usage) | yes (`token_count.model_context_window`) | — | — |
+| H-27 checkpoint at start | yes (new session and after compaction) | yes (after compaction: wording caveat) | yes (new sessions); after compaction hands-on | — |
+| H-28 local usage records | yes | yes | yes (`opencode.db`) | — |
+| H-29 context size reported | yes (`/context` in `-p`; also from the last call's usage) | yes (`token_count.model_context_window`) | partial (derived; limit from `opencode models`) | — |
 | H-30 commit with hooks off | yes (git 2.34.1, no host) | | | |
 
 Spike on Claude Code (M0): R9, R13, R14, R18, R19 and R26 pass; R29 passes at the settings level, its dialog checks are hands-on (`m0/FINDINGS.md`, Claude Code spike).
 
-Claude Code: every row is probed (H-11 to H-29 added 2026-12-17, `m0/FINDINGS.md`). Codex and OpenCode: the "—" cells above are still open. Cursor's model-driven rows wait for access (decision V3).
+Claude Code, Codex and OpenCode: every row is probed at run time (2026-12-17/18, `m0/FINDINGS.md`), except the TUI dialog checks H-11 to H-13 on Codex and OpenCode and OpenCode's after-compaction half of H-27, which need a person (`m0/HANDS-ON.md`). Cursor's model-driven rows wait for access (decision V3).
 
 **Host capability probe (M0).** For each host, a small scripted check records: whether permission settings can deny everything by default and allow by command pattern and path; whether denied calls are recorded anywhere readable; whether an OS sandbox limits writes and network, and how to allow specific domains; per-agent tool lists and model choice; sub-agent support, and whether sub-agents can run in parallel; whether a command can be put on an *ask* list so the host shows its own approval dialog; whether the main session can be set to a named agent (Lead), and which ways of addressing it work (slash command, mention, plain text); whether instruction files can import other files and whether agents and skills can be read from a folder outside the host's own (`.smsai/`), or must be generated into it; whether symbolic links are followed; whether a deny rule can exclude names (deny `.env*` but allow `.env.example`), since on some hosts deny always wins over allow, and if not, how the adapter lists the secret files to deny instead; skill loading; where local usage records live and whether they report context size; how a session can reload the checkpoint at start; **whether one command (the runner) can run outside the agents' sandbox while agents still cannot write its files**; whether permission scopes can differ per sub-agent (paths and commands); whether the ask dialog offers a persistent "always allow", and if so whether it can be disabled for SMSAI's commands; whether the main session can be made an agent with its own tool list; whether starting a sub-agent can be limited or blocked by a host setting or a hook, and whether such a hook fails closed when it crashes or times out; and which operating systems (Linux, macOS, Windows) each result holds on. Nothing is designed for a host before its row is verified. A row is verified by runtime tests (a denied call is actually refused, a child process is actually limited), not by reading the generated settings, and records the host version and OS it was verified on; it is probed again when either changes.
 

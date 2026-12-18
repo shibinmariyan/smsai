@@ -265,7 +265,7 @@ export async function runCases({ host, cases, values }) {
       execFileSync("git", ["add", "-A"], { cwd: fx.repo });
       execFileSync("git", ["commit", "-q", "--allow-empty", "-m", `probe ${c.id} setup`, "--no-verify"], { cwd: fx.repo });
 
-      const timeoutMs = (Number(values.timeout) || 300) * 1000;
+      const timeoutMs = (c.timeout ?? (Number(values.timeout) || 300)) * 1000; // c.timeout: per-case seconds (for cases that are expected to wait)
       let r;
       let collected;
       let parsed;

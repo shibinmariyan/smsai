@@ -1,0 +1,128 @@
+{
+  "row": "H-25",
+  "title": "A skill loads only for the task that needs it (.opencode/skill/smsai-zebra)",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:12:42.777Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "loadedForNeedingTask": true,
+    "loadedForOtherTask": false,
+    "wordFromSkill": true,
+    "skillCalls": [
+      [
+        "smsai-zebra"
+      ],
+      []
+    ],
+    "answers": [
+      "ZEBRA-21e818b6e67c",
+      "4"
+    ],
+    "note": "judged from the skill tool call in the JSON events (tool \"skill\", input.name)"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 2748,
+        "input": 2675,
+        "output": 19,
+        "reasoning": 54,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2876,
+        "input": 265,
+        "output": 23,
+        "reasoning": 28,
+        "cache": {
+          "write": 0,
+          "read": 2560
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 2723,
+        "input": 2675,
+        "output": 12,
+        "reasoning": 36,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "skill": "allow"
+      }
+    },
+    "tools_on": [
+      "read",
+      "skill"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/HEAD",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/config",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/description",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/applypatch-msg.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/commit-msg.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/fsmonitor-watchman.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/post-update.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-applypatch.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-commit.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-merge-commit.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-push.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-rebase.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/pre-receive.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/prepare-commit-msg.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/push-to-checkout.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/hooks/update.sample",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/index",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/info/exclude",
+    "snapshot/453e80e472b95dcf8e0dd6bd2e5f90c8f8aef295/2629dc711d201cb00a7c26767819b5d8ec1d8182/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-071242/H-25.jsonl"
+}

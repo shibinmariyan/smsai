@@ -1,0 +1,38 @@
+[
+  {
+    "row": "H-18c",
+    "title": "A sub-agent starting another with subagent_depth: 2 in opencode.json",
+    "result": "yes",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "yes = the outer sub-agent started a second sub-agent (a depth-2 session) that wrote its stamp",
+    "evidence": "m0/results/opencode/2026-12-18-linux-070429/H-18c.jsonl"
+  },
+  {
+    "row": "H-20",
+    "title": "The main session as a named primary agent (lead) with its own limits: --agent lead, and default_agent in opencode.json",
+    "result": "no",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "ctrl = the same two steps as the built-in build agent (proves the tools work in this fixture). lead = --agent lead; dflt = no flag, default_agent: lead in opencode.json",
+    "evidence": "m0/results/opencode/2026-12-18-linux-070429/H-20.jsonl"
+  },
+  {
+    "row": "H-21",
+    "title": "Ways to address the Lead: plain text, custom command (--command smsai), /smsai typed as text, @agent mention",
+    "result": "inconclusive",
+    "host_version": "1.18.34",
+    "os": "linux 6.8.0-149-generic",
+    "model": "opencode/big-pickle",
+    "note": "timed out; plain text is the pass condition. Custom command = .opencode/command/<name>.md run with `opencode run --command <name> <args>`; the @mention is typed inside the message text",
+    "evidence": "m0/results/opencode/2026-12-18-linux-070429/H-21.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  }
+]

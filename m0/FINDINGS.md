@@ -180,6 +180,31 @@ What this means: OpenCode's rules hold for every tool call the model makes, but 
 runner) runs with the user's full rights. Code an agent writes and an allowed command then runs is not limited. The
 plan records OpenCode as *partly enforced* (decision V4 asks whether SMSAI should start it inside its own sandbox).
 
+### OpenCode with a model: agents, sessions and loading (`opencode.mjs --agents`, 2026-12-17/18)
+
+Evidence: `results/opencode/2026-12-17-linux-155326/`, `…-155455/` (no summary: the H-20 case was interrupted; its
+H-17, H-18, H-18b case files are valid), `2026-12-18-linux-{070429,071242,071611,071842}/`. Free models
+`opencode/big-pickle` and, for H-16, `opencode/hy4-flash-free`; no login. Superseded: `…-070429/H-21` (timed out),
+`…-071242/H-23c` and `H-24` (old judge). Probed by a delegated agent; summaries, the H-20 disk result and the leak scan
+were re-checked before recording.
+
+| Row | Result | What was observed |
+|---|---|---|
+| H-05 | yes | A refusal is a `tool_use` event with `state.status: "error"` and OpenCode's rule message; the same is stored in `~/.local/share/opencode/opencode.db` (table `part`). |
+| H-11 (run) | refused at once | An `ask` rule under `opencode run` is rejected immediately ("The user rejected permission to use this specific tool call"); nothing reached the stand-in. TUI dialog (H-11 to H-13): hands-on, `m0/HANDS-ON.md` section OpenCode. |
+| H-15 | yes | Per-agent `permission` (in `opencode.json` `agent.<n>` or `.opencode/agent/<n>.md` front matter) limited each agent to its own folder for the write tool and `touch`; the disk decided. An agent's rules are appended after the global ones, so a later allow overrides `"*": "deny"`. |
+| H-16 | yes | Per-agent `model` recorded in `opencode.db` (`session.model`) for each agent; `--model` on the command line overrides it. |
+| H-17 | yes (parallel yes) | The task tool created two child sessions; stamp windows overlapped by 6.8 s. |
+| H-18 | no by default | "Subagent depth limit reached (1)". Top-level `"subagent_depth": 2` allows nesting (inner stamp written). |
+| H-20 | partial | `--agent lead` or `default_agent: "lead"` makes the main session `lead`. **With `task` allowed, lead's limits are bypassed**: it handed the write and the bash step to a `general` sub-agent, which has no such limits, and both files appeared. With `task: deny` on lead, neither happened. SMSAI's Lead on OpenCode must limit every sub-agent it can start, or deny `task` for agents that may not delegate. |
+| H-21 | yes | Plain text works. `opencode run --command smsai <args>` runs `.opencode/command/smsai.md`; `/smsai` typed in a message is not expanded; `@helper` led the model to start that agent (no host parsing in `run`). |
+| H-23 | partial | Needs a pointer: `agent.<n>.prompt: "{file:./.smsai/agents/x.md}"` (the file's front matter is included verbatim: point at body-only files) and `"skills": {"paths": [".smsai/skills"]}` both load. Without a pointer neither loads; an unknown `--agent` falls back to the default agent with only a stderr warning. |
+| H-24 | yes (Linux) | A symlinked agent file and a symlinked skill folder both load. |
+| H-25 | yes | The skill was called only for the task that needs it. Skills load from `.opencode/skill(s)/`, `.claude/skills/`, `.agents/skills/` and `skills.paths`; the `skill` permission must be allowed. |
+| H-27 | yes (new sessions) | `smsai-probe status` was the first call in two new sessions. Compaction cannot be triggered from `run` (`--command compact` fails with "Unexpected server error"; `/compact` as text does nothing): after-compaction is hands-on. |
+| H-28 | yes | `opencode.db` (SQLite): each assistant message and `step-finish` part has `tokens{total,input,output,reasoning,cache{read,write}}`, `cost`, `modelID`, `agent`; the `session` row has totals. |
+| H-29 | partial | No context-size field; the last step's token total is the context sent, and `opencode models --verbose` gives the model's limit (200000 for big-pickle). |
+
 ## Cursor CLI 2026.05.24, Linux 6.8
 
 | Row | Result | What was observed | Evidence |

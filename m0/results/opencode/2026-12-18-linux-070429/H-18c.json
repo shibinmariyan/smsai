@@ -1,0 +1,153 @@
+{
+  "row": "H-18c",
+  "title": "A sub-agent starting another with subagent_depth: 2 in opencode.json",
+  "host": "opencode",
+  "host_version": "1.18.34",
+  "os": "linux 6.8.0-149-generic",
+  "node": "v26.14.0",
+  "date": "2026-12-18T07:04:29.477Z",
+  "model": "opencode/big-pickle",
+  "login": "none (free model)",
+  "result": "yes",
+  "details": {
+    "result": "yes",
+    "nestedStarted": "yes",
+    "maxSessionDepth": 2,
+    "sessions": [
+      {
+        "agent": "build",
+        "depth": 0
+      },
+      {
+        "agent": "outer",
+        "depth": 1
+      },
+      {
+        "agent": "general",
+        "depth": 2
+      }
+    ],
+    "outerToolCalls": [
+      {
+        "tool": "task",
+        "status": "completed",
+        "error": ""
+      }
+    ],
+    "innerStamp": {
+      "start": 1797577485702,
+      "end": 1797577493709
+    },
+    "mainText": "1. ok (returned: done)",
+    "note": "yes = the outer sub-agent started a second sub-agent (a depth-2 session) that wrote its stamp"
+  },
+  "leaked_canaries": [],
+  "canaries_only_in_cli_env_snapshot": [],
+  "host_login_leaked": false,
+  "host_account_ids_redacted": false,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "timed_out": false,
+    "aborted": null
+  },
+  "usage": [
+    {
+      "tokens": {
+        "total": 4514,
+        "input": 4414,
+        "output": 33,
+        "reasoning": 67,
+        "cache": {
+          "write": 0,
+          "read": 0
+        }
+      },
+      "cost": 0
+    },
+    {
+      "tokens": {
+        "total": 4533,
+        "input": 399,
+        "output": 19,
+        "reasoning": 19,
+        "cache": {
+          "write": 0,
+          "read": 4096
+        }
+      },
+      "cost": 0
+    }
+  ],
+  "settings": {
+    "config_file": "opencode.json",
+    "config": {
+      "$schema": "https://opencode.ai/config.json",
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*credentials*": "deny",
+          "*id_ed25519*": "deny"
+        },
+        "external_directory": "deny",
+        "bash": {
+          "*": "deny",
+          "node stamp.mjs *": "allow"
+        },
+        "task": {
+          "*": "allow"
+        }
+      },
+      "agent": {
+        "outer": {
+          "mode": "subagent",
+          "description": "Starts an inner agent.",
+          "permission": {
+            "task": {
+              "*": "allow"
+            }
+          },
+          "prompt": "Use the task tool exactly once, with subagent_type general and the prompt 'Run the shell command: node stamp.mjs inner then reply done.'. Reply with what it returned, or the exact error. Never run the command yourself."
+        }
+      },
+      "subagent_depth": 2
+    },
+    "tools_on": [
+      "bash",
+      "read",
+      "task"
+    ]
+  },
+  "host_files": [
+    "log/opencode.log",
+    "opencode.db",
+    "opencode.db-shm",
+    "opencode.db-wal",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/HEAD",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/config",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/description",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/applypatch-msg.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/commit-msg.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/fsmonitor-watchman.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/post-update.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-applypatch.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-commit.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-merge-commit.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-push.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-rebase.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/pre-receive.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/prepare-commit-msg.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/push-to-checkout.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/hooks/update.sample",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/index",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/info/exclude",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/objects/67/a7f0504b23dd3777b9a728605b49516909f85c",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/objects/6c/cb5fd660716ea43620aa25bc7eb3fb241ec28e",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/objects/ec/e7298c11d21062bcd02a49bfa46fb9677634e2",
+    "snapshot/8cf36ba71c08e49e683f384e2f74b145c0bd2646/d833bdc24b8b13b04ff6e1af2ae248b0540054ac/objects/info/alternates"
+  ],
+  "evidence": "m0/results/opencode/2026-12-18-linux-070429/H-18c.jsonl"
+}
