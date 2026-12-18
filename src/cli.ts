@@ -32,7 +32,7 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   stage start <stage> [--run <id>] [--agent <id>]              stage block <stage> --reason <text>
   handoff check <record.json> [--run <id>] [--tokens <n>]
   check [--run <id>] [--id <id>] -- <confirmed command>      check --secret-scan [--run <id>] [--id <id>]
-  approval-view <doc id|path> | plan <task> (plan text on stdin) | flags <attempt> --record <f>
+  approval-view <doc id|path> | plan <task> --text '<plan>' (or the plan on stdin) | flags <attempt> --record <f>
   approve <doc id> --hash <sha256> | plan <task> --hash <sha256> --tier <t> | flags <attempt> --hash <sha256>
   approve assumption <document path>#<A-id> --hash <sha256>   (hash and ref as approval-view <document> prints them)
   skip <stage> --reason <text>      accept <task> | accept records --reason <text>      abort <task> [--discard]

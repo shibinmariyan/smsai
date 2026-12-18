@@ -130,15 +130,18 @@ export const reindex: Handler = (args, io) => {
 };
 
 export const approvalViewCmd: Handler = (args, io) => {
-  const { values, positionals } = parse(args, { record: { type: "string" }, tier: { type: "string" } });
+  const { values, positionals } = parse(args, { record: { type: "string" }, tier: { type: "string" }, text: { type: "string" } });
   const project = projectDirOf(values);
   const smsaiDir = join(project, ".smsai");
-  const first = requireArg(positionals[0], "document id, path, `plan <task>` (text on stdin) or `flags <attempt> --record <f>`");
+  const first = requireArg(positionals[0], "document id, path, `plan <task>` (text in --text or on stdin) or `flags <attempt> --record <f>`");
   const now = new Date();
   if (first === "plan") {
     const task = requireArg(positionals[1], "task id");
-    const text = io.stdin ? io.stdin() : "";
-    if (text.trim() === "") throw new UsageError("the plan text is read from standard input and was empty");
+    // `--text` is how the Lead passes the plan: Claude Code runs a command with a heredoc inside the sandbox, where the runner
+    // cannot write `.smsai/` (m1/smoke, 2026-12-18), while one simple command with a quoted multi-line argument runs outside it.
+    // Standard input stays for a person in a terminal and for scripts.
+    const text = values.text ?? (io.stdin ? io.stdin() : "");
+    if (text.trim() === "") throw new UsageError(values.text !== undefined ? "the plan text in --text was empty" : "the plan text is read from --text or standard input and was empty");
     const h = sha256(text);
     // The runner keeps the plan it shows, named by its hash: agents cannot write `.smsai/`, and a file elsewhere dirties the tree.
     withLock(smsaiDir, { command: "smsai approval-view" }, () => {

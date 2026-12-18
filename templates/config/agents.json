@@ -38,7 +38,8 @@
         "docs/tdd/**",
         "docs/lld/**",
         "docs/architecture/**",
-        "docs/adr/**"
+        "docs/adr/**",
+        "docs/handoffs/**"
       ]
     },
     {
@@ -57,7 +58,8 @@
       ],
       "writable_paths": [
         "docs/brd/**",
-        "docs/prd/**"
+        "docs/prd/**",
+        "docs/handoffs/**"
       ]
     },
     {
@@ -77,7 +79,8 @@
         "shell"
       ],
       "writable_paths": [
-        "docs/database/**"
+        "docs/database/**",
+        "docs/handoffs/**"
       ]
     },
     {
@@ -136,7 +139,8 @@
         ".github/workflows/**",
         "Dockerfile*",
         "docker-compose*.yml",
-        "docs/impl/**"
+        "docs/impl/**",
+        "docs/handoffs/**"
       ]
     },
     {
@@ -155,7 +159,8 @@
       ],
       "writable_paths": [
         "docs/security/SEC-*.md",
-        "docs/bugs/**"
+        "docs/bugs/**",
+        "docs/handoffs/**"
       ]
     },
     {
@@ -179,7 +184,8 @@
         "docs/bugs/**",
         "tests/**",
         "test/**",
-        "e2e/**"
+        "e2e/**",
+        "docs/handoffs/**"
       ]
     }
   ],

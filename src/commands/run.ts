@@ -85,7 +85,7 @@ export const runCmd: Handler = (args, io) => {
     // The plan is the text the runner stored when it showed the plan; a hash it never stored is refused.
     const stored = planPath(project, planHash);
     if (!existsSync(stored) || sha256(readFileSync(stored)) !== planHash) {
-      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task}\` (plan text on stdin); the runner stores what it shows.`));
+      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task} --text '<plan>'\`; the runner stores what it shows.`));
     }
     // The tier is part of what the user approved (plan section 3, K3): a run cannot use another one, and only an approval that names `trivial` allows it.
     const approvedTier = approvedPlanTier(io, project, task, planHash);
@@ -118,7 +118,7 @@ export const runCmd: Handler = (args, io) => {
     const tier = requireArg(values.tier, "--tier");
     const stored = planPath(project, planHash);
     if (!existsSync(stored) || sha256(readFileSync(stored)) !== planHash) {
-      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task}\` (plan text on stdin); the runner stores what it shows.`));
+      return print(io, values.json, refusal("run.plan-not-stored", `No plan is stored for ${planHash.slice(0, 12)}. Show it first with \`smsai approval-view plan ${task} --text '<plan>'\`; the runner stores what it shows.`));
     }
     const approval = approvedPlanRecord(io, project, task, planHash);
     if (approval && approval.tier !== tier) {

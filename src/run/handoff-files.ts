@@ -1,6 +1,6 @@
 // Checks on the files a handoff names (R4, R34): every changed file can be read, every produced document parses, a
 // non-QA agent does not touch the QA Engineer's test spec, and an IMPL file only grows (earlier rounds are not rewritten).
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "../core/json-file.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
@@ -82,4 +82,32 @@ export function snapshotImpl(projectDir: string, runDir: string, produced: Reado
     mkdirSync(join(runDir, "impl-history"), { recursive: true });
     writeFileAtomic(snapshotPath(runDir, n), readFileSync(join(projectDir, n), "utf8"));
   }
+}
+
+/** Where agents write a handoff (control record `<stage>-<attempt>.json` and body `.md`), relative to the docs folder. */
+export const HANDOFF_SUBDIR = "handoffs/";
+
+/**
+ * Plan section 8 item 7: an accepted handoff lives in the run folder (`handoffs/<stage>-<task>-<attempt>.json` and `.md`).
+ * Agents cannot write `.smsai/`, so they write it under `<docs>/handoffs/`; once it is accepted the runner keeps the body
+ * beside the record it already copied and removes both originals, so the tree stays clean. Only regular, untracked files
+ * in that folder are moved; anything else is left where it is.
+ */
+export function moveHandoffFiles(projectDir: string, runDir: string, docsDir: string, rel: string, handoffFiles: readonly string[], isTracked: (path: string) => boolean): string[] {
+  const moved: string[] = [];
+  const prefix = docsDir.replace(/\/*$/, "/") + HANDOFF_SUBDIR;
+  for (const f of handoffFiles) {
+    const n = safeRelative(f);
+    if (!n || !n.startsWith(prefix)) continue;
+    // The path itself, not where it points: a symbolic link is never followed or removed.
+    const real = join(projectDir, n);
+    if (!resolveInside(projectDir, n) || !lstatSync(real).isFile() || isTracked(n)) continue;
+    if (n.toLowerCase().endsWith(".md")) {
+      const dest = join(runDir, rel.replace(/\.json$/i, ".md"));
+      if (!existsSync(dest)) writeFileAtomic(dest, readFileSync(real, "utf8"));
+    }
+    unlinkSync(real);
+    moved.push(n);
+  }
+  return moved;
 }

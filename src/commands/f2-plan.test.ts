@@ -37,6 +37,16 @@ test("the approval view stores the plan text under .smsai/plans/<sha256>.md and 
   assert.match(must(await start(fx, sha(PLAN), "small")), /started for T-0001 on the small tier/);
 });
 
+test("the plan can be passed in --text (one simple command, so the host runs it outside the sandbox); it stores and hashes the same text, and an empty --text is refused", async () => {
+  const fx = await ready();
+  const out = must(await fx.cli("approval-view", "plan", "T-0001", "--text", PLAN));
+  assert.match(out, new RegExp(`Plan hash \\(sha256\\): ${sha(PLAN)}`));
+  assert.equal(readFileSync(join(fx.dir, ".smsai/plans", `${sha(PLAN)}.md`), "utf8"), PLAN);
+  const empty = await fx.cli("approval-view", "plan", "T-0001", "--text", "  ");
+  assert.equal(empty.code, 2);
+  assert.match(empty.out + empty.err, /--text was empty/);
+});
+
 test("run start refuses a hash the runner never stored, a stored but unapproved plan, and an empty or missing plan on stdin", async () => {
   const fx = await ready();
   const unstored = await start(fx, "a".repeat(64), "small");

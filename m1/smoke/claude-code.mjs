@@ -14,6 +14,7 @@
 // Usage (from the smsai-v2 root):
 //   node m1/smoke/claude-code.mjs --sample js --use-login          # or py; --use-login copies your Claude login
 //   options: --model haiku (main session and every agent tier)  --turns 30  --budget 2.00 (USD per turn)  --keep
+//   probe: --message "<first message instead of the sample request>" --stop-after 1
 // Evidence: m1/smoke/results/<date>-<sample>-<time>/ (streams redacted; summary.json judged from disk and runner output).
 import { parseArgs } from "node:util";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -33,6 +34,7 @@ const { values } = parseArgs({
     "use-login": { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
     "stop-after": { type: "string" },
+    message: { type: "string" },
   },
 });
 
@@ -95,7 +97,7 @@ try {
   const USER_CMD = [/smsai (?:approve|accept) [^\n`'"]+/g, /git add [^\n`'"]+/g];
   const SAFE = (cmd) => !/[;&|$<>()\\]|\.\.|\s-[a-zA-Z-]*f\b|--force/.test(cmd);
   const ran = new Set();
-  let sessionId = null, message = sample.request, idle = 0, accepted = false;
+  let sessionId = null, message = values.message ?? sample.request, idle = 0, accepted = false;
   const turnsMax = Number(values.turns);
   for (let t = 1; t <= turnsMax && !accepted; t++) {
     const args = ["-p", message, "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, "--strict-mcp-config", ...(sessionId ? ["--resume", sessionId] : [])];

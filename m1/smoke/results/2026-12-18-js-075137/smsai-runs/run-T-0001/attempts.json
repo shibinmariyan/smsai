@@ -1,0 +1,61 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "id": "att-c927d8b7",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "f9169cf4bdc76d8a7ffaf8fc4b418190c3dace0c0b0a23fb5151eb1081fc5ad6"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "d29add0eab29f0f9963ddde6adc22bc1eaaf2ad3bcc6265e82876e03e3482e41"
+        }
+      ],
+      "issued": "2026-12-18T07:52:40.542Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "open"
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "835da2de024ede62be161e2711f31ff156abaab8",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-to-src-index"
+  },
+  "created": "2026-12-18T07:52:31.584Z",
+  "incompatible": [],
+  "omitted": [],
+  "plan_hash": "d29add0eab29f0f9963ddde6adc22bc1eaaf2ad3bcc6265e82876e03e3482e41",
+  "produced": [],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

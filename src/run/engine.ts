@@ -17,7 +17,8 @@ import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from ".
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { traceProblems } from "./trace.ts";
-import { implRewriteProblems, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
+import { implRewriteProblems, moveHandoffFiles, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
+import { statusPorcelain } from "../git/git.ts";
 import { verifyUserSkills } from "../skills/user.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
 import { seal } from "./integrity.ts";
@@ -387,6 +388,13 @@ export interface Accepted {
   accepted?: RunnerMessage;
 }
 
+/** A path counts as tracked unless git lists it as untracked; outside a git repository every path counts as tracked. */
+function untrackedCheck(projectDir: string): (path: string) => boolean {
+  let untracked: Set<string> | null = null;
+  try { untracked = new Set(statusPorcelain(projectDir).filter((e) => e.untracked).map((e) => e.path)); } catch { untracked = null; }
+  return (path) => !untracked || !untracked.has(path);
+}
+
 export const handoffFileName = (stage: string, task: string, attempt: string): string => `handoffs/${stage}-${task}-${attempt}.json`;
 export const flagsHash = (flags: readonly InjectionFlag[]): string => sha256(JSON.stringify(flags.map((f) => [f.file, f.line, f.summary])));
 const oneLine = (s: string, n = 200): string => s.replace(/[\r\n]+/g, " ").slice(0, n);
@@ -754,6 +762,7 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   }
   saveLedger(runDir, ledger);
   snapshotImpl(rt.ctx.projectDir, runDir, rec.produced ?? []);
+  moveHandoffFiles(rt.ctx.projectDir, runDir, projectLayout(rt.ctx.projectDir).docs, rel, handoffFiles, untrackedCheck(rt.ctx.projectDir));
   ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
   if (rec.outcome === "pass") ev("verdict", { outcome: "pass", detail: { attempt: attempt.id, checks: rec.check_runs.length } });

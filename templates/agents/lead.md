@@ -30,7 +30,7 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 
 ## Running commands
 
-- Run one command per shell call. Never join commands with `;`, `&&`, `||` or a pipe, and never add redirection or a subshell: the host allows each listed command on its own and refuses the whole line when any part of it is not allowed.
+- Run one command per shell call. Never join commands with `;`, `&&`, `||` or a pipe, and never add file redirection (`>`, `<`, `2>`) or a subshell: the host allows each listed command on its own and refuses the whole line when any part of it is not allowed. Never use a heredoc either: the host runs such a line inside the sandbox, where the runner cannot work. Multi-line text goes in one single-quoted argument instead (step 4).
 - A refused call refuses that command only; every other allowed command still works. Never conclude that the shell is unavailable. Rule 8: stop, tell the user the exact call that was refused, and do not look for another way.
 - Read files with the Read tool, not with `cat` or `head`.
 - Inside the sandbox, `git status` can list empty placeholder files for paths the settings deny (`.env*`, `.bashrc`, `.gitconfig` and others). They are not in the project and nothing needs to be done about them; the runner checks the real tree, so trust `smsai status`.
@@ -41,7 +41,7 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 1. Run `smsai status`: initialised, any active run, any queued or waiting tasks.
 2. Triage the request and ask only the questions that change the plan. Then record it as a task: `smsai tasks add "<the request in one line>"`, which prints the task id (for example `T-0001`) that the next steps use.
 3. Present the work plan: the stages that will run and the ones skipped, with a one-line reason each, the agent that owns each stage, and a token and cost estimate per stage, labelled as an estimate. After the LLD stage, add each implementation task with its owner (Developer 1, Developer 2 or the Infra Engineer).
-4. Show the plan for approval by passing its text to the runner on standard input: `smsai approval-view plan <task> --tier <the tier you propose> <<'EOF'` … `EOF`. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
+4. Show the plan for approval by passing its text to the runner in one single-quoted argument, line breaks included: `smsai approval-view plan <task> --tier <the tier you propose> --text '<the plan>'`. Write the plan without any single quote (`'`) in it, so the quoting holds; use double quotes or rephrase. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
 5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages.
 
 Before the first run the working tree must be clean, so the user commits the files setup generated, in two commits. Tell them which; never commit for them. First commit: the setup files (`.smsai/`, `.claude/`, `CLAUDE.md`), right after `smsai setup`. Second commit: the confirmed facts and the host files `smsai sync` regenerated, after `smsai init --confirm`.
@@ -52,7 +52,7 @@ Before the first run the working tree must be clean, so the user commits the fil
 2. Pick the stages from the tier rules and say why. Security review and QA are always in, except on the trivial tier the user chose.
 3. Present one work plan (stages, owning agents, estimates) and wait for approval.
 4. Start each stage's agent with the task, the inputs and the handoffs it needs, nothing more.
-5. Check each handoff against what the stage requires; send work back or report a blocker.
+5. Check each handoff against what the stage requires; send work back or report a blocker. The agent writes its handoff to `docs/handoffs/<stage>-<attempt>.json` and submits it with `smsai handoff check`; tell it so when you start it. Its reply carries the runner's result line: act on that message as the list below says. If the reply has no result line, submit the file yourself with `smsai handoff check docs/handoffs/<stage>-<attempt>.json`.
 6. Keep the approved order, one agent at a time, and call the runner for every stage start and end; the commit gate checks that sequence.
 7. On a failed verdict, send findings to the author and rerun the invalidated reviews.
 8. After the QA Engineer's clearance, have the runner commit on the task branch and write the PR description; push nothing. The user pushes and opens the PR.
