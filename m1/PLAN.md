@@ -143,3 +143,45 @@ anything that changes behaviour the user sees goes to `plan.md` section 13 as a 
 | G4 | Not built: `smsai reject` (the plan has no such command: a plan is declined in the dialog, a document gets "requests changes"); accept with no commit (the report flags it). `smsai bug new` and the bug statuses move to M3 (R34–R37, R39) | Plan lines 234, 260–262 |
 Packaging: `templates/` ships in the npm package (`package.json` `files`, done), so the default config and the
 pricing table resolve once installed.
+
+## M1 exit audit (2026-12-18)
+
+Checked against the M1 row of `plan.md` section 11 and working rule 6. Fake-model suite: 795/795 pass, typecheck clean
+(commit `4426729`). The scripted end-to-end tests (`src/e2e/`: small tier on JS and Python, standard tier on JS) pass,
+with no `todo` left in `e2e-gaps.test.ts`.
+
+| Exit item | Status | Evidence |
+|---|---|---|
+| Config, schemas, runner, gates, policy, handoffs; setup, init, sync, doctor, uninstall; Lead as the main session; statuses, tracker, `smsai log` | Built and tested | Waves A–H and G4 above; every command the exit check names is in `src/cli.ts` |
+| Tiers, document stages, approvals (R31–R33) | Built and tested | F1, F2, G2, H1, G4 rows; scripted e2e |
+| The end-to-end test (section 2) on a Python and a JS/TS sample | **Smoke passed, rate not yet measured** | Real model (Claude Code 2.1.339, `claude-haiku-5-5` for the Lead and every agent): `m1/smoke/results/2026-12-18-js-091349` and `…-py-092321`, each request → plan → LLD approval → implementation → security review → QA clearance → one local commit (code, test, LLD, IMPL, SEC, QA) → `smsai accept`, audit chain intact, nothing pushed. Cost $0.23 and $0.17. One run per sample is a smoke test (rule 6), not evidence of the requirement |
+| Tokens per stage where the host reports them | Built; cost not shown for this model | `usage report` per stage (smoke 080815). `claude-haiku-5-5` has no verified price in `templates/pricing.json`, so the estimated cost is "not available", as designed (never guessed) |
+| Commit gate: cleared tree, QA clearance, baseline suite, secret scan (R1, R10, R22, R35, R41, R43, R45–R47, R49, R50, R53–R55, R59, R61) | Built and tested | `src/commands/commit.test.ts`, upgrade tests (R10), live H-21 (R25) |
+
+### What the real-model smoke runs found and fixed
+
+Each was invisible to the fake-model suite, because it depends on how the host runs commands or how the model reads the cards.
+
+| Finding (run) | Fix (commit) |
+|---|---|
+| The Lead joined commands and concluded the shell was unavailable; the card did not name `smsai tasks add`; account connectors loaded through the copied login (072116, 072336) | Lead card "Running commands"; one command per call in every card; harness `--strict-mcp-config` (`0017455`) |
+| A command with a heredoc runs inside Claude Code's sandbox, where the runner cannot write `.smsai/` (EROFS); a multi-line single-quoted argument runs outside it (074746, probe 074953) | `approval-view plan --text`; heredocs banned in the Lead card (`5987942`) |
+| No card said where a handoff goes or how it is submitted (075137) | `docs/handoffs/<stage>-<attempt>.json` and `.md`, submitted by the agent with `smsai handoff check`; the runner moves accepted handoffs into the run folder (`5987942`) |
+| No git command allowed, so the developer could not stage; `git -C` matched no rule; an implementation handoff without `impl-status` was accepted and the security review could never start; the Lead guessed options (080815, 082500) | Local git allowed (status, diff, log, show, add); `handoff.rejected.not-produced`; `stage start` prints `produces`; `smsai help` allowed (`64a4770`) |
+| The run's documents stayed untracked and out of the commit (083208) | The runner stages each accepted handoff's changed and produced paths, and re-stages a document after writing its approval (`4426729`) |
+| `smsai check` never sees the real HOME, so a `pip install --user` pytest is missing a module (py-091408) | Lead card explains it (tools come from the project's environment on PATH); the harness gives the Python sample a virtualenv |
+
+### Open items (not blocking the smoke; decide before the M1 exit is claimed)
+
+1. **Pass rate (rule 6).** The requirement needs a rate over a number of runs fixed before the runs: proposed 20 runs per
+   sample on `claude-haiku-5-5`, reported as the pass count with a 95% Wilson interval, threshold to be set by the user
+   before the runs. Estimated cost at the smoke rate: about $4–5 per sample.
+2. **M0 hands-on checks** (H-11 to H-13 on Codex and OpenCode; OpenCode's after-compaction half of H-27) stay deferred
+   under decision M1-0 and must pass before 2.0.0 (`m0/HANDS-ON.md`).
+3. `.smsai/views.json`, `.smsai/views/` and `.smsai/doc-counters.json` are left untracked after a run: neither in the
+   generated `.smsai/.gitignore` nor committed. Whether they are committed state or local records is not stated in the plan.
+4. In smoke 080815 the usage report gave the implementation stage and its task row the same token counts. Not yet
+   checked whether the total counts them twice.
+5. `claude-haiku-5-5` needs a verified price in `templates/pricing.json` before costs are shown for it.
+6. The smoke harness reads user commands from the Lead's reply with a pattern; an `approve assumption` line written with
+   a `#` reference in code formatting was cut short (py-092321). The run still passed; the harness should parse it fully.

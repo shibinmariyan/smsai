@@ -78,7 +78,23 @@ writeFileSync(join(fx.home, ".gitconfig"), "[user]\n\tname = smoke\n\temail = sm
 
 let login;
 try { login = claudeLogin(fx, values["use-login"]); } catch (e) { console.error(e.message); process.exit(2); }
-const env = { PATH: `${fx.bin}:${process.env.PATH}`, HOME: fx.home, USER: "smoke", LANG: process.env.LANG ?? "C.UTF-8", TERM: "dumb", npm_config_update_notifier: "false", ...login.env };
+// A Python project brings its tools in its own environment: a virtualenv with pytest, first on PATH. `smsai check` never
+// sees the real HOME, so a `pip install --user` tool would be invisible to it (smoke py-091408).
+let venvBin = "";
+if (values.sample === "py") {
+  const venv = join(fx.dest, "venv");
+  // uv when present (this machine's python3 has no ensurepip), else the standard library's venv with pip.
+  const hasUv = spawnSync("uv", ["--version"], { stdio: "pipe" }).status === 0;
+  if (hasUv) {
+    execFileSync("uv", ["venv", "-q", venv], { stdio: "pipe" });
+    execFileSync("uv", ["pip", "install", "-q", "--python", join(venv, "bin/python"), "pytest"], { stdio: "pipe" });
+  } else {
+    execFileSync("python3", ["-m", "venv", venv], { stdio: "pipe" });
+    execFileSync(join(venv, "bin/pip"), ["install", "-q", "pytest"], { stdio: "pipe" });
+  }
+  venvBin = `${join(venv, "bin")}:`;
+}
+const env = { PATH: `${fx.bin}:${venvBin}${process.env.PATH}`, HOME: fx.home, USER: "smoke", LANG: process.env.LANG ?? "C.UTF-8", TERM: "dumb", npm_config_update_notifier: "false", ...login.env };
 const smsai = (...a) => {
   const r = spawnSync(join(fx.bin, "smsai"), a, { cwd: fx.repo, env, encoding: "utf8" });
   return { code: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") };
@@ -157,7 +173,10 @@ try {
     pushed: remotes !== "" ? "a remote exists (check)" : "no remote: nothing could be pushed",
     tasks: smsai("tasks").out.trim(),
     logVerify: smsai("log", "--verify").out.trim().slice(0, 1000),
-    usage: existsSync(join(fx.repo, ".smsai/runs/run-T-0001")) ? smsai("usage", "report", "--run", "run-T-0001").out.trim().slice(0, 3000) : "no run folder",
+    // After accept the run folder is gone (plan section 8 item 7); the usage per stage is in the final report.
+    usage: existsSync(join(fx.repo, ".smsai/runs/run-T-0001")) ? smsai("usage", "report", "--run", "run-T-0001").out.trim().slice(0, 3000)
+      : existsSync(join(fx.repo, ".smsai/reports/run-T-0001.md")) ? (readFileSync(join(fx.repo, ".smsai/reports/run-T-0001.md"), "utf8").match(/## Usage\n[\s\S]*?(?=\n## |$)/)?.[0] ?? "final report has no Usage section").slice(0, 3000)
+      : "no run folder and no final report",
     gitStatusAtEnd: git("status", "--porcelain", "--untracked-files=all").trim().split("\n").filter(Boolean),
     totalCostUsd: summary.turns.reduce((a, x) => a + (x.cost_usd ?? 0), 0),
   };
@@ -167,7 +186,7 @@ try {
   summary.result.missingDocs = needDocs.filter((d) => !files.some((f) => f.startsWith(d)));
   summary.result.passed = accepted && commits.length === 1 && files.some((f) => /test/i.test(f)) && files.some((f) => !f.startsWith("docs/") && !/test/i.test(f))
     && summary.result.missingDocs.length === 0 && /chain intact/i.test(summary.result.logVerify);
-  for (const rel of [".smsai/runs", "docs"]) if (existsSync(join(fx.repo, rel))) copyScrubbed(join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-")));
+  for (const rel of [".smsai/runs", ".smsai/reports", "docs"]) if (existsSync(join(fx.repo, rel))) copyScrubbed(join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-")));
 } catch (e) {
   summary.error = String(e.message).slice(0, 3000);
 } finally {
