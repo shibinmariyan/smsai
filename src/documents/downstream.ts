@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { writeFileAtomic } from "../core/json-file.ts";
 import { parseDocument, serializeDocument } from "../docs/frontmatter.ts";
 import { supersedesOf } from "./indexes.ts";
+import { restageIfIndexed } from "./approvals.ts";
 import { loadDocuments, type DocInfo, type DocType } from "./types.ts";
 
 /** Front matter keys that say "built on". Not `supersedes` (that is a replacement) and not the free-form `links`. */
@@ -184,4 +185,5 @@ export function writeReapproval(docPath: string, parent: string, superseder: str
   if (!a || a.hash !== doc.bodyHash) throw new Error(`${docPath} has no valid approval; re-approval needs the document approved first`);
   const prior = (Array.isArray(doc.meta.reapproved) ? doc.meta.reapproved : []).filter((r) => !(r && (r as Reapproval).parent === parent && (r as Reapproval).superseder === superseder));
   writeFileAtomic(docPath, serializeDocument({ ...doc.meta, reapproved: [...prior, { parent, superseder, by: record.by, at: record.at, hash }] }, doc.body));
+  restageIfIndexed(docPath);
 }

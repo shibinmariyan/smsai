@@ -80,7 +80,8 @@ test("R35: the small tier ends in one real local commit on the task branch, with
   assert.match(out, new RegExp(sha));
   assert.equal(git(fx.dir, "rev-parse", "main").trim(), before, "the base branch did not move");
   assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
-  assert.equal(git(fx.dir, "show", "--name-only", "--format=", "HEAD").trim(), "src/index.js");
+  // The runner stages what each accepted handoff changed and produced, so the run's documents are committed with the code.
+  assert.equal(git(fx.dir, "show", "--name-only", "--format=", "HEAD").trim(), ["docs/impl/IMPL-000001.md", "docs/lld/LLD-000001.md", "docs/qa/QA-000001.md", "docs/security/SEC-000001.md", "src/index.js"].join("\n"));
   const message = git(fx.dir, "log", "-1", "--format=%B").trim();
   assert.match(message, /^Add a greeting function\n\nTask: T-0001\nRun: run-T-0001\nCleared tree: [0-9a-f]{64}$/);
   const pr = readFileSync(join(fx.dir, "docs/PR_DESCRIPTION.md"), "utf8");

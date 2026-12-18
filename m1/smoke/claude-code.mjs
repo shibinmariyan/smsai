@@ -161,7 +161,12 @@ try {
     gitStatusAtEnd: git("status", "--porcelain", "--untracked-files=all").trim().split("\n").filter(Boolean),
     totalCostUsd: summary.turns.reduce((a, x) => a + (x.cost_usd ?? 0), 0),
   };
-  summary.result.passed = accepted && commits.length === 1 && files.some((f) => /greet|test/i.test(f)) && /ok|verified/i.test(summary.result.logVerify);
+  // Plan section 2: one local commit on the task branch with the change, its test and the documents of the run (LLD, IMPL,
+  // SEC, QA; plan section 3, ids: committed document types), an intact audit log, and nothing pushed.
+  const needDocs = ["docs/lld/", "docs/impl/", "docs/security/", "docs/qa/"];
+  summary.result.missingDocs = needDocs.filter((d) => !files.some((f) => f.startsWith(d)));
+  summary.result.passed = accepted && commits.length === 1 && files.some((f) => /test/i.test(f)) && files.some((f) => !f.startsWith("docs/") && !/test/i.test(f))
+    && summary.result.missingDocs.length === 0 && /chain intact/i.test(summary.result.logVerify);
   for (const rel of [".smsai/runs", "docs"]) if (existsSync(join(fx.repo, rel))) copyScrubbed(join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-")));
 } catch (e) {
   summary.error = String(e.message).slice(0, 3000);

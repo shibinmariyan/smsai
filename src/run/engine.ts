@@ -18,7 +18,8 @@ import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Run
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { traceProblems } from "./trace.ts";
 import { implRewriteProblems, moveHandoffFiles, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
-import { statusPorcelain } from "../git/git.ts";
+import { git, statusPorcelain } from "../git/git.ts";
+import { excluder } from "../gates/tree-hash.ts";
 import { verifyUserSkills } from "../skills/user.ts";
 import { APPROVAL_KINDS, hashPinnedFile, pinInputs, resolveInside, safeRelative, sha256 } from "./inputs.ts";
 import { seal } from "./integrity.ts";
@@ -776,6 +777,20 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
   saveLedger(runDir, ledger);
   snapshotImpl(rt.ctx.projectDir, runDir, rec.produced ?? []);
   moveHandoffFiles(rt.ctx.projectDir, runDir, projectLayout(rt.ctx.projectDir).docs, rel, handoffFiles, untrackedCheck(rt.ctx.projectDir));
+  // The runner stages what an accepted handoff changed and produced (paths already checked against the agent's write
+  // scope), so code and documents reach the reviewed tree and the commit without relying on an agent's `git add`
+  // (m1/smoke 2026-12-18: documents were left untracked). SEC and QA reports are outside the cleared tree's hash.
+  if (rt.ctx.gitChecks && rec.outcome !== "blocked" && rec.outcome !== "needs-design") {
+    const skip = new Set(handoffFiles);
+    // A handoff that made the clearance (QA pass, trivial gates) was judged on the tree its agent staged: only paths outside
+    // the cleared hash (reports, indexes) may be added now, or the clearance would be void at once.
+    const outsideClearance = cleared ? excluder(cleared.exclusions) : null;
+    const paths = [...new Set([...rec.changed_paths, ...(rec.produced ?? []).map((d) => d.path)].map((p) => safeRelative(p)).filter((p): p is string => p !== null && !p.startsWith(".smsai/") && !skip.has(p) && (!outsideClearance || outsideClearance(p))))];
+    if (paths.length > 0) {
+      try { git(rt.ctx.projectDir, ["add", "-A", "--", ...paths]); }
+      catch (e) { ev("handoff.stage-failed", { detail: { attempt: attempt.id, error: oneLine((e as Error).message, 160) } }); }
+    }
+  }
   ev("handoff.accept", { outcome: rec.outcome, detail: { attempt: attempt.id } });
   if (rec.outcome === "fail") ev("verdict", { outcome: "fail", detail: { attempt: attempt.id, findings: rec.findings.length } });
   if (rec.outcome === "pass") ev("verdict", { outcome: "pass", detail: { attempt: attempt.id, checks: rec.check_runs.length } });

@@ -1,6 +1,8 @@
 // Frozen documents (R32): the approval record `approved: {by, at, hash}` is written into the front matter, the hash
 // covers the body only. Anyone can recheck it from the repository alone, with no run folder or log.
 import { readFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
+import { git } from "../git/git.ts";
 import { writeFileAtomic } from "../core/json-file.ts";
 import { parseDocument, serializeDocument } from "../docs/frontmatter.ts";
 import { loadDocuments } from "./types.ts";
@@ -55,4 +57,19 @@ export function writeApproval(docPath: string, record: { by: string; at: string 
   if (doc.meta.approved) throw new Error(`${docPath} is already approved; a change is a new document with supersedes`);
   if (hash !== doc.bodyHash) throw new Error(`hash ${hash} is not the body hash of ${docPath} (${doc.bodyHash})`);
   writeFileAtomic(docPath, serializeDocument({ ...doc.meta, approved: { by: record.by, at: record.at, hash } }, doc.body));
+  restageIfIndexed(docPath);
+}
+
+/**
+ * The runner stages accepted documents (engine, handoff acceptance). Its own front-matter write must not leave the staged
+ * copy behind, or the clearance sees an unstaged change; so a document already in the index is staged again. Outside a
+ * git repository, or for a document not in the index, nothing happens.
+ */
+export function restageIfIndexed(docPath: string): void {
+  try {
+    const dir = dirname(docPath), name = basename(docPath);
+    if (git(dir, ["ls-files", "--", name]).trim() !== "") git(dir, ["add", "--", name]);
+  } catch {
+    // not a git repository: nothing to keep in step
+  }
 }
