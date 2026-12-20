@@ -154,7 +154,7 @@ with no `todo` left in `e2e-gaps.test.ts`.
 |---|---|---|
 | Config, schemas, runner, gates, policy, handoffs; setup, init, sync, doctor, uninstall; Lead as the main session; statuses, tracker, `smsai log` | Built and tested | Waves A–H and G4 above; every command the exit check names is in `src/cli.ts` |
 | Tiers, document stages, approvals (R31–R33) | Built and tested | F1, F2, G2, H1, G4 rows; scripted e2e |
-| The end-to-end test (section 2) on a Python and a JS/TS sample | **Smoke passed, rate not yet measured** | Real model (Claude Code 2.1.339, `claude-haiku-5-5` for the Lead and every agent): `m1/smoke/results/2026-12-18-js-091349` and `…-py-092321`, each request → plan → LLD approval → implementation → security review → QA clearance → one local commit (code, test, LLD, IMPL, SEC, QA) → `smsai accept`, audit chain intact, nothing pushed. Cost $0.23 and $0.17. One run per sample is a smoke test (rule 6), not evidence of the requirement |
+| The end-to-end test (section 2) on a Python and a JS/TS sample | **Smoke passed; rate runs before 2.0.0 (M1-5)** | Real model (Claude Code 2.1.339, `claude-haiku-5-5` for the Lead and every agent): `m1/smoke/results/2026-12-18-js-091349` and `…-py-092321`, each request → plan → LLD approval → implementation → security review → QA clearance → one local commit (code, test, LLD, IMPL, SEC, QA) → `smsai accept`, audit chain intact, nothing pushed. Cost $0.23 and $0.17. One run per sample is a smoke test (rule 6), not evidence of the requirement |
 | Tokens per stage where the host reports them | Built; cost not shown for this model | `usage report` per stage (smoke 080815). `claude-haiku-5-5` has no verified price in `templates/pricing.json`, so the estimated cost is "not available", as designed (never guessed) |
 | Commit gate: cleared tree, QA clearance, baseline suite, secret scan (R1, R10, R22, R35, R41, R43, R45–R47, R49, R50, R53–R55, R59, R61) | Built and tested | `src/commands/commit.test.ts`, upgrade tests (R10), live H-21 (R25) |
 
@@ -173,9 +173,9 @@ Each was invisible to the fake-model suite, because it depends on how the host r
 
 ### Open items (not blocking the smoke; decide before the M1 exit is claimed)
 
-1. **Pass rate (rule 6).** The requirement needs a rate over a number of runs fixed before the runs: proposed 20 runs per
-   sample on `claude-haiku-5-5`, reported as the pass count with a 95% Wilson interval, threshold to be set by the user
-   before the runs. Estimated cost at the smoke rate: about $4–5 per sample.
+1. **Pass rate (rule 6).** Deferred to before 2.0.0 by decision M1-5 (`plan.md` section 13): the number of runs and the
+   threshold are fixed before those runs. Until then the exit item reads "passed the real-model smoke", and each
+   milestone ends with one smoke run per sample.
 2. **M0 hands-on checks** (H-11 to H-13 on Codex and OpenCode; OpenCode's after-compaction half of H-27) stay deferred
    under decision M1-0 and must pass before 2.0.0 (`m0/HANDS-ON.md`).
 3. `.smsai/views.json`, `.smsai/views/` and `.smsai/doc-counters.json` are left untracked after a run: neither in the
