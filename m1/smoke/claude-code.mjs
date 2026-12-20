@@ -119,8 +119,12 @@ try {
   trustWorkspace(fx);
 
   // ---- The conversation. ----
-  const USER_CMD = [/smsai (?:approve|accept) [^\n`'"]+/g, /git add [^\n`'"]+/g];
-  const SAFE = (cmd) => !/[;&|$<>()\\]|\.\.|\s-[a-zA-Z-]*f\b|--force/.test(cmd);
+  // A user line may carry a quoted argument (`accept records --reason "..."`): keep the quotes in the match, split on
+  // unquoted spaces, and judge safety on the unquoted part only (the command runs without a shell either way).
+  const USER_CMD = [/smsai (?:approve|accept) (?:[^\n`'"]|"[^"\n]*"|'[^'\n]*')+/g, /git add [^\n`'"]+/g];
+  const unquoted = (cmd) => cmd.replace(/"[^"]*"|'[^']*'/g, "Q");
+  const SAFE = (cmd) => !/[;&|$<>()\\]|\.\.|\s-[a-zA-Z-]*f\b|--force/.test(unquoted(cmd));
+  const splitArgs = (cmd) => [...cmd.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
   const ran = new Set();
   const USER_ANSWER = "For any open question or assumption: I accept the option you or the agent proposed; if none was proposed, take the simplest behaviour. To approve an assumption or a document, give me the exact smsai approve line.";
   summary.userAnswer = USER_ANSWER;
@@ -140,7 +144,7 @@ try {
     const did = [];
     for (const c of todo) {
       ran.add(c);
-      const parts = c.split(/\s+/);
+      const parts = splitArgs(c);
       const res = parts[0] === "git"
         ? (() => { try { return { code: 0, out: git(...parts.slice(1)) }; } catch (e) { return { code: 1, out: String(e.stderr ?? e.message) }; } })()
         : smsai(...parts.slice(1));

@@ -9,7 +9,7 @@
 //   check_commands    a command the runner runs at a stage gate; each is a request         loosens
 import { pathGlobToRegExp } from "../core/glob.ts";
 import type { BudgetLimit, BudgetsConfig, FallbackLimits } from "../usage/budgets.ts";
-import { activeEntries, pathPolicyHit, patternCovers, type KindEntry, type Layer, type LayerName } from "./layers.ts";
+import { activeEntries, flatten, pathPolicyHit, patternCovers, type KindEntry, type Layer, type LayerName } from "./layers.ts";
 
 export { patternCovers };
 
@@ -31,10 +31,12 @@ export function protectedPathProblems(layers: readonly Layer[], paths: readonly 
  * into host permission and sandbox settings"). No user's removal approval is consulted: the generated settings are shared,
  * so an entry that is in a file is in the settings until it leaves the file. The runner still applies removals per user.
  */
-export function policyPathPatterns(layers: ReadonlyArray<Pick<Layer, "name" | "policy">>): { protected: string[]; forbidden: string[] } {
+export function policyPathPatterns(layers: ReadonlyArray<Pick<Layer, "name" | "policy">>): { protected: string[]; forbidden: string[]; readDenied: string[] } {
   const bare: Layer[] = layers.map((l) => ({ name: l.name, policy: l.policy }));
-  const values = (kind: "protected_paths" | "forbidden_paths"): string[] => [...new Set(activeEntries(bare, kind).map((e) => e.value))];
-  return { protected: values("protected_paths"), forbidden: values("forbidden_paths") };
+  const values = (kind: "protected_paths" | "forbidden_paths"): string[] => activeEntries(bare, kind).map((e) => e.value);
+  // `deny.write_paths` and `deny.read_paths` are path denies too (a deny only tightens, so every layer's entry counts).
+  const denied = (list: "write_paths" | "read_paths"): string[] => layers.flatMap((l) => flatten(l.policy).filter((e) => e.section === "deny" && e.list === list).map((e) => e.value));
+  return { protected: [...new Set([...values("protected_paths"), ...denied("write_paths")])], forbidden: [...new Set(values("forbidden_paths"))], readDenied: [...new Set(denied("read_paths"))] };
 }
 
 export interface RequiredStage { stage: string; reason: string; layer: LayerName }

@@ -301,7 +301,7 @@ Mechanics:
 | Requests and ids | Every entry gets an `R-<8 hex>` id from its section, kind and identity fields (the reason is not part of it); `policy add`, `requests`, `approval-view`, `approve request` and `policy remove` work on all kinds. The view prints `[enforced, ...]` or `[checked, ...]` per entry | Plan line 760; existing request path generalised |
 | Removing a tightening entry | `policy remove` of any tightening kind records a removal request (`removalHash(list, value, section)`; for a deny the hash is unchanged); the entry stays in force until this user approves the removal. Removing a check command applies at once, like an allow | Plan line 760: "Removing a tightening entry is a loosening" |
 | `requires_smsai` | A policy file outside the range loses its loosening entries (`allow` and `check_commands`, by `loosensSection`) and keeps its tightening ones | Fixed in review (2026-12-17): the agent's version dropped only `allow`, so an out-of-range file still ran its check commands, which run code. The compatibility rule keeps only tightening entries; test in `src/commands/m3-next.test.ts` |
-| Check-command timeout | `runGateCheck` uses `spawnSync` with a timeout, which ends the command but not processes it started; the R48 checks end the whole process group | Open (review 2026-12-17): move gate checks onto the R48 runner, which needs an async handoff step |
+| Check-command timeout | Fixed 2026-12-20: `runGateCheck` runs the command in its own process group (`detached`, `killSignal: SIGKILL`) and kills the group when it returns, as `runBaseline` does; test `src/gates/gate-check-group.test.ts` (a timed-out command's grandchild is gone; the test fails on the old code). Stays synchronous, so the handoff step needs no change | Plan item 16 |
 | Protected path scope | Hits are from any layer; the pack and organisation entries need no approval | Plan item 11 (any explicit deny from any layer) |
 
 Host settings for protected and forbidden paths (2026-12-17):
@@ -314,7 +314,7 @@ Host settings for protected and forbidden paths (2026-12-17):
 | When | `smsai setup` and `smsai sync` write them; `smsai policy add` of a protected or forbidden path prints "run `smsai sync`"; doctor's install check lists each missing rule as missing until sync; a path removed from the file leaves the settings at the next sync, and the user's own deny rules stay | Existing reconcile path; tests in `src/hosts/claude-code/policy-paths.test.ts` and `src/commands/policy-kinds.test.ts` |
 
 Not done (open):
-- Host settings, still open: (1) a live probe that a **sandboxed shell command** (not only the Edit tool) is refused on a generated glob such as `backend/legal/**`, and that `Read(./p/**)` blocks Grep and Glob; until then the claim is "Edit/Write/Read tools denied (permission rules), shell writes per the documented merge, unverified". (2) The organisation's paths are runner-only. (3) Until `smsai sync` runs after `policy add`, the new path is runner-only. (4) `deny.write_paths` and `deny.read_paths` from the policy lists are still not generated (same mechanism; not in this item).
+- Host settings: (1) done 2026-12-20, probe K-05 (below): the generated rules stop a child process's write (EROFS) and read (the file is hidden, ENOENT) through the sandbox, and `touch`, `cat` and `grep -r` through the permission layer. Grep and Glob are not tools on Claude Code 2.1.339 (the host says "No such tool available"), so that half of the question does not arise there. (2) The organisation's paths are runner-only. (3) Until `smsai sync` runs after `policy add`, the new path is runner-only. (4) Done 2026-12-20: `deny.write_paths` become Edit and Write deny rules and `deny.read_paths` Read deny rules, from every layer's file (`policyPathPatterns`; test in `policy-paths.test.ts`).
 - Check commands: the hash of the script files the command runs is not recorded (plan item 12 asks for it); the approval is pinned to the command text only. No `smsai approve` wording names the gate beyond the entry text.
 - Branch rules do not apply to a branch the user switched to by hand until `commit`.
 - A protected path edit made outside a handoff (an agent's direct write): the Edit and Write tools are now refused by the generated deny rules once `sync` has run; a write through a shell command is caught at the handoff and the commit gate, and by the sandbox only if the documented merge holds (probe open, above).
@@ -331,3 +331,58 @@ Not done (open):
 | V-R28 (R28) | **partial** (real host behaviour, not a judge fault) | Runs `-065444` and `-070151`: yes (the sub-agent ran in the foreground, 0 Lead requests). Run `-065619`: no: the host ran the sub-agent in the background on its own (the Agent call had no `run_in_background`), returned "Async agent launched", and the Lead made **one** model request ("still running…") before going idle until the `task_notification`. No polling was seen. Open: whether the Lead card can keep a sub-agent in the foreground needs its own probe; until then R28's "no Lead tokens while an agent works" holds only for foreground runs, and a backgrounded agent costs one Lead request |
 | H-11, H-12, H-13 (R29) | **yes** (hands-on) | `m0/results/claude-code/manual-2026-12-17.json`, run by the user, cross-checked from `calls.jsonl` and the host transcripts. Dialog shows the full command and the ask rule; refusing stops the call; for an ask rule the only choices are Yes and No (no lasting allow); a chat "I approve R-2" made the Lead call `approve R-2` and the dialog still appeared. `accept` not reached (the Lead stopped after four refusals). A first attempt with the old setup (no runner exclusion, unsandboxed retries allowed) is void |
 | H-21 interactive @mention (R25) | **yes** (hands-on) | Picking `lead (agent)` from the menu started the Lead's `status` call; the header shows `@lead` as the main session |
+| K-05 (M3, item 11) | **yes** (`2026-12-20-linux-065608`) | Protected `legal/**` and forbidden `vault/**` as SMSAI generates them. Child process: write to `legal/` EROFS, read of `vault/notes.txt` ENOENT, control writes and reads ran (sandbox merge confirmed). `touch legal/…` and `cat vault/…` refused by `permission_denials`; `grep -r` could not read the folder. Run `-065520` is **void**: Grep and Glob do not exist on this host, and the first judge counted the "No such tool" error as hidden; the judge now runs grep through Bash, checks a child read, and records which layer refused |
+
+## End-of-M2 smoke (decision M1-5) and fixes (2026-12-20)
+
+| Run | Result | Reading |
+|---|---|---|
+| JS `m1/smoke/results/2026-12-20-js-064900` | PASS, $0.17 | 3 turns, no refusals |
+| Python `2026-12-20-py-064929` | FAIL, $0.71 | Tests passed and security passed; QA blocked. Causes below |
+
+Causes in the Python run, read from the host events:
+
+| Cause | Fix |
+|---|---|
+| The Security Reviewer ran `smsai next-id SEC` itself (got SEC-000002) after the Lead had given SEC-000001 | Rule 8 of the eight agent cards: use the id the Lead gave; never run `next-id` (only the Lead allocates) |
+| The Security Reviewer and QA ran `sha256sum` on IMPL-000001 and reported a "changed after pinning" file: the pin is the body hash (front matter excluded). False alarm; the Lead resolved it a turn later | Rule 8 and the handoff skill: input hashes are copied as `stage start` printed them; they are body hashes, `sha256sum` does not reproduce them; `approval-view` prints one |
+| Developer 1 needed six submits to get `citations` right (strings, `{ref}`, then `{type: "path"}`) | The handoff skill now gives the exact item shapes for citations, findings, blockers and injection flags |
+| QA blocked because the confirmed facts list no lint or type-check command, and asked the user | Choice (plan gap; plan line 266 asks for lint and type check passing, and says nothing about a project that has none): run only commands in the confirmed facts; when there are none, record "not in the project facts", never "passed", and go on; the final report lists it. The user confirmed the facts, so this is not asked again. QA card |
+| Harness: `smsai accept records --reason "..."` ran without its quoted reason | Harness keeps quoted arguments, splits on unquoted spaces and checks safety outside the quotes |
+
+Python re-run `2026-12-20-py-065924`: FAIL, $0.58, on a new cause. QA was rejected with "the staged tree is not the tree the Security Reviewer passed on": the runner recorded the security tree at acceptance, then staged the review's listed paths (the reviewer had put its report under `docs/handoffs/`, outside the hash exclusions). The Lead card still said "the runner never stages files" and had the user stage by hand; the user's `git add -A` then staged handoff files, and each handoff edit changed the tree, so QA's evidence was always stale.
+
+| Cause | Fix |
+|---|---|
+| Runner staging after a security pass changed the recorded tree | After a security pass, as after a clearance, the runner stages only paths outside the tree hash (`engine.ts`) |
+| Staged handoff files were part of the reviewed tree | `docs/handoffs/**` added to `clearanceExclusions`: the runner's working files are never product |
+| The Lead card asked the user to stage | `handoff.rejected.no-clearance` line rewritten: the runner and agents stage by name; never ask the user, never `git add -A`; a changed tree means a new security attempt |
+
+Test: `commit.test.ts` "m1/smoke 2026-12-20" (fails on the old code).
+
+## M3 exit audit (2026-12-20)
+
+Exit (plan line 1006): "R1–R61 pass on Claude Code, except R30 (after v2)".
+
+| Check | Result |
+|---|---|
+| Tests named per requirement | Every R from R1 to R61 has a named test, except: R10 (covered by the upgrade tests, section "R5 and R10"), R11 (a process rule, no code), R13 (passed in the M0 spike, `m0/FINDINGS.md`; allow without hand edits is `policy add` then `approve request`, tested under R44 and R52), R25 (live H-21, both forms) and R30 (excluded) |
+| Live host evidence on Claude Code 2.1.339 | K-04, K-05, H-11–H-13, H-21, H-27, H-28, V-R2 yes; V-R28 partial (below) |
+| Real-model end to end | M1 smoke passed on both samples (2026-12-18). End of M2/M3 on the final code (2026-12-20): JS `2026-12-20-js-071946` PASS $0.16, Python `2026-12-20-py-072003` PASS $0.24; each 4 turns, 0 refusals, 7 `smsai add` calls, no `git add`, one commit with code, test, LLD, IMPL, SEC and QA |
+| Full suite and typecheck | Green before the commit (see the commit message) |
+
+Still open at M3 exit, none of which changes code already built:
+1. V-R28: a host-backgrounded sub-agent costs one Lead request. Needs its own probe (whether a card line keeps sub-agents in the foreground).
+2. Pass-rate runs (working rule 6): before 2.0.0, by decision M1-5.
+3. Default budgets: "from M1 runs (not guessed)"; no figures yet. Until set, nothing is enforced and the report says so.
+4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, the check-command script hash, schema registry for the other `schema: 1` files.
+
+Python re-run `2026-12-20-py-070939`: PASS, $0.19 (one commit with code, test, LLD, IMPL, SEC and QA; chain intact). One deviation: Developer 1's `git add` failed in the sandbox (`.git/index.lock`: read-only file system), and it asked the user to stage. The M1 fix that allowed `git add` (GIT_ALLOWED) never worked inside the sandbox; earlier passes relied on the runner's own staging.
+
+| Option | Trade-off |
+|---|---|
+| Exclude `git add` from the sandbox | Opens `.git` (hooks, config: M0 H-10) to an agent command line; a prefix rule cannot hold all of git's options |
+| Agents never stage; the runner stages accepted paths | Works for small and up; breaks the trivial tier, whose gates judge the tree the developer staged before its checks |
+| **Chosen:** `smsai add <path>...`, run by the runner outside the sandbox | Stages only paths the open attempt's agent may write; refuses `.smsai/`, `.git/`, handoff files, policy-protected paths and no open attempt; logs `agent.staged`. `git add` removed from the generated allow list; cards say `smsai add`. Test: `commit.test.ts` "smsai add" |
+
+Runs `2026-12-20-js-071856` and `-py-071915` never reached the model: `smsai doctor` stopped setup because the three new `add.*` catalog messages had no Lead-card line (the content guard working). The lines were added; the void folders were removed.

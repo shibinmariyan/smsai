@@ -62,7 +62,7 @@ test("item 11: the generated settings carry the policy's deny rules and still pa
 test("item 11: every entry in the file counts, whatever one user approved: the shared settings do not depend on who syncs", () => {
   const removalApproved = () => true;
   const layers = [{ name: "project" as const, policy: POLICY as never, removalApproved }];
-  assert.deepEqual(policyPathPatterns(layers), { protected: ["backend/legal/**", "db/migrations"], forbidden: ["data/customers"] });
+  assert.deepEqual(policyPathPatterns(layers), { protected: ["backend/legal/**", "db/migrations"], forbidden: ["data/customers"], readDenied: [] });
 });
 
 test("item 11: setup writes the project's policy paths; a later policy change shows as out of date until sync", () => {
@@ -106,4 +106,11 @@ test("item 11: local mode writes the same rules to settings.local.json", () => {
   const r = setupProject({ projectDir: dir, mode: "local", seed: s, ...base });
   assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
   assert.ok(deny(dir, ".claude/settings.local.json").includes("Read(./data/customers/**)"));
+});
+
+test("item 11: deny.write_paths and deny.read_paths become host rules too (write: Edit and Write; read: Read only)", () => {
+  const policy = { schema: 1, deny: { write_paths: [{ pattern: "infra/prod/**", reason: "ops only" }], read_paths: [{ pattern: "exports", reason: "customer exports" }] } };
+  const pp = policyPathPatterns([{ name: "pack", policy: null }, { name: "project", policy: policy as never }]);
+  assert.deepEqual(pp, { protected: ["infra/prod/**"], forbidden: [], readDenied: ["exports"] });
+  assert.deepEqual(policyPathDenyRules(pp).rules, ["Edit(./infra/prod/**)", "Write(./infra/prod/**)", "Read(./exports)", "Read(./exports/**)"]);
 });

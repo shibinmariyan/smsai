@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-20T06:50:55.753Z",
+      "handoff": "handoffs/lld-T-0001-att-a3a52e6e.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-20T06:50:03.106Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-20T06:52:13.596Z",
+      "handoff": "handoffs/implementation-T-0001-att-6b3309f4.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-20T06:51:10.824Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-20T06:52:13.596Z",
+      "handoff": "handoffs/implementation-T-0001-att-6b3309f4.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-20T06:51:10.824Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-20T06:53:38.458Z",
+      "handoff": "handoffs/security-review-T-0001-att-d5ea97d2.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-20T06:52:20.811Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "reason": "Lint and type check: not runnable: no confirmed command in .smsai/facts.json. The user decides whether to accept that gap.",
+      "started": "2026-12-20T06:53:56.875Z",
+      "status": "blocked"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

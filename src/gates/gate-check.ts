@@ -2,7 +2,7 @@
 // it, so it is held to the core protections itself: the command is checked again before each run, the environment is cleared,
 // there is a time limit, and the output is kept in the run folder (`checks/gate-<name>-<n>.log`), never in the audit log. Run
 // synchronously because handoff acceptance is one locked step.
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncOptionsWithBufferEncoding } from "node:child_process";
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { checkCommandAllow } from "../policy/check.ts";
@@ -23,7 +23,16 @@ export function runGateCheck(opts: { projectDir: string; runDir: string; name: s
   const argv = toArgv(opts.command);
   mkdirSync(opts.home, { recursive: true });
   const startedAt = new Date().toISOString();
-  const r = spawnSync(argv[0]!, argv.slice(1), { cwd: opts.projectDir, env: clearedEnv(opts.home), shell: false, encoding: "buffer", timeout: opts.timeoutMs ?? 10 * 60_000, maxBuffer: 4 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  // Its own process group (detached), so a timeout or the end of the command can stop everything it started (plan
+  // item 16: "on timeout or cancel the whole process tree is stopped"), the same way the baseline suite is run.
+  const r = spawnSync(argv[0]!, argv.slice(1), { cwd: opts.projectDir, env: clearedEnv(opts.home), shell: false, encoding: "buffer", timeout: opts.timeoutMs ?? 10 * 60_000, killSignal: "SIGKILL", maxBuffer: 4 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], detached: true } as SpawnSyncOptionsWithBufferEncoding);
+  if (r.pid) {
+    try {
+      process.kill(-r.pid, "SIGKILL"); // leftovers of the process group
+    } catch {
+      /* already gone */
+    }
+  }
   const max = opts.maxBytes ?? 64 * 1024;
   const all = Buffer.concat([r.stdout ?? Buffer.alloc(0), r.stderr ?? Buffer.alloc(0)]);
   const kept = all.length > max ? Buffer.concat([all.subarray(0, max / 2), Buffer.from("\n[... output omitted by smsai ...]\n"), all.subarray(all.length - max / 2)]) : all;

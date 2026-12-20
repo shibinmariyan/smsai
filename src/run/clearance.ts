@@ -28,7 +28,9 @@ export function projectLayout(projectDir: string): { docs: string; mode: "commit
  * the clearance, `fixed` at the commit; `reconcileBugs` checks them against the runner's record instead). The tracker lives in `.smsai/`, which is never committed.
  */
 export function clearanceExclusions(docs: string): string[] {
-  return [`${docs}*/index.md`, `${docs}security/SEC-*.md`, `${docs}qa/QA-*.md`, `${docs}bugs/BUG-*.md`];
+  // Handoff records and bodies are the runner's working files, never product: staged or not, they are not part of the
+  // reviewed tree (m1/smoke 2026-12-20: a staged QA handoff changed the tree at every edit, so QA's evidence was always stale).
+  return [`${docs}*/index.md`, `${docs}security/SEC-*.md`, `${docs}qa/QA-*.md`, `${docs}bugs/BUG-*.md`, `${docs}handoffs/**`];
 }
 
 export type TreeState = { ok: true; hash: string; files: number } | { ok: false; kind: "nothing" | "unstaged" | "error"; reason: string };

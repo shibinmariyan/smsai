@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "pytest"
+  ],
+  "at": "2026-12-20T06:49:57.544Z",
+  "exitCode": 0,
+  "log": "baseline.log",
+  "schema": 1,
+  "status": "passed"
+}

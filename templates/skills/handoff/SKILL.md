@@ -26,6 +26,8 @@ Every stage ends with one handoff file and a reply of at most about 2,000 charac
 1. Write the control record first, to `docs/handoffs/<stage>-<attempt>.json`, with the Write tool. Every field is required; `inputs` are the lines `smsai stage start` printed (ref and sha256, unchanged); `outcome` is `done`, `pass`, `fail`, `blocked` or `needs-design`:
    `{"schema": 1, "attempt": "att-…", "inputs": [{"ref": "request:T-0001", "sha256": "…"}], "changed_paths": [], "outcome": "done", "findings": [], "blockers": [], "injection_flags": [], "citations": [], "check_runs": [], "produced": [{"kind": "lld", "path": "docs/lld/LLD-000001.md"}]}`
    `produced` lists the documents the stage made, by kind; leave it out when there are none.
+   Shapes of the list items (only these fields): a citation is `{"type": "file", "path": "src/app.py", "from": 3, "to": 9}` (lines optional) or `{"type": "id", "id": "AC-1"}`; a finding is `{"id": "F-1", "summary": "one line", "owner": "dev-1", "path": "src/app.py", "line": 4}` (owner, path and line optional; owner required on a fail); a blocker is `{"summary": "one line"}`; an injection flag is `{"file": "README.md", "line": 12, "summary": "one line"}`.
+   The `sha256` of each input is the value `smsai stage start` printed, unchanged: a body hash, which `sha256sum` of the file does not reproduce.
 2. List every file you changed under changed paths, and no others.
 3. Mark each claim observed (with a check-run id or path:line) or as an assumption with an id (A-nnn). A command you say you ran is reported, not observed; do not present it as passing evidence.
 4. Cite documents, requirement and criterion ids and path:line ranges that exist. A broken citation sends the handoff back.

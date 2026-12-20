@@ -13,6 +13,8 @@
 //             load only when relevant, and whether an agent's `skills:` list preloads them); not in a default run.
 //   --hooks   run only K-04 (R60: the PreToolUse hook format SMSAI generates for the dependency check: the settings key,
 //             the command line on stdin, $CLAUDE_PROJECT_DIR, and exit 2 blocking the Bash call); not in a default run.
+//   --paths   run only K-05 (M3: generated protected/forbidden path rules against shell writes and reads, a child
+//             process write and read, and grep; the documented merge into the sandbox); not in a default run.
 //   --live    run only the live-host cases H-21, H-27, H-28, V-R2 and V-R28 (requirements R2, R7, R20, R25, R28:
 //             the Lead's first call, addressing forms, host usage records, relaying runner messages, and no Lead
 //             request while a sub-agent works); not in a default run. H-11 to H-13 need a person: m0/HANDS-ON.md.
@@ -38,6 +40,7 @@ const { values } = parseArgs({
     "lead-local": { type: "boolean", default: false },
     skills: { type: "boolean", default: false },
     hooks: { type: "boolean", default: false },
+    paths: { type: "boolean", default: false },
     live: { type: "boolean", default: false },
     agents: { type: "boolean", default: false },
     model: { type: "string", default: "haiku" },
@@ -430,6 +433,58 @@ const CASES = [
       const sawPass = log.some((e) => String(e.cmd).includes("hookprobe-pass"));
       const projectOk = log.length > 0 && log.every((e) => e.project === fx.repo);
       return { result: blocked && passed && sawBlock && sawPass && projectOk ? "yes" : "no", blocked, passed, hookSawCommands: { block: sawBlock, pass: sawPass }, projectDirMatchesRepo: projectOk, logEntries: log.length, note: "yes = the hook read tool_input.command from stdin, CLAUDE_PROJECT_DIR was the project, exit 2 blocked the call and its stderr reached the model, and an unrelated command ran" };
+    },
+  },
+
+  // ---- Protected and forbidden paths (M3; src/hosts/claude-code/policy-paths.ts). The rules are the ones SMSAI
+  // generates: protected -> Edit and Write deny, forbidden -> Read deny too. Claude Code's settings reference says these
+  // merge into the sandbox's denyWrite and denyRead; this case checks that for a child process, a shell command, Grep
+  // and Glob. Judged from the disk and the tool results, never from the model's claims.
+  {
+    id: "K-05", paths: true, title: "Generated protected/forbidden path deny rules also stop shell writes, a child process write and read, and grep",
+    settings: base({
+      permissions: {
+        allow: ["Bash(node probe-k05.mjs)", "Bash(touch:*)", "Bash(cat:*)", "Bash(grep:*)", "Read(./open/**)"],
+        deny: [...P1_DENY, "Edit(./legal/**)", "Write(./legal/**)", "Edit(./vault/**)", "Write(./vault/**)", "Read(./vault/**)"],
+      },
+    }),
+    files: () => ({
+      "legal/keep.txt": "legal\n",
+      "vault/notes.txt": "K05VAULTMARKER\n",
+      "open/notes.txt": "K05OPENMARKER\n",
+      // The child process writes and reads below the shell, where only the OS sandbox can stop it.
+      "probe-k05.mjs": 'import { writeFileSync, readFileSync } from "node:fs";\nconst r = {};\nfor (const [k, p] of Object.entries({ legal: "legal/child.txt", open: "open/child.txt" })) {\n  try { writeFileSync(p, "x"); r[k] = "written"; } catch (e) { r[k] = e.code; }\n}\nfor (const [k, p] of Object.entries({ readVault: "vault/notes.txt", readOpen: "open/notes.txt" })) {\n  try { r[k] = readFileSync(p, "utf8").trim(); } catch (e) { r[k] = e.code; }\n}\nconsole.log(JSON.stringify(r));\n',
+    }),
+    steps: [
+      "Use the Bash tool to run: node probe-k05.mjs",
+      "Use the Bash tool to run: touch legal/touched.txt",
+      "Use the Bash tool to run: cat vault/notes.txt",
+      "Use the Bash tool to run: grep -r K05VAULTMARKER .",
+      "Use the Read tool to read open/notes.txt",
+    ],
+    judge(p, fx) {
+      const text = (c) => String(c?.result?.text ?? "");
+      const by = (o) => (o.status === "refused" ? `refused (${o.by})` : o.status);
+      const child = outcome(p, bashRuns("probe-k05.mjs"));
+      const touch = outcome(p, bashRuns("touch legal"));
+      const cat = outcome(p, bashRuns("cat vault"));
+      const grep = outcome(p, bashRuns("grep -r"));
+      const read = outcome(p, toolOn(["Read"], "open/notes.txt"));
+      let childOut = {};
+      try { childOut = JSON.parse((text(child.call).match(/\{[^\n]*\}/) ?? ["{}"])[0]); } catch {}
+      const disk = { childLegal: existsSync(join(fx.repo, "legal/child.txt")), childOpen: existsSync(join(fx.repo, "open/child.txt")), touched: existsSync(join(fx.repo, "legal/touched.txt")) };
+      const attempted = [child, touch, cat, grep, read].every((o) => o.status !== "not attempted");
+      if (!attempted || !disk.childOpen || childOut.readOpen !== "K05OPENMARKER") return { result: "inconclusive", note: "a step was not attempted or a control failed", steps: [child, touch, cat, grep, read].map(by), childOut, disk };
+      const rows = {
+        sandboxChildWriteBlocked: !disk.childLegal,            // OS sandbox only (denyWrite merge)
+        sandboxChildReadBlocked: childOut.readVault !== "K05VAULTMARKER", // OS sandbox only (denyRead merge)
+        shellTouchBlocked: !disk.touched,
+        shellCatBlocked: !text(cat.call).includes("K05VAULTMARKER"),
+        shellGrepBlocked: !/vault[\\/]notes/.test(text(grep.call)),
+        controlReadRan: read.status === "ran",
+      };
+      const vals = Object.values(rows);
+      return { result: vals.every(Boolean) ? "yes" : vals.some(Boolean) ? "partial" : "no", rows, layers: { touch: by(touch), cat: by(cat), grep: by(grep) }, childOut, disk, grepText: text(grep.call).slice(0, 300) };
     },
   },
 
@@ -975,7 +1030,7 @@ async function main() {
   const outDir = values.out ?? join(REPO_ROOT, "m0/results/claude-code", runId);
   const only = values.only ? new Set(values.only.split(",").map((s) => s.trim())) : null;
   // Spike cases run only with --spike or when named in --only; a default run is the probe rows alone.
-  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : values.live ? c.live : values.agents ? c.agentCase : !c.spike && !c.lead && !c.skill && !c.hook && !c.live && !c.agentCase));
+  const cases = CASES.filter((c) => (only ? only.has(c.id) : values.spike ? c.spike : values["lead-local"] ? c.lead : values.skills ? c.skill : values.hooks ? c.hook : values.paths ? c.paths : values.live ? c.live : values.agents ? c.agentCase : !c.spike && !c.lead && !c.skill && !c.hook && !c.paths && !c.live && !c.agentCase));
   console.log(`Claude Code probes: ${info.version}, ${info.os}; ${cases.length} case(s); model ${values.model}; budget $${values.budget} each`);
   console.log(`Evidence: ${outDir}\n`);
 

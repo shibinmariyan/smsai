@@ -18,7 +18,7 @@ export const RUNNER_ALLOW = [
   "Bash(smsai dependency check:*)", "Bash(smsai policy check:*)", "Bash(smsai policy explain:*)", "Bash(smsai policy requests)", "Bash(smsai policy requests:*)",
   "Bash(smsai rule list)", "Bash(smsai rule list:*)", "Bash(smsai usage report:*)", "Bash(smsai usage estimate:*)", "Bash(smsai log:*)", "Bash(smsai tasks:*)", "Bash(smsai task:*)",
   "Bash(smsai approval-view:*)", "Bash(smsai question add:*)", "Bash(smsai next-id:*)", "Bash(smsai reindex)", "Bash(smsai doctor:*)", "Bash(smsai pr-doc:*)",
-  "Bash(smsai commit:*)", "Bash(smsai db-request:*)",
+  "Bash(smsai commit:*)", "Bash(smsai db-request:*)", "Bash(smsai add:*)",
   "Bash(smsai bug new:*)", "Bash(smsai bug show:*)", "Bash(smsai bug list)", "Bash(smsai bug list:*)", "Bash(smsai bug check)", "Bash(smsai bug check:*)", "Bash(smsai bug fix:*)",
   "Bash(smsai skill suggest:*)", "Bash(smsai skill check:*)", "Bash(smsai skill list:*)", "Bash(smsai skill release-check:*)",
   "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
@@ -32,7 +32,8 @@ export const GIT_DENIED = ["git merge", "git rebase", "git pull"] as const;
  * (m1/smoke 2026-12-18: with none allowed, implementation stopped at `git add`). Not a bypass: `smsai commit` refuses
  * staged paths no accepted handoff lists and secret-scans the staged tree; commit, push and checkout stay unlisted.
  */
-export const GIT_ALLOWED = ["git status", "git diff", "git log", "git show", "git add"] as const;
+// Read-only git only: in the sandbox `.git` is read-only, so `git add` fails there; agents stage through `smsai add`.
+export const GIT_ALLOWED = ["git status", "git diff", "git log", "git show"] as const;
 
 /**
  * Ask list: every P6 decision command (from core-protections, so the two cannot drift), plus `smsai allow` (R44) and
@@ -59,7 +60,7 @@ export interface SettingsInput {
   pathPolicy?: PathPolicy;
 }
 
-export interface PathPolicy { protected: readonly string[]; forbidden: readonly string[] }
+export interface PathPolicy { protected: readonly string[]; forbidden: readonly string[]; /** `deny.read_paths`: no agent reads them (Read only). */ readDenied?: readonly string[] }
 
 export interface GeneratedSettings {
   entries: Array<Omit<JsonEntrySpec, "file">>;
@@ -80,7 +81,7 @@ const rel = (p: string): string => `./${p}`;
 export function policyPathDenyRules(pp: PathPolicy): { rules: string[]; skipped: GeneratedSettings["skippedPolicyPaths"] } {
   const rules: string[] = [];
   const skipped: GeneratedSettings["skippedPolicyPaths"] = [];
-  const lists: Array<[readonly string[], readonly string[]]> = [[pp.forbidden, ["Read", "Edit", "Write"]], [pp.protected, ["Edit", "Write"]]];
+  const lists: Array<[readonly string[], readonly string[]]> = [[pp.forbidden, ["Read", "Edit", "Write"]], [pp.protected, ["Edit", "Write"]], [pp.readDenied ?? [], ["Read"]]];
   for (const [patterns, tools] of lists) {
     for (const raw of patterns) {
       const p = raw.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");

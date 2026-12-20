@@ -313,3 +313,49 @@ test("R39: the commit is refused when the base branch added a different document
   assert.match(r.out, /Commit refused: 1 document id\(s\) collide with the base branch, first: LLD-000001 is also a different document on main/);
   assert.equal(git(fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0", "nothing was committed");
 });
+
+test("m1/smoke 2026-12-20: the runner's staging after a security pass and a staged handoff file do not change the tree QA must match", async () => {
+  const run = await toReviews();
+  // The security handoff lists a file inside the reviewed tree besides its report: the runner must not stage it after
+  // recording the tree the review passed on.
+  run.fx.write("docs/security/SEC-000001.md", `---json\n{"id":"SEC-000001","title":"SEC-000001"}\n---\n# Report\n\n## Round 1\n\npass\n`);
+  run.fx.write("docs/bugs/notes.md", "notes\n");
+  must(await run.submit("security-review", { outcome: "pass", changed_paths: ["docs/security/SEC-000001.md", "docs/bugs/notes.md"], produced: [{ kind: "security-report", path: "docs/security/SEC-000001.md" }] }, async () => {
+    const c = await run.fx.cli("check", "--id", "sec-1", "--", "npm", "run", "lint");
+    assert.equal(c.code, 0, c.out + c.err);
+    return ["sec-1", secretScanRun(run.fx, "sec-1-scan")];
+  }));
+  assert.doesNotMatch(git(run.fx.dir, "diff", "--cached", "--name-only"), /docs\/bugs\/notes\.md/);
+  // A handoff file someone staged (the user's `git add -A`) is the runner's working file, not product.
+  run.fx.write("docs/handoffs/qa-att-x.json", "{}\n");
+  git(run.fx.dir, "add", "docs/handoffs/qa-att-x.json");
+  assert.match(must(await review(run, "qa", "qa-1")), /Clearance recorded for tree/);
+});
+
+test("smsai add: an agent stages its own files through the runner, inside its stage's write scope only", async () => {
+  const fx = fixture(SAMPLE_PROJECT);
+  must(await fx.cli("setup"));
+  must(await fx.cli("init", "--scan"));
+  must(await fx.cli("init", "--confirm", "--hash", (await fx.json<{ sha256: string }>("init", "--scan")).sha256));
+  must(await fx.cli("tasks", "add", "add a greeting function"));
+  must(await fx.cli("task", "T-0001", "--event", "plan-presented"));
+  const hash = await approvePlan(fx, "T-0001", "# Plan\n- lld, implementation, security-review, qa\n");
+  git(fx.dir, "add", "-A");
+  git(fx.dir, "commit", "-q", "-m", "setup smsai");
+  must(await fx.cli("run", "start", "--task", "T-0001", "--tier", "small", "--plan-hash", hash));
+  const none = await fx.cli("add", "docs/lld/LLD-000001.md");
+  assert.equal(none.code, 1);
+  assert.match(none.out, /none is open/);
+  must(await fx.cli("stage", "start", "lld"));
+  fx.write("docs/lld/LLD-000001.md", LLD("LLD-000001"));
+  fx.write("src/index.js", GOOD);
+  fx.write("docs/handoffs/lld-x.json", "{}\n");
+  const outside = await fx.cli("add", "src/index.js");
+  assert.equal(outside.code, 1);
+  assert.match(outside.out, /may not write this path/);
+  assert.match((await fx.cli("add", ".smsai/tasks.json")).out, /never staged by an agent/);
+  assert.match((await fx.cli("add", "docs/handoffs/lld-x.json")).out, /handoff files/);
+  assert.equal(git(fx.dir, "diff", "--cached", "--name-only").trim(), "");
+  assert.match(must(await fx.cli("add", "docs/lld/LLD-000001.md")), /Staged 1 file\(s\) for lld/);
+  assert.equal(git(fx.dir, "diff", "--cached", "--name-only").trim(), "docs/lld/LLD-000001.md");
+});

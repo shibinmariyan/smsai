@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "attempt": "att-d5ea97d2",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "afc959a831c4e96b9b7c4f1111c2c8f6190b8be3473a681c831a33f4bf1023fa"}
+  ],
+  "changed_paths": [
+    "docs/security/SEC-000002.md"
+  ],
+  "outcome": "pass",
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "low, src/sample_app/__init__.py:5-6: a non-str argument raises an unhandled TypeError at run time; robustness only, no security boundary crossed. Fix: specify intended non-str behaviour in the LLD, then add a test and code if required.",
+      "owner": "analyst"
+    }
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py"},
+    {"type": "file", "path": "tests/test_hello.py"},
+    {"type": "file", "path": "docs/lld/LLD-000001.md"},
+    {"type": "file", "path": "docs/impl/IMPL-000001.md"}
+  ],
+  "check_runs": [
+    "chk-002"
+  ],
+  "produced": [
+    {"kind": "security-report", "path": "docs/security/SEC-000002.md"}
+  ]
+}

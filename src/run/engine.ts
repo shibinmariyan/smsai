@@ -784,7 +784,10 @@ function finish(rt: Runtime, loaded: Loaded, attempt: Attempt, rec: ControlRecor
     const skip = new Set(handoffFiles);
     // A handoff that made the clearance (QA pass, trivial gates) was judged on the tree its agent staged: only paths outside
     // the cleared hash (reports, indexes) may be added now, or the clearance would be void at once.
-    const outsideClearance = cleared ? excluder(cleared.exclusions) : null;
+    // A security pass records the tree it passed on (above) before this point: the same limit applies, or QA would find a
+    // different tree (m1/smoke 2026-12-20).
+    const frozen = cleared ? cleared.exclusions : rec.outcome === "pass" && attempt.stage === "security-review" ? clearanceExclusions(projectLayout(rt.ctx.projectDir).docs) : null;
+    const outsideClearance = frozen ? excluder(frozen) : null;
     const paths = [...new Set([...rec.changed_paths, ...(rec.produced ?? []).map((d) => d.path)].map((p) => safeRelative(p)).filter((p): p is string => p !== null && !p.startsWith(".smsai/") && !skip.has(p) && (!outsideClearance || outsideClearance(p))))];
     if (paths.length > 0) {
       try { git(rt.ctx.projectDir, ["add", "-A", "--", ...paths]); }

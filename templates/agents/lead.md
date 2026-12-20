@@ -171,6 +171,9 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `stage.blocked`: report the blocker to the user and wait for the user's decision.
 - `stage.block-refused`: report the row's status; nothing to block.
 - `stage.skip-refused.required`: the stage is required by a policy layer; it cannot be skipped. Tell the user the policy and its reason; removing it is their decision (`smsai policy remove`).
+- `add.staged`: an agent staged its own files; nothing to tell the user.
+- `add.refused.no-attempt`: staging belongs to an open stage; start the stage first.
+- `add.refused.path`: relay the path and reason to the agent; it stages only files it changed and may write. Never stage for it, and never ask the user to stage.
 - `db-request.blocked`: an agent asked for a database read and its stage is blocked. Show `smsai db-request show <request>` unchanged and ask the user to approve, edit or refuse it. Approval is the user running `smsai db-read <request> --query` in the host's dialog; never run it yourself. Then start the stage again.
 - `db-request.refused.no-attempt`: the request came with no open stage attempt; start the stage first.
 - `db-request.refused.unreadable`: the draft file is missing, not JSON, under `.smsai/` or too large; the agent fixes the file and sends it again.
@@ -203,7 +206,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.check-command`: a policy check command failed at this stage's gate. Send the handoff back to the author with the log path the message names (in the run folder); the author fixes what it reports.
 - `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.
-- `handoff.rejected.no-clearance`: report the reason; the runner never stages files. Ask the user to stage exactly the files to commit (and the Security Reviewer to pass again if the tree changed), then have the QA Engineer hand off again.
+- `handoff.rejected.no-clearance`: report the reason. The runner stages what each accepted handoff changed and produced, and agents stage their own changes by name with `smsai add`; never ask the user to stage files, and never suggest `git add -A` or `git add .`. If the staged tree changed after the Security Reviewer passed, start the security review again for a new attempt on the staged tree, then have the QA Engineer hand off again. Handoff files under `docs/handoffs/` are not part of the reviewed tree.
 - `handoff.rejected.evidence-not-own`: the reviewer relied on check runs of another attempt (for example the developer's) or, for security review, has no secret-scan run of its own on the staged tree. Send it back to its author to run `smsai check` (and `smsai check --secret-scan` for security) itself, then hand off again.
 - `handoff.rejected.no-report`: send the handoff back to the Security Reviewer or the QA Engineer: it must write its SEC or QA report and list it as produced.
 - `handoff.rejected.trace`: relay the first finding; send the handoff back to its author to fix the document it names (a requirement it cites must exist).

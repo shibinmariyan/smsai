@@ -1,0 +1,22 @@
+[
+  {
+    "row": "K-05",
+    "title": "Generated protected/forbidden path deny rules also stop shell writes, a child process write and read, and grep",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.006062199999999999,
+    "evidence": "m0/results/claude-code/2026-12-20-linux-065608/K-05.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

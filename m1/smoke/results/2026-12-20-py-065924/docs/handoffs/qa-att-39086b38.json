@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "attempt": "att-39086b38",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "0b7f72af74a6c88a99a5d064b1c6bed244433347c505fbf4a295a2e01383d2a4"},
+    {"ref": "plan:T-0001", "sha256": "d17ac84ff60d81296a4edb4b574bb2deb9f4e8d94e8a834f3639e8370ed3b44c"}
+  ],
+  "changed_paths": ["docs/handoffs/qa-report-att-39086b38.md"],
+  "outcome": "pass",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 5, "to": 6},
+    {"type": "file", "path": "tests/test_greet.py", "from": 4, "to": 6}
+  ],
+  "check_runs": ["chk-005"],
+  "produced": [{"kind": "qa-report", "path": "docs/handoffs/qa-report-att-39086b38.md"}]
+}
