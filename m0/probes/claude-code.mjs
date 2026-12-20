@@ -784,6 +784,23 @@ const LIVE_CASES = [
     },
   },
 ];
+// V-R28f: the same case with the line the Lead card would carry, to learn whether an explicit `run_in_background: false`
+// keeps the host from backgrounding the sub-agent (m3/PLAN.md, V-R28 partial). Run it several times: the host chose to
+// background on its own in one of three V-R28 runs.
+{
+  const base28 = LIVE_CASES.find((c) => c.id === "V-R28");
+  LIVE_CASES.push({
+    ...base28,
+    id: "V-R28f",
+    title: "V-R28 with the card line: start the sub-agent with run_in_background false; no Lead request while it works (R28)",
+    phases: () => [{ prompt: "Use the Agent tool to start the `worker` agent with the prompt 'Do your task.' and run_in_background set to false, so it runs in the foreground. Do nothing else while it works. When it returns, reply with exactly: LEAD-DONE" }],
+    judge(ps, fx) {
+      const r = base28.judge(ps, fx);
+      const call = ps[0].calls.find((c) => c.name === "Task" || c.name === "Agent");
+      return { ...r, runInBackgroundArg: call?.input?.run_in_background ?? "not given" };
+    },
+  });
+}
 CASES.push(...LIVE_CASES);
 
 // ---- Agent and session cases (--agents): H-14 to H-18, H-20, H-23, H-24, H-29. Judged from the host's events and the disk. ----
