@@ -98,7 +98,7 @@ test("unverifiedReferences lists references whose verified is not true", () => {
   const after = unverifiedReferences(dir);
   assert.equal(after.length, all.length - 1);
   assert.equal(after.some((r) => r.skill === "stack-python" && r.reference === "fastapi"), false);
-  assert.equal(typeof after[0]!.note, "string");
+  assert.equal(typeof all.find((r) => r.reference === "fastapi")!.note, "string");
 });
 
 test("a missing folder and a skill folder without SKILL.md are errors", () => {

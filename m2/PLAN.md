@@ -40,23 +40,29 @@ content only: skill files live under `templates/skills/`, which no M1 package to
 | S4 | `smsai.json` `skills` is schema-checked (installed, facts_sha256, targets, user); unknown keys are refused | Section 6 (JSON with schemas) |
 | G3 | doctor reports a changed or missing user skill as a warning (it is skipped, not a broken install); `skill add` and `skill remove` run sync, which rewrites only changed files, so in effect only that role's agent file and the skill's host files change | Section 5 "Changes" (a changed skill is not loaded; the report names it) |
 | G3 | Pack skills are read from the installed package, not copied into `.smsai/skills/` | Section 5 copies only user skills; a copy would go stale without `smsai upgrade`. Teammates on different package versions may generate different pack skills until upgrade exists |
+| G3 | `skill confirm` runs sync after recording (as add and remove do); output lists the confirmed skills then the sync actions; exit 1 if sync stops on a conflict | Section 5 "runs `smsai sync`"; same helper as add/remove |
+| R38 CI | `.github/workflows/ci.yml` runs typecheck and `npm test` on push and pull request, and `smsai skill release-check` on version tags only (review: it gates releases, so unverified references in progress must not turn every push red), no secrets, read-only token. The deny list is not committed (plan: kept in the maintainer's local configuration); the maintainer's local release run passes `--deny-list <file> --require-deny-list`. No empty list file is committed: it would report the list as checked | Section 5 / R38 "list is kept in the maintainer's local configuration, not in the repository"; an empty committed file would be a false pass |
 
 ## Open items (need a decision or verification before release)
 
-- `written_for` claims: 11 verified with sources; 8 outdated and 6 not checked (2026-12-16 check). The release
-  check fails until they are rewritten or confirmed.
-- Approved by the user 2026-12-16 ("M2 is approved"): the severity scale and pass rule in `security-review` and the
-  non-security severity scale in `bug-report` (previously drafts with no source in the plan).
-- `handoff` describes the control record from section 3 in prose; check it against what `smsai handoff check` validates.
-- Not written: topic-skill references (section 5 names the families, not the content); the UI and graphics group
-  (`ui-styling`, `ui-animation-graphics`, `ml-in-apps`), which the M2 row does not name; other stacks (decision S4).
-- `owner` is the placeholder `smsai`.
-- S3/S5 wiring not done: `add` and `remove` do not run `sync` (S4: per-host skill sync, per-role); the run-start hash check
-  of user skills (`verifyUserSkills`) needs wiring in `src/run`; per-teammate approvals and the report line listing the
-  user skills each role loaded are not built.
-- R38 in CI: the deny list lives in the maintainer's local config, but releases publish from CI; how CI gets it is open.
-- Platform targets and dependency versions are recomputed at `suggest` time, not stored in `facts.json`.
-- S4 needs the M0 skill probes (H-23 to H-25) run by the user before its format counts as verified; doctor should call
-  `skippedUserSkills`; `skill add/remove` should run sync; pack skills are read from the package, not copied to `.smsai/skills/`.
-| G3 | `skill confirm` runs sync after recording (as add and remove do); output lists the confirmed skills then the sync actions; exit 1 if sync stops on a conflict | Section 5 "runs `smsai sync`"; same helper as add/remove |
-| R38 CI | `.github/workflows/ci.yml` runs typecheck and `npm test` on push and pull request, and `smsai skill release-check` on version tags only (review: it gates releases, so unverified references in progress must not turn every push red), no secrets, read-only token. The deny list is not committed (plan: kept in the maintainer's local configuration); the maintainer's local release run passes `--deny-list <file> --require-deny-list`. No empty list file is committed: it would report the list as checked | Section 5 / R38 "list is kept in the maintainer's local configuration, not in the repository"; an empty committed file would be a false pass |
+Status reviewed 2026-12-20 against the code and `smsai skill release-check` (passes: every reference verified).
+
+Closed since 2026-12-16:
+- `written_for` claims: all references verified; the last three (Kubernetes deprecations, NestJS 12 only because NestJS
+  publishes no support policy, SQLAlchemy async lazy loads and `pool_pre_ping`) checked 2026-12-20, sources in each note.
+- `handoff` now gives the exact control record, its path (`docs/handoffs/`) and the submit command, matching what
+  `smsai handoff check` validates (commit `5987942`).
+- `skill add`, `remove` and `confirm` run sync; doctor reports skipped user skills; run start verifies user skills and
+  the final report lists them (G3, G4).
+- Claude Code skill probes: K-01 to K-03 yes (2026-12-16); H-23 no (skills are generated into `.claude/`, not read from
+  `.smsai/`), H-24 yes, H-25 yes (2026-12-17, `m0/FINDINGS.md`). S4's format is verified on Claude Code.
+
+Still open:
+- Topic-skill references are not written: section 5 names the families, not the content. Topic skills ship bodies only.
+- Not in the M2 row, so not built: the UI and graphics group (`ui-styling`, `ui-animation-graphics`, `ml-in-apps`) and
+  other stacks (decision S4, after M3).
+- `owner` is the placeholder `smsai` in every skill.
+- Per-teammate approval of user skills (section 5) is not built; today one approval in `smsai.json` covers everyone.
+- Platform targets and dependency versions are recomputed at `suggest` time, not stored in `facts.json` (choice).
+- R38: the deny list stays in the maintainer's local configuration; CI runs the release check on tags without it, and
+  the maintainer's local release run passes `--deny-list <file> --require-deny-list`.

@@ -20,12 +20,15 @@ const verifyAll = (dir: string): void => {
 };
 const kinds = (dir: string, o = {}): string[] => [...new Set(releaseCheck(dir, o).failures.map((f) => f.kind))];
 
-test("R38: the shipped skills fail the release check for unverified references only (and nothing else)", () => {
+test("R38: the shipped skills pass the release check (every reference verified); an unverified reference fails it", () => {
   const r = releaseCheck(SHIPPED);
-  assert.equal(r.ok, false);
-  assert.deepEqual([...new Set(r.failures.map((f) => f.kind))], ["unverified"]);
-  assert.ok(r.failures.length >= 1);
+  assert.deepEqual(r.failures, []);
+  assert.equal(r.ok, true);
   assert.match(r.warnings.join(" "), /no deny list/);
+  const dir = copy();
+  const ref = join(dir, "stack-python", "references", "fastapi.md");
+  writeFileSync(ref, readFileSync(ref, "utf8").replace('"verified": true', '"verified": false'));
+  assert.deepEqual(kinds(dir), ["unverified"]);
 });
 
 test("after the references are verified the release check passes, and a missing deny list is a warning unless required", () => {

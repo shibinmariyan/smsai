@@ -2,8 +2,9 @@
 // itself (setup, scan, confirm) is made with the real CLI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { tempDir } from "../test-support/tmp.ts";
 import { fixture, snapshot, SAMPLE_PROJECT, type Fx } from "./fixture.ts";
 import { skill } from "./skill.ts";
@@ -216,9 +217,14 @@ test("R51: editing an added skill makes it 'changed'; adding it again with the n
   assert.deepEqual(JSON.parse(readFileSync(join(fx.dir, ".smsai", "smsai.json"), "utf8")).skills.user, undefined);
 });
 
-test("S5 release-check: the shipped skills fail on unverified references; --require-deny-list; usage errors", async () => {
+test("S5 release-check: the shipped skills pass; an unverified reference fails; --require-deny-list; usage errors", async () => {
   const fx = await project(SAMPLE_PROJECT, false);
-  const r = await run(fx, "release-check");
+  assert.equal((await run(fx, "release-check")).code, 0, "every shipped reference is verified (2026-12-20)");
+  const seeded = join(tempDir(), "skills");
+  cpSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "templates", "skills"), seeded, { recursive: true });
+  const ref = join(seeded, "stack-python", "references", "fastapi.md");
+  writeFileSync(ref, readFileSync(ref, "utf8").replace('"verified": true', '"verified": false'));
+  const r = await run(fx, "release-check", "--dir", seeded);
   assert.equal(r.code, 1);
   assert.match(r.out, /\[unverified\]/);
   const empty = tempDir();

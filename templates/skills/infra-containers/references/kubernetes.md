@@ -4,8 +4,8 @@
   "skill": "infra-containers",
   "reference": "kubernetes",
   "written_for": "Kubernetes 1.35 to 1.38 API versions; reviewed each SMSAI release",
-  "verified": false,
-  "verified_note": "checked 2026-12-16 against https://kubernetes.io/releases/ (supported 1.35-1.38; 1.34 EOL 2026-10-27), https://kubernetes.io/docs/reference/using-api/deprecation-guide/ (removals listed through v1.32, none for 1.33+ on the page; tail of page not read); latest release seen: 1.38.0; NOT verified: the deprecation guide was read only through v1.32 removals, so removals listed for later versions are unconfirmed"
+  "verified": true,
+  "verified_note": "checked 2026-12-16 against https://kubernetes.io/releases/ (supported 1.35-1.38; latest seen 1.38.0) and 2026-12-20 against https://kubernetes.io/docs/reference/using-api/deprecation-guide/ read to the end (page last modified 2025-05-16): batch/v1beta1 and policy/v1beta1 removed in v1.25, autoscaling/v2beta2 in v1.26, flowcontrol.apiserver.k8s.io/v1beta3 in v1.32; the page has no section after v1.32, so it lists no removal for 1.33 to 1.38. Recheck the guide each SMSAI release"
 }
 ---
 # Kubernetes
