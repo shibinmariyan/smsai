@@ -1,0 +1,32 @@
+[
+  {
+    "row": "V-R28",
+    "title": "No Lead model request while a sub-agent works (R28), judged by event order",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.00736146,
+    "evidence": "m0/results/claude-code/2026-12-20-linux-085344/V-R28.stream.jsonl"
+  },
+  {
+    "row": "V-R28f",
+    "title": "V-R28 with the card line: start the sub-agent with run_in_background false; no Lead request while it works (R28)",
+    "result": "yes",
+    "host_version": "2.1.339 (Claude Code)",
+    "os": "linux 6.8.0-149-generic",
+    "model": "haiku",
+    "cost_usd": 0.0051761,
+    "evidence": "m0/results/claude-code/2026-12-20-linux-085344/V-R28f.stream.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial"
+  }
+]

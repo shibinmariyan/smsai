@@ -172,7 +172,7 @@ What existed: `smsai.json` has `schema`, `smsai_version` and `requires` (setup w
 | Item | Choice | Basis |
 |---|---|---|
 | Run record | `attempts.json` (the ledger) gains `started_with {smsai_version, schemas}` at run start, and `migrated_to` after a migration. Optional: runs from before have neither and are not stopped | Plan "A run records the SMSAI version and schemas it started with". The ledger is the runner's own file; `state.json` (in `src/core`) is left alone |
-| Schema registry | `src/upgrade/schemas.ts`: `smsai.json`, `generated.lock`, `tasks.json`, `governance.json`, `bugs.json` (project) and run `state.json`, `attempts.json`, each current 1, oldest 1. The real migration list is empty (no schema has changed); the engine takes an injected registry and the tests use one | Plan: "an integer per file type". Handoffs, approvals, facts and the other `schema: 1` files are not registered yet. Open |
+| Schema registry | `src/upgrade/schemas.ts`: `smsai.json`, `generated.lock`, `tasks.json`, `governance.json`, `bugs.json` (project) and run `state.json`, `attempts.json`, each current 1, oldest 1. The real migration list is empty (no schema has changed); the engine takes an injected registry and the tests use one | Plan: "an integer per file type". 2026-12-21: `facts-confirmed.json`, `views.json` (project) and run `baseline.json` registered (test: "facts-confirmed.json and views.json are registered"). Still not registered, by design or open: the approvals file and the integrity anchor (outside `.smsai/` and the run folder: a new scope), per-attempt handoff records (a type is one fixed path), questions documents (schema in front matter) and user-written rule files (SMSAI never rewrites them) |
 | Where it runs | `withRunner` (so every runner command), before the integrity check: refuse on a bad version before anything is read as damage | Plan: "the runner refuses". `withRunnerUnchecked` is not checked |
 | Messages | `version.refused.requires`, `version.refused.upgrade-needed`, `version.refused.schema-newer`, `version.stopped.major-run`, each with a Lead card entry | R2 content tests |
 | Requires excludes the installed SMSAI | Refuse, naming the range and the version that wrote the project. If the installed one is newer, the message is "run smsai upgrade" instead | Plan R10 test |
@@ -375,7 +375,7 @@ Still open at M3 exit, none of which changes code already built:
 1. V-R28: a host-backgrounded sub-agent costs one Lead request. Needs its own probe (whether a card line keeps sub-agents in the foreground).
 2. Pass-rate runs (working rule 6): before 2.0.0, by decision M1-5.
 3. Default budgets: "from M1 runs (not guessed)"; no figures yet. Until set, nothing is enforced and the report says so.
-4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, the check-command script hash, schema registry for the other `schema: 1` files.
+4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, the check-command script hash, schema registry for the approvals file, the integrity anchor and handoff records (the fixed-path runner files are registered: 2026-12-21).
 
 Python re-run `2026-12-20-py-070939`: PASS, $0.19 (one commit with code, test, LLD, IMPL, SEC and QA; chain intact). One deviation: Developer 1's `git add` failed in the sandbox (`.git/index.lock`: read-only file system), and it asked the user to stage. The M1 fix that allowed `git add` (GIT_ALLOWED) never worked inside the sandbox; earlier passes relied on the runner's own staging.
 
@@ -386,3 +386,22 @@ Python re-run `2026-12-20-py-070939`: PASS, $0.19 (one commit with code, test, L
 | **Chosen:** `smsai add <path>...`, run by the runner outside the sandbox | Stages only paths the open attempt's agent may write; refuses `.smsai/`, `.git/`, handoff files, policy-protected paths and no open attempt; logs `agent.staged`. `git add` removed from the generated allow list; cards say `smsai add`. Test: `commit.test.ts` "smsai add" |
 
 Runs `2026-12-20-js-071856` and `-py-071915` never reached the model: `smsai doctor` stopped setup because the three new `add.*` catalog messages had no Lead-card line (the content guard working). The lines were added; the void folders were removed.
+
+## V-R28f probe and default-budget data (2026-12-21)
+
+V-R28f run 1 of 3 (`m0/results/claude-code/2026-12-20-linux-085344`, run by the user): V-R28 yes, V-R28f yes (`runInBackgroundArg: false`, not backgrounded), $0.012 together. Two more runs before the Lead-card line goes in.
+
+Budget token totals from the four passing end-of-M2/M3 smoke runs (Claude Code 2.1.339, haiku, tier small, one-function change). `budgetTokens` adds input, output, cache read and cache write at par.
+
+| Run | Requests | Output | Cache read | Budget tokens | Largest stage |
+|---|---|---|---|---|---|
+| js-064900 | 97 | 62,898 | 4,242,611 | 4,506,496 | qa 1,031,204 |
+| js-071946 | 84 | 47,011 | 3,511,635 | 3,732,734 | lld 877,481 |
+| py-070939 | 76 | 49,039 | 3,349,944 | 3,579,872 | implementation 1,142,053 |
+| py-072003 | 102 | 56,245 | 4,457,054 | 4,719,734 | security-review 1,708,273 |
+
+Not used for defaults yet, for three reasons:
+1. Cache reads are 94% of every total. A budget that counts them at par grows with requests times context, not with cost or work (cache reads are priced at a tenth of input). On a real project with a larger context, the same task would count several times more.
+2. Four runs of one tiny task on one tier: they say nothing about medium or large tiers, and the security stage alone ranged from 0.52M to 1.71M.
+3. The plan asks for figures "from M1 runs"; the pass-rate runs (decision M1-5) are the larger sample.
+Open, for the user: whether `budgetTokens` should weight cache reads (or budgets move to estimated cost), before any default is set. Haiku 5.5 has no price in `templates/pricing.json` (it is priced by prompt length), so a cost budget would not work on it today.

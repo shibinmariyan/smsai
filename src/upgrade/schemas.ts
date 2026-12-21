@@ -1,6 +1,9 @@
 // Schema versions of SMSAI's JSON files and their migrations (plan section 7: "an integer per file type ... the runner migrates
 // forward"; "reads every schema from the oldest still supported up to its own"; "never writes a file in an older format").
 // Every schema is 1 today, so the real migration list is empty; the engine is exercised with an injected registry.
+// Not registered (open): files outside `.smsai/` and the run folder (the approvals file under the SMSAI home, the
+// integrity anchor under the external root), per-attempt handoff records (a type is one fixed path), questions documents
+// (schema in front matter) and user-written rule files (personal-data, secret rules, popular packages: SMSAI never rewrites them).
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
@@ -25,8 +28,11 @@ export const REGISTRY: Registry = {
     { id: "tasks.json", scope: "project", file: "tasks.json", current: 1, oldest: 1 },
     { id: "governance.json", scope: "project", file: "governance.json", current: 1, oldest: 1 },
     { id: "bugs.json", scope: "project", file: "bugs.json", current: 1, oldest: 1 },
+    { id: "facts-confirmed.json", scope: "project", file: "facts-confirmed.json", current: 1, oldest: 1 },
+    { id: "views.json", scope: "project", file: "views.json", current: 1, oldest: 1 },
     { id: "run state", scope: "run", file: "state.json", current: 1, oldest: 1 },
     { id: "run ledger", scope: "run", file: "attempts.json", current: 1, oldest: 1 },
+    { id: "run baseline", scope: "run", file: "baseline.json", current: 1, oldest: 1 },
   ],
   migrations: [],
 };

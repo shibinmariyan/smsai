@@ -48,7 +48,7 @@ test("a run records the SMSAI version and schemas it started with", () => {
   const dir = tempDir("smsai-up-");
   config(dir, "1.2.0", ">=1.2.0,<2");
   const run = startRun(ctxFor(dir, "1.2.0"));
-  assert.deepEqual(ledgerOf(dir, run)["started_with"], { smsai_version: "1.2.0", schemas: { "smsai.json": 1, "generated.lock": 1, "tasks.json": 1, "governance.json": 1, "bugs.json": 1, "run state": 1, "run ledger": 1 } });
+  assert.deepEqual(ledgerOf(dir, run)["started_with"], { smsai_version: "1.2.0", schemas: { "smsai.json": 1, "generated.lock": 1, "tasks.json": 1, "governance.json": 1, "bugs.json": 1, "facts-confirmed.json": 1, "views.json": 1, "run state": 1, "run ledger": 1, "run baseline": 1 } });
 });
 
 test("after a minor upgrade the run continues and its state is migrated at the next runner call", () => {
@@ -101,6 +101,18 @@ test("a file with a newer schema is refused with the version to install", () => 
   assert.equal(r.ok, false);
   assert.equal(r.message.id, "version.refused.schema-newer");
   assert.match(r.message.text, /\.smsai\/tasks\.json has schema 2.*install SMSAI 2\.3\.1 or later/);
+});
+
+test("facts-confirmed.json and views.json are registered: a newer schema in either is refused", () => {
+  for (const file of ["facts-confirmed.json", "views.json"]) {
+    const dir = tempDir("smsai-up-");
+    config(dir, "2.3.1", ">=2.3,<3");
+    writeFileSync(join(dir, ".smsai", file), JSON.stringify({ schema: 2 }));
+    const r = addTask(ctxFor(dir, "2.3.1"), "anything");
+    assert.equal(r.ok, false, file);
+    assert.equal(r.message.id, "version.refused.schema-newer", file);
+    assert.match(r.message.text, new RegExp(`\\.smsai/${file.replace(".", "\\.")} has schema 2`));
+  }
 });
 
 test("a newer package without `smsai upgrade` makes the runner refuse and say why; a patch step does not", () => {
