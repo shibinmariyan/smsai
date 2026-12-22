@@ -65,7 +65,9 @@ test("R41: check runs with a cleared environment and no shell", async () => {
   });
   delete process.env["SMSAI_TEST_SECRET"];
   const env = JSON.parse(readFileSync(res.record.outputPath, "utf8").trim().split("\n").at(-1)!);
-  assert.deepEqual(Object.keys(env).filter((k) => !["PATH", "HOME", "LANG", "CI", "PWD", "SHLVL", "_", "OLDPWD"].includes(k)), []);
+  // macOS adds __CF_USER_TEXT_ENCODING (the user id and text encoding, not a secret) to every process it starts.
+  const osAdded = process.platform === "darwin" ? ["__CF_USER_TEXT_ENCODING"] : [];
+  assert.deepEqual(Object.keys(env).filter((k) => ![...osAdded, "PATH", "HOME", "LANG", "CI", "PWD", "SHLVL", "_", "OLDPWD"].includes(k)), []);
   assert.equal(env.HOME, "/nonexistent-home");
   assert.equal(env.SMSAI_TEST_SECRET, undefined);
   assert.throws(() => toArgv("npm test | tee out"), CheckError);

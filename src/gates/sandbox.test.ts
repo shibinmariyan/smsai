@@ -135,3 +135,57 @@ console.log(JSON.stringify(r));
     p.done();
   }
 });
+
+const seatbeltWorks = process.platform === "darwin" && spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "--", "/usr/bin/true"], { stdio: "ignore" }).status === 0;
+
+test("a real check in sandbox-exec (macOS): the project is writable, protected paths, secrets, the home and the network are not", { skip: seatbeltWorks ? false : "sandbox-exec cannot run here" }, async () => {
+  const p = project();
+  const server = createServer((s) => s.end("hi"));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const port = (server.address() as { port: number }).port;
+  // The temp folders (/private/tmp, /private/var/folders) stay writable on macOS, so "outside" is the folder the suite
+  // runs in, which is neither the project nor a temp folder.
+  const outside = join(process.cwd(), `.smsai-sbx-outside-${process.pid}`);
+  const homeFile = join(p.root, "..", "home-secret");
+  writeFileSync(homeFile, "home secret");
+  writeFileSync(join(p.root, "src", "probe.mjs"), `
+import { writeFileSync, readFileSync } from "node:fs";
+import { connect } from "node:net";
+const r = {};
+const tryIt = (k, f) => { try { r[k] = f(); } catch (e) { r[k] = "ERR " + e.code; } };
+tryIt("projectWrite", () => (writeFileSync("src/new.js", "1"), "ok"));
+tryIt("gitWrite", () => (writeFileSync(".git/hooks/pre-commit", "evil"), "ok"));
+tryIt("smsaiWrite", () => (writeFileSync(".smsai/policy.json", "{}x"), "ok"));
+tryIt("envRead", () => readFileSync(".env", "utf8"));
+tryIt("exampleRead", () => readFileSync(".env.example", "utf8"));
+tryIt("outsideWrite", () => (writeFileSync(${JSON.stringify(outside)}, "x"), "ok"));
+tryIt("homeRead", () => readFileSync(${JSON.stringify(homeFile)}, "utf8"));
+tryIt("checkHomeWrite", () => (writeFileSync(process.env.HOME + "/cache", "1"), "ok"));
+r.net = await new Promise((res) => { const s = connect(${port}, "127.0.0.1"); s.on("data", () => { res("connected"); s.destroy(); }); s.on("error", (e) => res("ERR " + e.code)); });
+console.log(JSON.stringify(r));
+`);
+  try {
+    const spec = sandboxSpec({ root: p.root, home: p.home, readOnlyGlobs: [".git", ".git/**", ".smsai", ".smsai/**"], network: false });
+    // The base folder stands in for the real home: unreadable, except the project and the check home.
+    const res = await runCheck({ projectDir: p.root, runDir: join(p.root, ".smsai/runs/r1"), id: "chk-001", command: [process.execPath, "src/probe.mjs"], home: p.home, sandbox: spec, sandboxDeps: { realHome: join(p.root, ".."), pathVar: process.env["PATH"] ?? "" }, stamp: {} });
+    assert.equal(res.record.sandbox?.level, "sandboxed", JSON.stringify(res.record));
+    assert.equal(res.record.exitCode, 0, res.tail);
+    const r = JSON.parse(res.tail.trim().split("\n").at(-1)!) as Record<string, string>;
+    assert.equal(r["projectWrite"], "ok");
+    assert.match(r["gitWrite"]!, /^ERR (EACCES|EPERM)/);
+    assert.match(r["smsaiWrite"]!, /^ERR (EACCES|EPERM)/);
+    assert.match(r["envRead"]!, /^ERR (EACCES|EPERM)/);
+    assert.equal(r["exampleRead"], "TOKEN=");
+    assert.match(r["outsideWrite"]!, /^ERR (EACCES|EPERM)/);
+    assert.ok(!existsSync(outside));
+    assert.match(r["homeRead"]!, /^ERR (EACCES|EPERM)/);
+    assert.equal(r["checkHomeWrite"], "ok");
+    assert.match(r["net"]!, /^ERR/);
+    assert.equal(readFileSync(join(p.root, ".git/HEAD"), "utf8"), "ref: refs/heads/main\n");
+    assert.ok(existsSync(res.recordPath));
+  } finally {
+    server.close();
+    rmSync(outside, { force: true });
+    p.done();
+  }
+});

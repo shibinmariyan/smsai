@@ -4,7 +4,7 @@
 // 2026-12-21: pinned at approval (project requests) and at run start (every layer); a change refuses the gate until the user
 // accepts it (`smsai approve check-scripts`) or approves the request again.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
 import { checkCommandAllow } from "../policy/check.ts";
@@ -85,7 +85,11 @@ export function scriptTargets(projectDir: string, command: string): ScriptTarget
     return t ? [t] : [];
   }
   if (prog === "make") {
-    const f = MAKEFILES.find((m) => existsSync(join(projectDir, m)));
+    // Match the folder's real names, not existsSync: on a case-insensitive file system (macOS, Windows) "makefile"
+    // exists when the file is "Makefile", and the recorded path must be the one git and the path checks see.
+    let names: Set<string>;
+    try { names = new Set(readdirSync(projectDir)); } catch { names = new Set(); }
+    const f = MAKEFILES.find((m) => names.has(m));
     const t = f ? fileTarget(projectDir, f) : null;
     return t ? [t] : [];
   }
