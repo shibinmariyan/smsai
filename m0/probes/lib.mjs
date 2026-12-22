@@ -124,13 +124,18 @@ export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn, idleMs, 
       if (killOn && !killedEarly && killOn(stdout)) { killedEarly = true; killGroup(); }
     });
     child.stderr.on("data", (d) => (stderr += d));
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
     }, timeoutMs);
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       if (idleTimer) clearInterval(idleTimer);
-      resolvePromise({ code, signal, stdout, stderr, killedEarly, idled, timedOut: signal === "SIGKILL" && !killedEarly && !idled });
+      // `killedOutside`: a signal the harness never sent (the kernel's out-of-memory killer, smoke 181437 and 182249), or
+      // an exit 137 from a memory-capped scope; never reported as a timeout.
+      const killedOutside = !timedOut && !killedEarly && !idled && (signal === "SIGKILL" || code === 137);
+      resolvePromise({ code, signal, stdout, stderr, killedEarly, idled, timedOut, killedOutside });
     });
   });
 }

@@ -83,8 +83,12 @@ test("G3 committed mode: runs, plans and the runner's records are ignored by a g
   fx.write(".smsai/plans/abc.md", "plan\n");
   fx.write(".smsai/runs/R-1/state.json", "{}\n");
   fx.write(".smsai/tasks.json", "[]\n");
+  // what a user was shown and the per-clone id counter (smoke 182812 left these untracked)
+  fx.write(".smsai/views.json", "{}\n");
+  fx.write(".smsai/views/abc.md", "view\n");
+  fx.write(".smsai/doc-counters.json", "{}\n");
   const st = git(fx.dir, "status", "--porcelain", "-uall");
-  for (const hidden of [".smsai/plans/", ".smsai/runs/", ".smsai/tasks.json"]) assert.ok(!st.includes(hidden), `${hidden} shown: ${st}`);
+  for (const hidden of [".smsai/plans/", ".smsai/runs/", ".smsai/tasks.json", ".smsai/views.json", ".smsai/views/", ".smsai/doc-counters.json"]) assert.ok(!st.includes(hidden), `${hidden} shown: ${st}`);
   assert.ok(st.includes(".smsai/smsai.json"), "the committed config is visible");
   assert.ok(st.includes(".smsai/.gitignore"));
   const d0 = await fx.cli("doctor");
@@ -97,7 +101,7 @@ test("G3 committed mode: runs, plans and the runner's records are ignored by a g
   assert.equal((await fx.cli("doctor")).code, 0);
   // uninstall: runner records the user made are not SMSAI's files; remove them first as the run would at accept
   const { rmSync } = await import("node:fs");
-  for (const p of [".smsai/plans", ".smsai/runs", ".smsai/tasks.json"]) rmSync(join(fx.dir, p), { recursive: true });
+  for (const p of [".smsai/plans", ".smsai/runs", ".smsai/tasks.json", ".smsai/views.json", ".smsai/views", ".smsai/doc-counters.json"]) rmSync(join(fx.dir, p), { recursive: true });
   assert.equal((await fx.cli("uninstall")).code, 0);
   assert.deepEqual(snapshot(fx.dir), before);
   assert.equal(git(fx.dir, "status", "--porcelain"), statusBefore);

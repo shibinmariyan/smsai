@@ -66,11 +66,26 @@ const host = {
     // A free model's call can hang with no output (smoke 095858: a reasoning step open for 30 minutes); twelve quiet
     // minutes end the turn, and lib.mjs resumes the session. A sub-agent's steps do not reach the parent's stream, so
     // the last step time in OpenCode's own database counts as activity too.
-    const r = await run("opencode", args, { cwd: fx.repo, env, timeoutMs: 45 * 60_000, idleMs: 12 * 60_000, activity: () => lastStep(env) });
+    // OpenCode 1.18.34's memory can run away during a model stream (12 to 22 GB within minutes; six kernel OOM kills on
+    // 2026-12-22, two of which also killed the user's browsers). Where a user systemd is available the host runs in a
+    // scope capped at SMSAI_SMOKE_MEM (default 6G), so only OpenCode dies.
+    // systemd-run needs the user bus; OpenCode itself still gets the harness's scrubbed environment (env -u).
+    const BUS = ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"];
+    const [cmd, cmdArgs, runEnv] = MEM_CAP
+      ? ["systemd-run", ["--user", "--scope", "-q", "-p", `MemoryMax=${MEM_CAP}`, "-p", "MemorySwapMax=0", "env", ...BUS.flatMap((k) => (k in env ? [] : ["-u", k])), "opencode", ...args],
+         { ...env, ...Object.fromEntries(BUS.filter((k) => process.env[k] && !(k in env)).map((k) => [k, process.env[k]])) }]
+      : ["opencode", args, env];
+    const r = await run(cmd, cmdArgs, { cwd: fx.repo, env: runEnv, timeoutMs: 45 * 60_000, idleMs: 12 * 60_000, activity: () => lastStep(env) });
     const p = parse(r.stdout);
-    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut, idled: r.idled };
+    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut, idled: r.idled, killedOutside: r.killedOutside };
   },
 };
+
+const MEM_CAP = (() => {
+  const want = process.env.SMSAI_SMOKE_MEM ?? "6G";
+  if (want === "off") return null;
+  return spawnSync("systemd-run", ["--user", "--scope", "-q", "true"], { stdio: "ignore" }).status === 0 ? want : null;
+})();
 
 await runSmoke(host, {
   sample: values.sample, model: values.model, turns: Number(values.turns), keep: values.keep,
