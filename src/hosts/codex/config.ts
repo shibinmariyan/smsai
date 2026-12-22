@@ -15,7 +15,7 @@
 //  - top-level keys before any table (H-27 note).
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { PROTECTED_AREAS } from "../../policy/core-protections.ts";
 import { HOME_SECRETS, SECRET_FILES, type PathPolicy } from "../claude-code/settings.ts";
 import { MACHINE_TOKENS } from "../../setup/machine.ts";
@@ -68,8 +68,14 @@ function firstMissing(p: string, exists: Exists): string {
 export function profileEntries(pp: PathPolicy, exists: Exists = () => true, codexAuth = "~/.codex/auth.json"): Array<[string, "none" | "read"]> {
   const out = new Map<string, "none" | "read">();
   const simple = (p: string): boolean => !/[?[\]{}]/.test(p) && !parentOf(p).includes("*");
+  // A "none" entry for a path that does not exist is left out: Codex's sandbox creates an empty placeholder to mount
+  // over it, in the project or the home (smoke 2026-12-22-codex-js-211818: five empty `.env*` files appeared in the
+  // project and the run start refused the dirty tree). A secret file created later makes this config differ from a
+  // fresh render, so `doctor` and the run start stop (config-changed) until `smsai sync` adds the entry.
+  // A name pattern (`credentials*.json`) needs only its folder.
   const none = (p: string): void => {
-    if (!simple(p) || (parentOf(p) && !exists(parentOf(p)))) return;
+    if (!simple(p)) return;
+    if (basename(p).includes("*") ? parentOf(p) !== "" && !exists(parentOf(p)) : !exists(p)) return;
     out.set(p, "none");
   };
   for (const h of HOME_SECRETS) none(h.replace(/\/\*\*$/, ""));

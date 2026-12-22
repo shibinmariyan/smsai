@@ -17,9 +17,13 @@ const PP = { protected: ["legal"], forbidden: ["deep/secret-dir/**"], readDenied
 const P = MACHINE_TOKENS.project;
 
 test("profile entries: secrets by name, protected paths read-only, nothing under a missing folder that would stop Codex's sandbox", () => {
-  const present = new Set(["~", "~/.ssh", "config", "deep", ".github"]);
+  const present = new Set(["~", "~/.ssh", "config", "deep", ".github", ".env", "vault"]);
   const e = new Map(profileEntries(PP, (r) => present.has(r)));
   assert.equal(e.get("~/.ssh"), "none");
+  // a secret path that does not exist is left out: Codex's sandbox would create an empty placeholder for it
+  // (smoke 211818: five empty .env* files in the project, and the run start refused the dirty tree)
+  assert.equal(e.get(`${P}/.env.local`), undefined, "missing .env.local: left out");
+  assert.equal(e.get("~/.aws"), undefined, "missing ~/.aws: left out, so nothing is created in the home");
   assert.equal(e.get("~/.claude/.credentials.json"), undefined, "its folder is missing: left out");
   assert.equal(e.get(`${P}/.env`), "none");
   assert.equal(e.get(`${P}/config/credentials*.json`), "none");
@@ -90,6 +94,16 @@ test("setup for Codex: a machine config hidden from git, roles without the Lead,
   must(await fx.cli("sync"));
   assert.equal(readFileSync(join(fx.dir, ".codex/config.toml"), "utf8"), cfg);
   assert.match((await fx.cli("doctor")).out, /doctor \(codex: partly enforced\)/);
+  // A secret file created after setup is not hidden yet: the doctor (and so the run start) stops until sync adds it.
+  assert.ok(!readFileSync(join(fx.dir, ".codex/config.toml"), "utf8").includes('/.env.local" = "none"'));
+  writeFileSync(join(fx.dir, ".env.local"), "TOKEN=x\n");
+  assert.match((await fx.cli("doctor")).out, /config-changed/);
+  assert.ok(runStartRefusal({ out() {}, err() {}, env: fx.env }, fx.dir)?.problems.some((p) => p.code === "config-changed"));
+  must(await fx.cli("sync"));
+  assert.ok(readFileSync(join(fx.dir, ".codex/config.toml"), "utf8").includes('/.env.local" = "none"'));
+  assert.match((await fx.cli("doctor")).out, /doctor \(codex: partly enforced\)/);
+  rmSync(join(fx.dir, ".env.local"));
+  must(await fx.cli("sync"));
   // Uninstall removes the machine file and the exclude line.
   must(await fx.cli("uninstall"));
   assert.ok(!existsSync(join(fx.dir, ".codex/config.toml")));

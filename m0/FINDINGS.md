@@ -71,7 +71,7 @@ for a file under a `"none"` glob crashed the sandbox (bwrap mount error). Found 
 debug prompt-input`, no model): an entry whose PARENT folder is missing also stops the sandbox ("bwrap: Can't bind
 mount ... .github: No such file or directory" for a `.github/workflows` entry with no `.github`), and Codex will not
 even load `AGENTS.md`. A missing file in a folder that exists is fine. The adapter moves such a "read" entry up to the
-first missing folder and leaves out a "none" entry under a missing folder.
+first missing folder and leaves out a "none" entry under a missing folder. Found 2026-12-23 on Codex 0.179.0 (smoke `2026-12-22-codex-js-211818`, then `codex sandbox -P smsai`, no model): a "none" entry for a MISSING file makes Codex create an empty read-only placeholder for it in the real project while each sandboxed command runs (five `.env*` files appeared on disk). Codex removes them when the command exits, but a session that ends abruptly leaves them, and the runner sees them meanwhile: the smoke's run start refused the dirty tree. The adapter now leaves out a "none" entry for any path that does not exist (a name pattern needs only its folder); a secret file created later makes the config differ from a fresh render, so `doctor` and the run start stop (config-changed) until `smsai sync`. Checked with the fix: nothing appears on disk.
 
 Setup facts: Codex will not set up its sandbox with `CODEX_HOME` under `/tmp`; with the network off, a command's
 output is lost when stdout is a pipe (files work). Accepted keys: `approval_policy` (`never`, `on-request`;
