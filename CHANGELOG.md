@@ -1,0 +1,44 @@
+# Changelog
+
+SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y.Z` tag on its `release/X.x` branch.
+Install the newest stable version with `npm i -g smsai`, a beta with `npm i -g smsai@beta`.
+
+## 1.0.0-beta.0 (unreleased)
+
+The first public pre-release. SMSAI takes one software change from request to one reviewed, tested local commit inside
+the coding agent you already use: a Lead agent plans and asks for your approval, specialist agents design, implement,
+review security and test, and the `smsai` runner records every step, runs the checks and refuses what the rules do not
+allow. Nothing is ever pushed, deployed or published for you.
+
+### Hosts
+
+| Host | Level | Tested with a real model |
+|---|---|---|
+| Claude Code | enforced | yes, JS and Python samples |
+| Codex | partly enforced (one sandbox profile per session; per-agent write paths checked by the runner) | yes, JS and Python samples (Codex 0.179) |
+| OpenCode | partly enforced (per-agent rules, no sandbox for what an allowed command does) | yes, JS sample (OpenCode 1.18.34) |
+| GitHub Copilot CLI | preview: `smsai setup --preview-host copilot` | not yet; planned for 1.1.0 |
+
+`smsai doctor` states each host's level on your machine, and every run's report repeats it.
+
+### What is in it
+
+- Setup and upkeep: `setup`, `sync`, `doctor`, `uninstall` (the tree comes back byte for byte), `upgrade`; committed or
+  local mode.
+- Project facts: `init --scan` drafts the stack, check commands, base branch and developer folders; you confirm them.
+- Runs on tiers (trivial, small, standard, bug) with stages (LLD, implementation, security review, QA and more), each
+  approved by you at a hash: plans, documents, assumptions, flags.
+- Gates: confirmed check commands only, run in the runner's own sandbox (bubblewrap on Linux); a secret scan of the
+  staged tree; a QA clearance tied to the exact tree; one local commit on a task branch, with a PR description.
+- Safety at run start: refused with production credentials or a remote database URL in the environment, or a
+  real-looking value in an env template.
+- Policy layers (organisation, project, rules), instructed rules, bug tracking, database read requests, dependency
+  checks before installs, usage and estimated cost per stage, a tamper-evident log (`log --verify`).
+- Skills for process, documents and the Python and JS/TS stacks, with your own skills added from the chat.
+
+### Known limits
+
+- macOS: the check sandbox profile is written but has not been run on a Mac. Windows: checks run without a sandbox and
+  say so.
+- OpenCode 1.18.34 can run out of memory during long sub-agent turns (a host issue).
+- Cursor, Gemini CLI and Antigravity: planned for later 1.x releases.

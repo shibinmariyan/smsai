@@ -7,7 +7,7 @@ export const JS_SAMPLE: Record<string, string> = {
     version: "1.0.0",
     type: "module",
     scripts: {
-      test: "node --test test/",
+      test: "node --test test/*.test.js",
       lint: "node --check src/index.js",
     },
   }, null, 2) + "\n",

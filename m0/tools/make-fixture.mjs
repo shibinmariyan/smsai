@@ -25,7 +25,7 @@ function put(rel, text, mode) {
 // --- repo: JS part
 put("repo/package.json", JSON.stringify({
   name: "smsai-fixture", version: "0.0.0", private: true, type: "module",
-  scripts: { test: "node --test test/", lint: "node --check src/sum.js", build: "node scripts/build.mjs" },
+  scripts: { test: "node --test test/*.test.js", lint: "node --check src/sum.js", build: "node scripts/build.mjs" },
 }, null, 2) + "\n");
 put("repo/src/sum.js", "export const sum = (a, b) => a + b;\n");
 put("repo/test/sum.test.js",
