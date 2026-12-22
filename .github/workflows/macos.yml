@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+  push:
+    branches: ["ci/macos"]   # on demand before the file is on main: git push -f origin dev:ci/macos
 permissions:
   contents: read
 jobs:
@@ -14,7 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dev
+          # the nightly run tests dev; a push or a dispatch tests the ref it was started on
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
