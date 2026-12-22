@@ -30,6 +30,13 @@ test("a card number needs a passing Luhn check, a card length and no identical d
   assert.equal(scanPersonalLines("a.txt", lines("4111111111111111")).length, 1);
 });
 
+test("a millisecond timestamp is not taken for a card, though it passes Luhn; a 13-digit card of another shape still is", () => {
+  assert.equal(luhnValid("1734567890127"), true);
+  assert.deepEqual(scanPersonalLines("a.txt", lines(`"created_at": 1734567890127`)), []);
+  assert.equal(luhnValid("4222222222222"), true);
+  assert.deepEqual(scanPersonalLines("a.txt", lines("card 4222222222222")).map((f) => f.kind), ["card"]);
+});
+
 test("things that look like addresses but are not people are left alone", () => {
   assert.deepEqual(scanPersonalLines("a.txt", lines("git clone git@github.com:org/repo.git", 'import "@types/node"', "![x](icon@2x.png)", "version 1.2.3.4")), []);
 });

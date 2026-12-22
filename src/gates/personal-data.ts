@@ -73,6 +73,9 @@ function cardCandidate(raw: string): boolean {
   const d = digitsOf(raw);
   if (d.length < 13 || d.length > 19) return false;
   if (/^(\d)\1+$/.test(d)) return false; // 0000 0000 0000 0000 passes Luhn and is nobody's card
+  // A millisecond timestamp (13 digits from 1, unseparated: 2001-09 to 2033-05) is not taken for a card (decision 2026-12-22):
+  // about 1 in 10 pass Luhn, and they are common in code and fixtures. A card printed in groups is still checked.
+  if (raw === d && d.length === 13 && d[0] === "1") return false;
   // Separators only between groups of two or more digits, as printed: "4111 1111 1111 1111", not "1 2 3 4 ...".
   if (/[ -]/.test(raw) && !/^\d{2,}(?:[ -]\d{2,})+$/.test(raw)) return false;
   return luhnValid(d);

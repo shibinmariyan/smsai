@@ -154,7 +154,7 @@ Code: `src/gates/personal-data.ts`, `src/run/personal.ts`; `src/upgrade/` (`semv
 |---|---|---|
 | Class | A warning, never a refusal: no finding fails a gate, a commit or a handoff | Plan: "also warns, without blocking" |
 | Shapes | E-mail addresses; phone numbers (`+` international form of 8 to 15 digits, and `ddd-ddd-dddd` / `(ddd) ddd-dddd`); card numbers (13 to 19 digits, optional single space or dash between groups of two or more digits, Luhn-valid); national ids from `.smsai/personal-data.json` | Plan names these four. The exact regexes are a choice |
-| Card extras | All-identical digit strings are not flagged | Choice: they pass Luhn and are never a card. Open: about 1 in 10 random 13-digit-plus numbers (millisecond timestamps, ids) also pass Luhn, and the plan asks for nothing more, so they warn |
+| Card extras | All-identical digit strings are not flagged | Choice: they pass Luhn and are never a card. About 1 in 10 random 13-digit-plus numbers also pass Luhn. 2026-12-22 (user decision): an unseparated 13-digit number starting with 1 (a millisecond timestamp, 2001-09 to 2033-05) is not a card; a prefix table of card networks was rejected (a list to maintain, written from memory). Other long ids still warn |
 | Not people | `git@host`, `ssh@`, and addresses whose last label is a file extension (`icon@2x.png`) are skipped | Choice: cuts the commonest false warnings; no domain exemption (`example.com` still warns, because the plan's own test seeds a fake address) |
 | National ids | `.smsai/personal-data.json` `{schema:1, national_ids:[{id, pattern, reason}]}`, same caps as secret rules (200 chars, 20 formats, no nested repetition, no empty match). A bad file gives no formats and is not fatal | Plan: "national id formats the project configures"; no file shape given. A warning class does not stop on a bad file, unlike the secret rules |
 | Output | File, line and kind only. No hash either: a hash of an e-mail address can be guessed | Plan: "giving file and line only" |
@@ -191,7 +191,7 @@ What existed: `smsai.json` has `schema`, `smsai_version` and `requires` (setup w
 | Teammates | A teammate on an older SMSAI gets `version.refused.requires` ("needs SMSAI >=2.3, you have 2.2.4"); `requires` is in the committed `smsai.json` | Plan: "the plan's mechanism" |
 | Open | `smsai doctor` reports version problems since the next wave (below). Still open: `smsai approve` and the other runner commands on a stopped major run are refused (only abort passes); `smsai upgrade --json` prints the same view | To decide |
 
-| Review | Open after R5/R10: personal data warning at `smsai commit`, `requires_smsai` in the loaders and `doctor` version problems are done in the next wave (below); timestamps of 13+ digits can pass Luhn and warn (still open) | Next wave |
+| Review | Open after R5/R10: personal data warning at `smsai commit`, `requires_smsai` in the loaders and `doctor` version problems are done in the next wave (below); millisecond timestamps are skipped (2026-12-22); other long ids can still pass Luhn and warn | Next wave |
 
 ## Gap fixes B
 
@@ -375,7 +375,7 @@ Still open at M3 exit, none of which changes code already built:
 1. V-R28: a host-backgrounded sub-agent costs one Lead request. Needs its own probe (whether a card line keeps sub-agents in the foreground).
 2. Pass-rate runs (working rule 6): before 2.0.0, by decision M1-5.
 3. Default budgets: "from M1 runs (not guessed)"; no figures yet. Until set, nothing is enforced and the report says so.
-4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, ~~the check-command script hash~~ (done 2026-12-22), schema registry for the approvals file, the integrity anchor and handoff records (the fixed-path runner files are registered: 2026-12-21).
+4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, ~~Luhn false positives on millisecond timestamps~~ (done 2026-12-22), `approval-view upgrade`, ~~the check-command script hash~~ (done 2026-12-22), schema registry for the approvals file, the integrity anchor and handoff records (the fixed-path runner files are registered: 2026-12-21).
 
 Python re-run `2026-12-20-py-070939`: PASS, $0.19 (one commit with code, test, LLD, IMPL, SEC and QA; chain intact). One deviation: Developer 1's `git add` failed in the sandbox (`.git/index.lock`: read-only file system), and it asked the user to stage. The M1 fix that allowed `git add` (GIT_ALLOWED) never worked inside the sandbox; earlier passes relied on the runner's own staging.
 
