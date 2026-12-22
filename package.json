@@ -3,6 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "description": "A local-first team of AI agents: one change from request to one reviewed, tested local commit.",
+  "keywords": [
+    "ai",
+    "ai-agents",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "opencode",
+    "code-review",
+    "security-review",
+    "cli",
+    "developer-tools"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "bin": {

@@ -12,6 +12,21 @@ pushed, deployed or published for you.
 > Codex and OpenCode; the stable `1.0.0` comes next. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
 > has been verified to do is in [`m0/FINDINGS.md`](https://github.com/shibinmariyan/smsai/blob/dev/m0/FINDINGS.md) (on the `dev` branch); the full plan is in [`plan.md`](https://github.com/shibinmariyan/smsai/blob/dev/plan.md).
 
+## What SMSAI adds to your coding agent
+
+| | Your host alone | With SMSAI |
+|---|---|---|
+| Plan | When you ask for one | Always first, with a size tier; you approve it in your terminal, tied to a hash of the plan |
+| Roles | One agent, or subagents you define | Lead, Analyst, Architect, Developers, Security Reviewer, QA Engineer and others, each limited to its own paths |
+| Security review | When you ask for one | On every task above the trivial tier |
+| Tests | When the model runs them | Your confirmed check commands, run by the runner in a cleared environment |
+| Commit | Whenever the model commits | One commit on a task branch, after QA clears that exact tree |
+| Push, deploy, publish | If your rules allow it | Never by an agent |
+| Record | The chat transcript | Every step and decision, hash-chained (`smsai log --verify`) |
+
+The cost is more model calls per change (more stages; not yet measured), and a few minutes of setup. For one-line
+fixes and exploration, use your host alone. How strongly each host holds these rules is in the table below.
+
 ## Hosts
 
 | Host | Enforcement | Verified so far |

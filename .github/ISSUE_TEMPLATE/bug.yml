@@ -1,0 +1,33 @@
+name: Bug report
+description: SMSAI did something wrong, refused something it should allow, or allowed something it should refuse.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not paste secrets, tokens, `.env` contents or client code.** Redact paths and names
+        you do not want public.
+  - type: input
+    id: version
+    attributes: { label: SMSAI version, description: "`smsai --version`", placeholder: 1.0.0-beta.2 }
+    validations: { required: true }
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      options: [Claude Code, Codex, OpenCode, GitHub Copilot CLI (preview), Not host-specific]
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes: { label: Host version, OS and Node version, placeholder: "Claude Code 2.1.339, Ubuntu 24.04, Node 26.1" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What you asked for, what you expected and what SMSAI did. }
+    validations: { required: true }
+  - type: textarea
+    id: doctor
+    attributes: { label: "`smsai doctor` output", render: text }
+  - type: textarea
+    id: log
+    attributes: { label: Relevant `smsai log` or run report lines (redacted), render: text }

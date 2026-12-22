@@ -20,7 +20,7 @@ import { parseArgs } from "node:util";
 export const PRODUCT = [
   /^src\//,
   /^templates\//,
-  /^\.github\/workflows\//,
+  /^\.github\/(workflows|ISSUE_TEMPLATE)\//,   // issue templates show only from the default branch (main)
   /^(README\.md|LICENSE|CHANGELOG\.md|package\.json|package-lock\.json|tsconfig\.json|tsconfig\.build\.json|\.gitignore)$/,
 ];
 const REPO_URL = "https://github.com/shibinmariyan/smsai";

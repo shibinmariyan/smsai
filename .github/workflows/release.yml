@@ -73,5 +73,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          npm pack
-          gh release upload "$TAG" "smsai-$VERSION.tgz"
+          # npm pack prints the file name last (a scoped package packs as smsai-cli-<version>.tgz)
+          file=$(npm pack --silent | tail -n 1)
+          gh release upload "$TAG" "$file"
