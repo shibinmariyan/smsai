@@ -11,6 +11,9 @@ import { readClaudeCodeUsage } from "../usage/claude-code.ts";
 import { claudeCodeAdapter, CLAUDE_CODE, developerWrites } from "./claude-code/adapter.ts";
 import { claudeCodeSettings } from "./claude-code/settings.ts";
 import { checkClaudeCodeSettings, type HostFinding, type SettingsCheckResult } from "./claude-code/settings-check.ts";
+import { OPENCODE, openCodeAdapter, planOpenCode } from "./opencode/adapter.ts";
+import { checkOpenCodeSettings } from "./opencode/settings-check.ts";
+import { readOpenCodeUsage } from "./opencode/usage.ts";
 
 export type { HostFinding, SettingsCheckResult };
 
@@ -57,8 +60,28 @@ const claudeCode: HostSupport = {
   },
 };
 
+const openCode: HostSupport = {
+  id: OPENCODE,
+  title: "OpenCode",
+  adapter: openCodeAdapter,
+  checkSettings: (projectDir) => checkOpenCodeSettings(projectDir),
+  readUsage: (projectDir, options) => readOpenCodeUsage(projectDir, { ...(options?.opencodeDb ? { dbPath: options.opencodeDb } : {}), ...(options?.sessionId ? { sessionId: options.sessionId } : {}) }),
+  doctorNotes(projectDir, lock, team, read) {
+    if (!team) return [];
+    const notes: DoctorNote[] = [];
+    try {
+      const plan = planOpenCode({ projectDir, mode: lock?.mode ?? "committed", read, consentInstructionFile: lock?.blocks.some((b) => b.id === "instructions") ?? false });
+      for (const s of plan.skippedWritable.filter((x) => !/core protection P[46]\b/.test(x.reason))) notes.push({ severity: "note", source: "writes", message: `no edit rule for write path ${s.path}: ${s.reason}` });
+    } catch (e) {
+      notes.push({ severity: "warn", source: "setup", message: (e as Error).message });
+    }
+    notes.push({ severity: "note", source: "sandbox", message: "OpenCode has no sandbox: its rules decide which tool calls run, but an allowed command (tests, the runner) runs with your rights" });
+    return notes;
+  },
+};
+
 /** Every supported host, in the order setup lists them. */
-export const HOSTS: readonly HostSupport[] = [claudeCode];
+export const HOSTS: readonly HostSupport[] = [claudeCode, openCode];
 export const ADAPTERS: HostAdapter[] = HOSTS.map((h) => h.adapter);
 export const DEFAULT_HOST = CLAUDE_CODE;
 

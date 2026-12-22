@@ -93,7 +93,7 @@ export function generateClaudeCode(ctx: HostContext): Desired {
  * (`~/.smsai/org/policy.json`) differs per user, and these settings files are shared or regenerated per project, so its
  * paths stay with the runner, which enforces every layer at handoff and at the commit gate.
  */
-function pathPolicyOf(ctx: HostContext): { protected: string[]; forbidden: string[]; readDenied: string[] } {
+export function pathPolicyOf(ctx: HostContext): { protected: string[]; forbidden: string[]; readDenied: string[] } {
   const parse = (text: string | null, file: string): PolicyFile | null => (text === null ? null : (parseJson(text, file) as PolicyFile));
   const packFile = join(DEFAULT_CONFIG_DIR, "policy.json");
   return policyPathPatterns([

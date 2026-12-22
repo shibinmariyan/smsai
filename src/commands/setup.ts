@@ -251,7 +251,7 @@ export const doctor: Handler = (args, io) => {
   if (values["verify-approvals"]) findings.splice(0, findings.length, ...findings.filter((f) => ["approvals", "documents", "downstream"].includes(f.source)));
   const refused = findings.some((f) => f.severity === "stop");
   // `level` is the weakest host's, so a script that reads it never sees "enforced" while one host is not.
-  const level = levels.length > 0 && levels.every((l) => l.level === "enforced") ? "enforced" : "not enforced";
+  const level = levels.length === 0 || levels.some((l) => l.level === "not enforced") ? "not enforced" : levels.some((l) => l.level === "partly enforced") ? "partly enforced" : "enforced";
   if (values.json) io.out(JSON.stringify({ ok: !refused, level, hosts: levels, findings }, null, 2));
   else {
     io.out(values["verify-approvals"] ? "doctor --verify-approvals" : `doctor (${levels.map((l) => `${l.host}: ${l.level}`).join(", ") || "no host"})`);

@@ -13,7 +13,7 @@ import type { Task } from "./tasks.ts";
 export interface ReportExtras {
   mode: "committed" | "local";
   /** One entry per host the project is set up for. */
-  enforcement: Array<{ host: string; level: "enforced" | "not enforced" | "unknown"; note: string }>;
+  enforcement: Array<{ host: string; level: "enforced" | "partly enforced" | "not enforced" | "unknown"; note: string }>;
   /** Lines already formatted: tokens and an estimated cost, or "not available on this host: <why>". */
   usage: string[];
   /** Still-open entries of the questions register. */
@@ -82,7 +82,12 @@ export function renderReport(i: ReportInput): string {
   const first: string[] = [];
   if (trivial) first.push("trivial: no security review, no QA clearance");
   if (extras.mode === "local") first.push("local-only: setup not reviewed by the team");
-  for (const e of extras.enforcement) if (e.level !== "enforced") first.push(`${e.host}: ${e.level === "unknown" ? "enforcement could not be checked" : "controls are instructions only on this host (not enforced)"}`);
+  for (const e of extras.enforcement) {
+    if (e.level === "enforced") continue;
+    first.push(`${e.host}: ${e.level === "unknown" ? "enforcement could not be checked"
+      : e.level === "partly enforced" ? "partly enforced: the host's rules decide which tool calls run, but it has no sandbox, so an allowed command (tests, the runner) runs with your rights"
+      : "controls are instructions only on this host (not enforced)"}`);
+  }
 
   const changed = new Map<string, string[]>();
   for (const { a, rec } of records) for (const p of rec.changed_paths) (changed.get(p) ?? changed.set(p, []).get(p)!).push(a.stage);

@@ -65,6 +65,8 @@ export interface ReadOptions {
   recordsRoot?: string;
   /** Limit to one session id. */
   sessionId?: string;
+  /** OpenCode's database instead of its default (tests, unusual machines); other hosts ignore it. */
+  opencodeDb?: string;
 }
 
 /** The folder name Claude Code uses for a project path: every non-alphanumeric character becomes "-". */

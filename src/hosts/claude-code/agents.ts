@@ -20,14 +20,14 @@ export function mapTools(tools: readonly string[], agent: string): string[] {
 
 export type ModelMap = Partial<Record<ModelTier, string>>;
 
-/** `.smsai/models.json`: `{"schema":1,"claude-code":{"strong":"...","standard":"...","light":"..."}}`; absent means "host default". */
-export function parseModelMap(text: string | null): ModelMap {
+/** `.smsai/models.json`: `{"schema":1,"<host id>":{"strong":"...","standard":"...","light":"..."}}`; absent means "host default". */
+export function parseModelMap(text: string | null, hostId = "claude-code"): ModelMap {
   if (text === null) return {};
   let v: unknown;
   try { v = JSON.parse(text); } catch (e) { throw new SetupError(`.smsai/models.json: ${(e as Error).message}`); }
-  const host = (v as Record<string, unknown> | null)?.["claude-code"];
+  const host = (v as Record<string, unknown> | null)?.[hostId];
   if (host === undefined) return {};
-  if (typeof host !== "object" || host === null || Array.isArray(host)) throw new SetupError('.smsai/models.json: "claude-code" must be an object');
+  if (typeof host !== "object" || host === null || Array.isArray(host)) throw new SetupError(`.smsai/models.json: "${hostId}" must be an object`);
   const out: ModelMap = {};
   for (const [k, m] of Object.entries(host)) {
     if (!(MODEL_TIERS as readonly string[]).includes(k)) throw new SetupError(`.smsai/models.json: unknown tier "${k}" (use ${MODEL_TIERS.join(", ")})`);

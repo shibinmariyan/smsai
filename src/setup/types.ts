@@ -44,6 +44,12 @@ export interface GeneratedLock {
   blocks: LockBlock[];
   /** Folders SMSAI created, removed on uninstall when empty. Project-relative, or absolute outside the project. */
   dirs: string[];
+  /**
+   * Whether the user agreed to make the Lead the main session (`setup --consent-instructions`), so `sync` keeps it. Absent
+   * in locks written before 2026-12-22: then an instruction block (Claude Code's CLAUDE.md block) stands for the consent.
+   * A host whose consent is not a block (OpenCode's `default_agent`) depends on this field.
+   */
+  consent?: boolean;
 }
 
 export const LOCK_PATH = ".smsai/generated.lock";

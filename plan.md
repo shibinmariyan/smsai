@@ -674,7 +674,7 @@ Host folders (`.claude/`, `.codex/`, `.github/`, `.cursor/`, `.gemini/` and othe
 | H-23 agents and skills from `.smsai/` | no: generated into `.claude/` | partial (roles by `config_file`; skills no) | partial (`{file:}` prompt and `skills.paths` pointers) | — | — |
 | H-24 symbolic links | yes (Linux) | partial (skill folder yes, role file no) | yes (Linux) | — | — |
 | H-25 skill loading | yes (K-01, K-02) | yes | yes | — | — |
-| H-26 local-only settings | yes | yes | yes (`OPENCODE_CONFIG`) | — | — |
+| H-26 local-only settings | yes | yes | yes (`OPENCODE_CONFIG`) | partial: the hook loads from `.github/hooks/`; the sandbox policy only from the user's settings (H-26r/ra/u) | — |
 | H-27 checkpoint at start | yes (new session and after compaction) | yes (after compaction: wording caveat) | yes (new sessions); after compaction hands-on | — | — |
 | H-28 local usage records | yes | yes | yes (`opencode.db`) | partial (premium requests, output tokens; no input tokens) | — |
 | H-29 context size reported | yes (`/context` in `-p`; also from the last call's usage) | yes (`token_count.model_context_window`) | partial (derived; limit from `opencode models`) | — | — |

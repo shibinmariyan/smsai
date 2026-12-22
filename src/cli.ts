@@ -25,8 +25,8 @@ import { upgrade } from "./commands/upgrade.ts";
 import { mcpCommand } from "./commands/mcp.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
-  setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
-  sync [--dry-run]            uninstall [--dry-run]            doctor [--host claude-code]
+  setup [--hosts claude-code,opencode] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
+  sync [--dry-run]            uninstall [--dry-run]            doctor [--host <host>]   (hosts: claude-code, opencode)
   init [--scan]               init --confirm --hash <sha256 of facts.json>
   status                      tasks [add <request>]            task <id> [--event <e> | --merged]
   run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>]    run resume

@@ -25,7 +25,8 @@ export interface HostFinding {
 
 export interface SettingsCheckResult {
   ok: boolean;
-  level: "enforced" | "not enforced";
+  /** "partly enforced": the host's rules hold for tool calls, but it has no sandbox for what an allowed command does (OpenCode, decision V4). */
+  level: "enforced" | "partly enforced" | "not enforced";
   findings: HostFinding[];
   filesRead: string[];
 }

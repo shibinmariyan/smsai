@@ -42,7 +42,9 @@ export function fixture(files: Record<string, string> = {}): Fx {
   for (const [k, v] of Object.entries(files)) write(k, v);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "initial");
-  const env: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME: home, SMSAI_HOME: smsaiHome, SMSAI_USER: "sample-user" };
+  const env: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME: home, SMSAI_HOME: smsaiHome, SMSAI_USER: "sample-user",
+    // A test that sets it keeps the OpenCode check off the real binary (src/hosts/opencode/settings-check.ts).
+    ...(process.env["SMSAI_OPENCODE_BIN"] ? { SMSAI_OPENCODE_BIN: process.env["SMSAI_OPENCODE_BIN"] } : {}) };
   const run = (stdin: string, args: string[]): Promise<{ code: number; out: string; err: string }> =>
     new Promise((resolve) => {
       const p = spawn(process.execPath, [CLI, ...args, ...(args.includes("--project") || args[0] === "check" ? [] : ["--project", dir])].flatMap((a) => a), { env, cwd: dir });

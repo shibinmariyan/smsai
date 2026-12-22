@@ -119,6 +119,7 @@ export function setupProject(o: SetupOptions): SetupResult {
   ];
   const r = reconcile({ root, mode: o.mode, hosts: o.hosts, desired: { ...desired, files }, lock, dryRun: o.dryRun === true, ...(o.overwrite ? { overwrite: o.overwrite } : {}) });
   const ok = !stopped(r.plan.conflicts);
+  if (r.lock) r.lock.consent = o.consentInstructionFile === true;
   if (ok && o.dryRun !== true && r.lock) writeLock(root, r.lock);
   return { plan: r.plan, applied: ok && o.dryRun !== true, lock: r.lock };
 }
@@ -133,7 +134,7 @@ export interface SyncOptions {
 
 function desiredFromDisk(o: SyncOptions, lock: GeneratedLock): { cfg: SmsaiConfig; desired: Desired } {
   const cfg = loadSmsaiConfig(join(o.projectDir, ".smsai", "smsai.json"));
-  const consent = o.consentInstructionFile ?? lock.blocks.some((b) => b.id !== "exclude");
+  const consent = o.consentInstructionFile ?? lock.consent ?? lock.blocks.some((b) => b.id !== "exclude");
   const desired = collect(o.projectDir, o.adapters, cfg.hosts, {
     mode: cfg.mode, read: (rel) => readText(join(o.projectDir, rel)), consentInstructionFile: consent,
   });

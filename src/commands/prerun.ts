@@ -7,7 +7,9 @@ import { hostNotEnforced, orgPolicyLowers } from "../run/start-checks.ts";
 import type { Refusal } from "../run/types.ts";
 import { loadOrgPolicy, type Io } from "./common.ts";
 
-const DECISION_RULES = new Set(["decision-not-asked", "decision-allowed", "bypass-permissions", "settings-missing"]);
+// Claude Code's decision rules, and OpenCode's stops that would let an agent do what the user decides or reach the controls
+// (src/hosts/opencode/settings-check.ts).
+const DECISION_RULES = new Set(["decision-not-asked", "decision-allowed", "bypass-permissions", "settings-missing", "default-allow", "protected-writable", "task-unlimited"]);
 
 /** A refusal when the run must not start, else null. Reads only. */
 export function runStartRefusal(io: Io, projectDir: string): Refusal | null {
