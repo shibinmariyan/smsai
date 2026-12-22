@@ -8,7 +8,7 @@
 // Free models need no login. Evidence: m1/smoke/results/<date>-opencode-<sample>-<time>/.
 import { parseArgs } from "node:util";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { run } from "../../m0/probes/lib.mjs";
@@ -54,6 +54,23 @@ function lastStep(env) {
   try { return Number(conn.prepare("select max(time_updated) as t from part").get()?.t ?? 0); } finally { conn.close(); }
 }
 
+// A provider error OpenCode logged since `since` that resuming will not fix (smoke 190159: the free model's usage limit;
+// OpenCode then waits with no output, and the harness sat through three 12-minute stall limits).
+const FATAL = /usage limit|quota|insufficient|unauthori[sz]ed|invalid api key|billing/i;
+function providerError(env, since) {
+  const dir = join(env.XDG_DATA_HOME ?? join(env.HOME, ".local", "share"), "opencode", "log");
+  if (!existsSync(dir)) return null;
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".log"))) {
+    for (const line of readFileSync(join(dir, f), "utf8").split("\n")) {
+      if (!line.includes("level=ERROR") || !line.includes('message="stream error"')) continue;
+      const at = Date.parse(line.match(/^timestamp=(\S+)/)?.[1] ?? "");
+      const err = line.match(/error\.error="([^"]*)/)?.[1] ?? "";
+      if (at >= since && FATAL.test(err)) return err.split(/(?<=\.)\s/)[0].slice(0, 200);
+    }
+  }
+  return null;
+}
+
 const version = spawnSync("opencode", ["--version"], { encoding: "utf8" }).stdout.trim();
 const host = {
   id: "opencode",
@@ -75,9 +92,11 @@ const host = {
       ? ["systemd-run", ["--user", "--scope", "-q", "-p", `MemoryMax=${MEM_CAP}`, "-p", "MemorySwapMax=0", "env", ...BUS.flatMap((k) => (k in env ? [] : ["-u", k])), "opencode", ...args],
          { ...env, ...Object.fromEntries(BUS.filter((k) => process.env[k] && !(k in env)).map((k) => [k, process.env[k]])) }]
       : ["opencode", args, env];
-    const r = await run(cmd, cmdArgs, { cwd: fx.repo, env: runEnv, timeoutMs: 45 * 60_000, idleMs: 12 * 60_000, activity: () => lastStep(env) });
+    const since = Date.now();
+    const r = await run(cmd, cmdArgs, { cwd: fx.repo, env: runEnv, timeoutMs: 45 * 60_000, idleMs: 12 * 60_000, activity: () => lastStep(env), abortIf: () => providerError(env, since) });
     const p = parse(r.stdout);
-    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut, idled: r.idled, killedOutside: r.killedOutside };
+    const hostError = r.killedEarly ? providerError(env, since) : null;
+    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut, idled: r.idled, killedOutside: r.killedOutside, hostError };
   },
 };
 

@@ -129,8 +129,9 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
         did.push(`$ ${c}\n${res.out.trim()}`);
         if (/^smsai accept T-/.test(c) && res.code === 0) accepted = true;
       }
-      summary.turns.push({ turn: t, cost_usd: r.cost, is_error: r.isError, exit: r.exit, timed_out: r.timedOut, ...(r.idled ? { stalled: true } : {}), ...(r.killedOutside ? { killed_outside: "the host was killed by a signal the harness never sent (out of memory?)" } : {}), denied: r.denied, userCommands: todo, reply: r.reply.slice(0, 1500) });
+      summary.turns.push({ turn: t, cost_usd: r.cost, is_error: r.isError, exit: r.exit, timed_out: r.timedOut, ...(r.idled ? { stalled: true } : {}), ...(r.hostError ? { host_error: r.hostError } : {}), ...(r.killedOutside ? { killed_outside: "the host was killed by a signal the harness never sent (out of memory?)" } : {}), denied: r.denied, userCommands: todo, reply: r.reply.slice(0, 1500) });
       console.log(`turn ${t}: $${(r.cost ?? 0).toFixed(3)}  denied ${r.denied.length}  user ran ${todo.length}${todo.length ? ": " + todo.join(" | ") : ""}`);
+      if (r.hostError) { console.log(`turn ${t}: the host's provider failed (${r.hostError}); stopping, resuming will not help`); summary.hostError = r.hostError; break; }
       if (!sessionId || r.timedOut) break;
       // A stalled model call (no output for the host's idle limit): resume the same session, at most twice in a row.
       if ((r.idled || r.killedOutside) && !did.length) {

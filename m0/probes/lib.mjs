@@ -100,7 +100,7 @@ export function probeEnv(fx, login) {
 }
 
 /** Run the host. `killOn(stdout)` ends the whole process group the first time it returns true (a stand-in for a crash or Ctrl-C). */
-export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn, idleMs, activity }) {
+export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn, idleMs, activity, abortIf }) {
   return new Promise((resolvePromise) => {
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     let stdout = "";
@@ -116,6 +116,10 @@ export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn, idleMs, 
     const idleTimer = idleMs ? setInterval(() => {
       let seen = last;
       try { seen = Math.max(seen, activity?.() ?? 0); } catch { /* no activity source yet */ }
+      // abortIf(): the host recorded an error it will not recover from (a provider's usage limit); end the turn now.
+      let abort = false;
+      try { abort = Boolean(abortIf?.()); } catch { /* no error source yet */ }
+      if (abort) { killedEarly = true; clearInterval(idleTimer); killGroup(); return; }
       if (Date.now() - seen > idleMs) { idled = true; clearInterval(idleTimer); killGroup(); }
     }, Math.min(30_000, idleMs)) : null;
     child.stdout.on("data", (d) => {
