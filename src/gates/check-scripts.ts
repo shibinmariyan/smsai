@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
+import { checkCommandAllow } from "../policy/check.ts";
 import { resolveInside, safeRelative } from "../run/inputs.ts";
 
 /** One script a command runs: a file (`scripts/lint.sh`) or a package.json script (`package.json#scripts.lint`). `sha256` null: it does not exist. */
@@ -138,4 +139,59 @@ export function changedScripts(before: readonly ScriptTarget[], now: readonly Sc
   const a = new Map(before.map((t) => [t.path, t.sha256]));
   const b = new Map(now.map((t) => [t.path, t.sha256]));
   return [...new Set([...a.keys(), ...b.keys()])].filter((p) => a.get(p) !== b.get(p)).sort();
+}
+
+// ---- the core protections on the script text (plan item 10: "the command, and ... the script files it runs, is checked
+// against the core protection deny rules") ---------------------------------------------------------------------------
+
+export interface ScriptProtectionIssue { path: string; segment: string; message: string }
+
+/** Commands of a shell text, one per entry: split at `&&`, `||`, `;`, `|` and line ends, plus what `$(...)` and backticks run. Comment lines are dropped. */
+export function shellSegments(text: string): string[] {
+  const lines = text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
+  const body = lines.join("\n");
+  const inner = [...body.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? "");
+  return [body, ...inner]
+    .flatMap((t) => t.split(/&&|\|\||;|\||\n/))
+    .map((s) => s.replace(/\$\(([^()]*)\)|`([^`]*)`/g, " ").replace(/^[\s(){}!]+|[\s(){}]+$/g, "").trim())
+    .filter((s) => s.length > 0 && !/^(then|else|fi|do|done|esac)$/.test(s));
+}
+
+const SHELL_FILE = /\.(sh|bash|zsh)$/;
+
+/** The text of each script a command runs that is a command line: package.json scripts and shell script files. */
+function scriptTexts(projectDir: string, command: string): Array<{ path: string; text: string }> {
+  const out: Array<{ path: string; text: string }> = [];
+  const scripts = packageScripts(projectDir) ?? {};
+  for (const t of scriptTargets(projectDir, command)) {
+    if (t.sha256 === null) continue;
+    const m = /^package\.json#scripts\.(.+)$/.exec(t.path);
+    if (m) {
+      const v = scripts[m[1]!];
+      if (typeof v === "string") out.push({ path: t.path, text: v });
+      continue;
+    }
+    const real = resolveInside(projectDir, t.path);
+    if (!real) continue;
+    const text = readFileSync(real, "utf8");
+    if (SHELL_FILE.test(t.path) || /^#!.*\b(ba|z)?sh\b/.test(text)) out.push({ path: t.path, text });
+  }
+  return out;
+}
+
+/**
+ * Each command in the scripts that the core protections refuse (`core-protection-*` rules only: chains and pipes are how
+ * scripts are written, so the rules for standing allows do not apply). Empty when there is nothing to refuse.
+ */
+export function scriptProtectionIssues(projectDir: string, command: string): ScriptProtectionIssue[] {
+  const out: ScriptProtectionIssue[] = [];
+  for (const s of scriptTexts(projectDir, command)) {
+    for (const segment of shellSegments(s.text)) {
+      // `set` with options only (`set -euo pipefail`) sets shell options; plain `set` prints every variable and stays refused.
+      if (/^set(\s+[-+][A-Za-z]+(\s+[a-z]+)?)+$/.test(segment)) continue;
+      const hit = checkCommandAllow(segment).find((i) => i.rule.startsWith("core-protection-"));
+      if (hit) out.push({ path: s.path, segment: segment.slice(0, 120), message: hit.message });
+    }
+  }
+  return out;
 }

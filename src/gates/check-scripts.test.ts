@@ -10,7 +10,7 @@ import { tempDir } from "../test-support/tmp.ts";
 import { runDirOf, type CheckScriptSupport } from "../run/context.ts";
 import { stageStart } from "../run/index.ts";
 import { doc, fixture, must, record, refused, startRun, submit } from "../run/r-gaps-support.ts";
-import { CHECK_SCRIPTS_FILE, CHECK_SCRIPTS_SUBJECT, scriptTargets, scriptsHash } from "./check-scripts.ts";
+import { CHECK_SCRIPTS_FILE, CHECK_SCRIPTS_SUBJECT, scriptProtectionIssues, scriptTargets, scriptsHash, shellSegments } from "./check-scripts.ts";
 
 function project(files: Record<string, string>): string {
   const dir = tempDir("smsai-cs-");
@@ -147,3 +147,34 @@ function readdirChecks(fx: ReturnType<typeof fixture>, run: string): number {
   const d = join(runDirOf(fx.ctx, run), "checks");
   return existsSync(d) ? readdirSync(d).length : 0;
 }
+
+test("plan item 10: script text is split into commands, substitutions included", () => {
+  assert.deepEqual(shellSegments("tsc -b && node --test || echo failed; eslint . | tee out"), ["tsc -b", "node --test", "echo failed", "eslint .", "tee out"]);
+  assert.deepEqual(shellSegments("echo $(printenv) `git push`"), ["echo", "printenv", "git push"]);
+  assert.deepEqual(shellSegments("#!/bin/sh\n# a comment\nset -e\nif true; then\n  make\nfi\n"), ["set -e", "if true", "make"]);
+});
+
+test("plan item 10: a command in the scripts that the core protections refuse is found; ordinary scripts pass", () => {
+  const dir = project({
+    "package.json": JSON.stringify({ scripts: { test: "tsc && node --test", lint: "eslint . && printenv", leak: "echo $(env)" } }),
+    "tools/check.sh": "#!/bin/sh\nset -e\nnpm test\ngit push --force origin main\n",
+  });
+  assert.deepEqual(scriptProtectionIssues(dir, "npm test"), []);
+  assert.deepEqual(scriptProtectionIssues(dir, "npm run lint").map((i) => [i.path, i.segment]), [["package.json#scripts.lint", "printenv"]]);
+  assert.deepEqual(scriptProtectionIssues(dir, "npm run leak").map((i) => i.segment), ["env"]);
+  assert.deepEqual(scriptProtectionIssues(dir, "./tools/check.sh").map((i) => [i.path, i.segment]), [["tools/check.sh", "git push --force origin main"]]);
+  const sets = project({ "package.json": JSON.stringify({ scripts: { a: "set -euo pipefail && tsc", b: "set -o pipefail; node --test", c: "set" } }) });
+  assert.deepEqual(scriptProtectionIssues(sets, "npm run a"), []);
+  assert.deepEqual(scriptProtectionIssues(sets, "npm run b"), []);
+  assert.deepEqual(scriptProtectionIssues(sets, "npm run c").map((i) => i.segment), ["set"], "plain set prints every variable");
+});
+
+test("plan item 10: at the gate a script that runs a protected command is refused and nothing runs", () => {
+  const fx = fixture(loadTeamConfig(), { policyLayers: () => [{ name: "pack", policy: { schema: 1, check_commands: [{ name: "lint", command: "npm run lint", gate: "lld", reason: "r" }] } as PolicyFile }], checkScripts: support() });
+  fx.write("package.json", JSON.stringify({ scripts: { lint: "eslint . && printenv" } }));
+  const { run } = startRun(fx);
+  const r = hand(fx, run, lld(fx, run));
+  refused(r, "handoff.rejected.check-command");
+  assert.match(r.message.text, /was refused \(package\.json#scripts\.lint runs "printenv"/);
+  assert.equal(readdirChecks(fx, run), 0);
+});

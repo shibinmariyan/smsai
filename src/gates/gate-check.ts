@@ -6,6 +6,7 @@ import { spawnSync, type SpawnSyncOptionsWithBufferEncoding } from "node:child_p
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { checkCommandAllow } from "../policy/check.ts";
+import { scriptProtectionIssues } from "./check-scripts.ts";
 import { writeFileAtomic, writeJsonAtomic } from "../core/json-file.ts";
 import { clearedEnv, toArgv, type CheckRecord } from "./check.ts";
 
@@ -20,6 +21,9 @@ export function runGateCheck(opts: { projectDir: string; runDir: string; name: s
   // The core protections again, before each run: a command that was allowed when it was approved is held to what is true now.
   const refused = checkCommandAllow(opts.command)[0];
   if (refused) return { passed: false, id, exitCode: -1, timedOut: false, spawnError: null, log, refused: refused.message };
+  // And the scripts it runs (package.json scripts, shell files), each command in them, against the core protections.
+  const inScript = scriptProtectionIssues(opts.projectDir, opts.command)[0];
+  if (inScript) return { passed: false, id, exitCode: -1, timedOut: false, spawnError: null, log, refused: `${inScript.path} runs "${inScript.segment}": ${inScript.message}` };
   const argv = toArgv(opts.command);
   mkdirSync(opts.home, { recursive: true });
   const startedAt = new Date().toISOString();

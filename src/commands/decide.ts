@@ -19,7 +19,7 @@ import { activeRun } from "./run.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { entryName, flatten } from "../policy/layers.ts";
 import { FALSE_POSITIVE_SUBJECT } from "../gates/secret-rules.ts";
-import { CHECK_SCRIPTS_SUBJECT, scriptTargets, scriptsHash } from "../gates/check-scripts.ts";
+import { CHECK_SCRIPTS_SUBJECT, scriptProtectionIssues, scriptTargets, scriptsHash } from "../gates/check-scripts.ts";
 
 export const approve: Handler = (args, io) => {
   const { values, positionals } = parse(args, { hash: { type: "string" }, tier: { type: "string" } });
@@ -126,6 +126,10 @@ function approveRequest(io: Parameters<Handler>[1], project: string, id: string,
   if (!wasShownRecord(io, project, "request", id, hash)) {
     return print(io, json, refusal("approve.not-shown", `${id} was never shown at this hash. Run \`smsai approval-view ${id}\` first; an approval counts only for a view the runner printed.`));
   }
+  // Plan item 10: a check command whose scripts run a command the core protections refuse is not approved.
+  const checkCmd = entry && entry.section === "check_commands" ? (entry.raw as { command?: unknown }).command : undefined;
+  const inScript = typeof checkCmd === "string" ? scriptProtectionIssues(project, checkCmd)[0] : undefined;
+  if (inScript) return print(io, json, refusal("approve.check-script-protected", `${id} is not approved: ${inScript.path} runs "${inScript.segment}", which the core protections refuse (${inScript.message}).`));
   const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
     // A check command's request also pins the scripts it runs now (plan item 10): a later change refuses its gate.
     const command = entry && entry.section === "check_commands" ? (entry.raw as { command?: unknown }).command : undefined;

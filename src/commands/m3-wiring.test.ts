@@ -139,3 +139,16 @@ test("plan item 10: a check command's request view lists the scripts it pins, it
   assert.equal(support.accepted(ref, "b".repeat(64)), false);
   assert.equal(verifyLog(join(fx.dir, ".smsai")).ok, true);
 });
+
+test("plan item 10: a check command whose script runs a protected command is shown as refused and cannot be approved", async () => {
+  const fx = await project();
+  write(fx, "package.json", { name: "x", scripts: { lint: "eslint . && printenv" } });
+  const p = write(fx, "../p/gate.json", { schema: 1, check_commands: [{ name: "lint", command: "npm run lint", gate: "implementation", reason: "lint at the gate" }] });
+  const fileHash = /hash: ([0-9a-f]{64})/.exec((await fx.cli("approval-view", p)).out)![1]!;
+  assert.equal((await fx.cli("policy", "add", p, "--hash", fileHash)).code, 0);
+  const req = JSON.parse((await fx.cli("policy", "requests", "--json")).out).requests[0] as { id: string; hash: string };
+  assert.match((await fx.cli("approval-view", req.id)).out, /Refused by the core protections, so it cannot be approved:\n {2}package\.json#scripts\.lint runs "printenv"/);
+  const r = await fx.cli("approve", "request", req.id, "--hash", req.hash, "--json");
+  assert.equal(r.code, 1);
+  assert.equal(JSON.parse(r.out).message.id, "approve.check-script-protected");
+});
