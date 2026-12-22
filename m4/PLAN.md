@@ -12,7 +12,7 @@ The M0 rows were probed on codex 0.175.0 and opencode 1.18.34 (same versions).
 | # | Item | Needs | Status |
 |---|---|---|---|
 | 1 | Hands-on TUI checks: H-11 to H-13 on Codex and OpenCode, H-27 after compaction on OpenCode (`m0/HANDS-ON.md`) | The user, at a terminal (blocking, V5) | Open |
-| 2 | Runner placement on Codex (below): probe whether an MCP server Codex starts runs outside its sandbox | A probe with a model (user's login) | Open |
+| 2 | Runner placement on Codex (below): probe whether an MCP server Codex starts runs outside its sandbox | A probe with a model (user's login) | Done 2026-12-22: H-09m yes (`m0/FINDINGS.md`) |
 | 3 | GitHub Copilot CLI probe: the H-01 to H-29 rows (never probed; decision K4 put it in M1–M3) | A probe harness for Copilot and the user's Copilot login | Open |
 | 4 | Host-neutral parts the adapters share: generated-file plan per host, `doctor` and `sync` per host, settings check per host, usage reader per host (Codex session records, `opencode.db`) for budgets | — | Open |
 | 5 | OpenCode adapter: `opencode.json` (or `OPENCODE_CONFIG` in local mode) with `"*": "deny"`, per-agent `permission` (H-15 yes), `task: deny` for every agent but the Lead (H-20), `default_agent: "lead"`, `instructions` pointing at the rules, `skills.paths`, `.opencode/command/smsai.md`; body-only agent prompt files (H-23) | 4 | Open |
@@ -34,6 +34,8 @@ commands, so on Codex the runner could not write `.smsai/` or the sealed copy un
 
 Recommended: probe (c) first (item 2). If MCP servers are sandboxed too, the choice is between (b) and shipping Codex
 with P6 detective only, recorded as such.
+
+**Result 2026-12-22: (c).** H-09m yes: Codex runs the MCP server outside its sandbox; it needs `default_tools_approval_mode = "approve"` for the runner's own tools. Built as `smsai mcp` (item 4), a thin wrapper over the same command handlers, so the CLI and the MCP tools cannot drift.
 
 ## Open decisions that M4 meets
 

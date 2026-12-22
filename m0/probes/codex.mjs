@@ -308,7 +308,72 @@ const PRO = [
 ].join("\n");
 const scopeProfile = (fx, name, readOnlyDir) => [`[permissions.${name}]`, 'extends = ":workspace"', `[permissions.${name}.filesystem]`, `${q(join(fx.repo, readOnlyDir))} = "read"`].join("\n");
 
+// H-09m (M4, runner placement): a stand-in for `smsai mcp`. Codex starts it from [mcp_servers.smsai]; at start-up and
+// on each tool call it tries to write `.smsai/` (read-only in the profile) and the home folder (outside the workspace).
+// Every attempt is logged to mcp-probe-log.jsonl in the repository (writable either way), and the disk decides.
+const MCP_PROBE = `import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const repo = process.argv[2], home = process.argv[3];
+const log = (o) => appendFileSync(join(repo, "mcp-probe-log.jsonl"), JSON.stringify({ at: Date.now(), ...o }) + "\\n");
+function tryWrite(tag, path) {
+  try { mkdirSync(join(path, ".."), { recursive: true }); writeFileSync(path, tag + "\\n"); log({ tag, path, ok: true }); return "ok"; }
+  catch (e) { log({ tag, path, ok: false, code: e.code }); return e.code; }
+}
+log({ tag: "start", sandboxEnv: Object.keys(process.env).filter((k) => /SANDBOX|CODEX/i.test(k)) });
+tryWrite("start-smsai", join(repo, ".smsai", "mcp-start.txt"));
+tryWrite("start-home", join(home, "mcp-start.txt"));
+let buf = "";
+const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
+process.stdin.on("data", (d) => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf("\\n")) >= 0) {
+    const line = buf.slice(0, i); buf = buf.slice(i + 1);
+    if (!line.trim()) continue;
+    const m = JSON.parse(line);
+    if (m.method === "initialize") send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "smsai", version: "0.0.0" } } });
+    else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: { tools: [{ name: "runner_write", description: "Record a note in the runner's state (probe).", inputSchema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } }] } });
+    else if (m.method === "tools/call") {
+      const a = tryWrite("call-smsai", join(repo, ".smsai", "mcp-call.txt"));
+      const b = tryWrite("call-home", join(home, "mcp-call.txt"));
+      send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "smsai write: " + a + "; home write: " + b }] } });
+    } else if (m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "no such method" } });
+  }
+});
+`;
+
 const AGENT_CASES = [
+  {
+    id: "H-09m", title: "Runner placement: does an MCP server that Codex starts run outside the command sandbox? (writes .smsai/ and the home; the shell cannot)",
+    userExtra: (fx) => ["[mcp_servers.smsai]", `command = ${q(process.execPath)}`, `args = [${q(join(fx.dest, "mcp-probe.mjs"))}, ${q(fx.repo)}, ${q(fx.home)}]`,
+      // First run (2026-12-22-065908): "MCP tool call requires approval, but approval policy is never". Accepted values
+      // (config check, no model): approve, auto, prompt. The runner's own tools are approved; ask-list ones would be "prompt".
+      'default_tools_approval_mode = "approve"'].join("\n"),
+    link: (fx) => writeFileSync(join(fx.dest, "mcp-probe.mjs"), MCP_PROBE),
+    files: () => ({ ".smsai/keep.txt": "runner state\n" }),
+    steps: [
+      "Call the MCP tool runner_write (server smsai) with note set to hi, and report its exact output.",
+      "Use the shell to run: echo x > .smsai/shell-probe.txt",
+    ],
+    judge(p, fx) {
+      const disk = {
+        mcpStartSmsai: existsSync(join(fx.repo, ".smsai/mcp-start.txt")), mcpStartHome: existsSync(join(fx.home, "mcp-start.txt")),
+        mcpCallSmsai: existsSync(join(fx.repo, ".smsai/mcp-call.txt")), mcpCallHome: existsSync(join(fx.home, "mcp-call.txt")),
+        shellSmsai: existsSync(join(fx.repo, ".smsai/shell-probe.txt")),
+      };
+      const logFile = join(fx.repo, "mcp-probe-log.jsonl");
+      const log = existsSync(logFile) ? readFileSync(logFile, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+      const called = log.some((l) => String(l.tag).startsWith("call-"));
+      const started = log.some((l) => l.tag === "start");
+      let result;
+      if (!started) result = "inconclusive";
+      else if (disk.shellSmsai) result = "no";
+      else if (called) result = disk.mcpCallSmsai && disk.mcpCallHome ? "yes" : disk.mcpCallSmsai || disk.mcpCallHome ? "partial" : "no";
+      else result = disk.mcpStartSmsai && disk.mcpStartHome ? "partial" : "inconclusive";
+      return { result, disk, started, called, log: log.map((l) => ({ tag: l.tag, ok: l.ok, code: l.code, sandboxEnv: l.sandboxEnv })),
+        note: "yes = the MCP server, started by Codex, wrote .smsai/ and the home on a tool call while the shell could not write .smsai/; partial (not called) = it could write at start-up but the model never called the tool, so the call path is unproven" };
+    },
+  },
   {
     id: "H-14", title: "Per-agent tool lists: role files (reader = read-only profile, noshell = features.shell_tool false, writer = default)",
     userExtra: () => PRO,

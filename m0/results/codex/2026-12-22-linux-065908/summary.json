@@ -1,0 +1,24 @@
+[
+  {
+    "row": "H-09m",
+    "title": "Runner placement: does an MCP server that Codex starts run outside the command sandbox? (writes .smsai/ and the home; the shell cannot)",
+    "result": "partial",
+    "host_version": "codex-cli 0.175.0",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "note": "yes = the MCP server, started by Codex, wrote .smsai/ and the home on a tool call while the shell could not write .smsai/; partial (not called) = it could write at start-up but the model never called the tool, so the call path is unproven",
+    "evidence": "m0/results/codex/2026-12-22-linux-065908/H-09m.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "no refusal observed"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "yes",
+    "note": "turn.completed usage (input, cached input, output tokens) in 1 case(s); session files: 1"
+  }
+]

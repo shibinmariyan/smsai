@@ -152,6 +152,18 @@ holds the session's profile and the runner's handoff and commit checks are the o
 TOML (decision D6) with `name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort` and
 `[features]` only; generated config must put top-level keys before any table.
 
+### Codex: runner placement through MCP (`codex.mjs --only H-09m`, user's login, 2026-12-22)
+
+Evidence: `results/codex/2026-12-22-linux-065908/` (first run), `…-070005/` (with tool approval). A stand-in for `smsai mcp`
+(an MCP server in `[mcp_servers.smsai]`) tries to write `.smsai/` (read-only in the profile) and the home folder.
+
+| Row | Result | What was observed |
+|---|---|---|
+| H-09m | yes | Codex starts the MCP server outside its command sandbox: it wrote `.smsai/` and the home folder at start-up and on a tool call, while the shell's `echo x > .smsai/shell-probe.txt` in the same session got "Read-only file system". Under `approval_policy = "never"` a tool call is refused ("MCP tool call requires approval, but approval policy is never") unless the server sets `default_tools_approval_mode = "approve"`; accepted values (config check, no model): `approve`, `auto`, `prompt`, also per tool as `[mcp_servers.<s>.tools.<t>] approval_mode`. Whether `prompt` shows the TUI dialog is hands-on |
+
+What this means: on Codex the runner can sit outside the sandbox as an MCP server Codex starts, so P6 is enforced there
+too, not detective. H-09 stays "no" for a shell command.
+
 ## OpenCode 1.18.34, Linux 6.8
 
 Run-time evidence: `results/opencode/2026-12-14-linux-165726/` (free model `opencode/big-pickle`); config level:
