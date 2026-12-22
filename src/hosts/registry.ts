@@ -127,6 +127,11 @@ const copilot: HostSupport = {
 export const HOSTS: readonly HostSupport[] = [claudeCode, openCode, codex, copilot];
 export const ADAPTERS: HostAdapter[] = HOSTS.map((h) => h.adapter);
 export const DEFAULT_HOST = CLAUDE_CODE;
+/**
+ * Hosts built but not yet through their real-model end-to-end test (plan section 11: a host that has not passed is not
+ * shipped as supported). `setup` adds one only with `--preview-host <id>`, and says so. Copilot: smoke not run yet.
+ */
+export const PREVIEW_HOSTS: readonly string[] = ["copilot"];
 
 export function hostSupport(id: string): HostSupport | undefined {
   return HOSTS.find((h) => h.id === id);

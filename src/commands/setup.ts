@@ -9,7 +9,7 @@ import { verifyLog } from "../core/audit-log.ts";
 import { checkContent } from "../content/content.ts";
 import { checkDownstream, verifyApprovals } from "../documents/index.ts";
 import { skippedUserSkills } from "../hosts/claude-code/skills.ts";
-import { ADAPTERS, DEFAULT_HOST, HOSTS, hostSupport, projectHosts, type HostSupport } from "../hosts/registry.ts";
+import { ADAPTERS, DEFAULT_HOST, HOSTS, PREVIEW_HOSTS, hostSupport, projectHosts, type HostSupport } from "../hosts/registry.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
 import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, smsaiHome, unseenApprovalProblems, UsageError, type Handler, type Io } from "./common.ts";
 import { reconcileBugs } from "../bugs/index.ts";
@@ -66,7 +66,7 @@ export const setup: Handler = (args, io) => {
   const { values } = parse(args, {
     hosts: { type: "string" }, add: { type: "string", multiple: true }, remove: { type: "string", multiple: true },
     mode: { type: "string" }, "dry-run": { type: "boolean" }, "consent-instructions": { type: "boolean" }, overwrite: { type: "string", multiple: true },
-    "consent-user-settings": { type: "boolean" },
+    "consent-user-settings": { type: "boolean" }, "preview-host": { type: "string", multiple: true },
   });
   const project = projectDirOf(values);
   const cfgFile = join(project, ".smsai", "smsai.json");
@@ -75,6 +75,9 @@ export const setup: Handler = (args, io) => {
   if (mode !== "committed" && mode !== "local") throw new UsageError(`--mode must be committed or local, not "${mode}"`);
   let hosts = values.hosts ? values.hosts.split(",").map((h) => h.trim()).filter(Boolean) : (existing?.hosts.length ? existing.hosts : [DEFAULT_HOST]);
   hosts = [...new Set([...hosts, ...(values.add ?? [])])].filter((h) => !(values.remove ?? []).includes(h));
+  // A preview host is added only when asked for by name; a project already set up for it keeps it.
+  const preview = hosts.filter((h) => PREVIEW_HOSTS.includes(h) && !(values["preview-host"] ?? []).includes(h) && !existing?.hosts.includes(h));
+  if (preview.length) throw new UsageError(`${preview.join(", ")}: built, but not yet through its end-to-end test with a real model, so this release does not support it. To try it anyway, add --preview-host ${preview.join(" --preview-host ")}`);
   const dry = values["dry-run"] === true;
   return run(io, () => {
     const r = setupProject({

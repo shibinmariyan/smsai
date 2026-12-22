@@ -1,24 +1,24 @@
 name: ci
 on:
   push:
+    branches: ["**"]
   pull_request:
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Node that package.json "engines" accepts, and the current one.
+        node: ["22.18", "26"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      # The release check gates releases (R38), so it runs on version tags only; on other pushes unverified references are
-      # expected work in progress. The deny list (company and client names) is private by the plan and never in this public
-      # repo: the maintainer's local release run passes it with --deny-list <file> --require-deny-list.
-      - name: release check
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: node src/cli.ts skill release-check

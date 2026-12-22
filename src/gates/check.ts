@@ -28,7 +28,7 @@ export interface CheckRecord {
   checkKind?: "command" | "secret-scan";
   /** The staged tree the check ran on (tree hash, plan section 3), when something was staged and nothing tracked was unstaged. */
   treeHash?: string;
-  /** Whether the runner's own sandbox wrapped the command (m4/PLAN.md S1), and if not, why. Absent in records before 2.0.0. */
+  /** Whether the runner's own sandbox wrapped the command (m4/PLAN.md S1), and if not, why. Absent in records written before the runner had its own sandbox. */
   sandbox?: SandboxInfo;
 }
 

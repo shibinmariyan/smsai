@@ -8,18 +8,19 @@ security and test it. A runner (`smsai`) records every step, runs the checks and
 You end up with one commit on a task branch and a PR description, which you push and open yourself. Nothing is ever
 pushed, deployed or published for you.
 
-> **Status: pre-release (2.0.0 not yet tagged).** What each host has been verified to do, and how, is in
-> [`m0/FINDINGS.md`](m0/FINDINGS.md). The full plan is in [`plan.md`](plan.md).
+> **Status: pre-release.** The first public release will be `1.0.0` on npm (`npm i -g smsai`) with Claude Code, Codex and
+> OpenCode. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
+> has been verified to do is in [`m0/FINDINGS.md`](https://github.com/shibinmariyan/smsai/blob/dev/m0/FINDINGS.md) (on the `dev` branch); the full plan is in [`plan.md`](https://github.com/shibinmariyan/smsai/blob/dev/plan.md).
 
 ## Hosts
 
 | Host | Enforcement | Verified so far |
 |---|---|---|
 | Claude Code | enforced: permission rules, sandbox, the runner outside the sandbox | probes and real-model smoke runs |
-| OpenCode | partly enforced: per-agent rules, but no sandbox for what an allowed command does | probes; real-model smoke in progress |
+| OpenCode | partly enforced: per-agent rules, but no sandbox for what an allowed command does | probes; real-model smoke passed on the JS sample (Python pending) |
 | Codex | partly enforced: a sandbox profile for the whole session (a role cannot narrow it); per-agent write paths checked by the runner | probes; adapter loads in Codex 0.175; not yet run end to end with a model |
-| GitHub Copilot CLI | enforced once your user settings hold SMSAI's sandbox policy: hook rules per agent, sandbox | probes; adapter loads in Copilot 1.0.124; not yet run end to end with a model |
-| Cursor, Gemini CLI, Antigravity | planned (M5) | — |
+| GitHub Copilot CLI (preview, planned for 1.1) | enforced once your user settings hold SMSAI's sandbox policy: hook rules per agent, sandbox | probes; adapter loads in Copilot 1.0.124; not yet run end to end with a model. `setup` adds it only with `--preview-host copilot` |
+| Cursor, Gemini CLI, Antigravity | planned for later 1.x releases | — |
 
 `smsai doctor` states each host's level for your project and machine, and every run's report repeats it.
 

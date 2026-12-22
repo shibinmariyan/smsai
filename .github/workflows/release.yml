@@ -1,0 +1,68 @@
+# Publishes a version to npm when its tag is pushed (tags are cut on a release branch by tools/cut-release.mjs on dev).
+# npm trusted publishing: no npm token is stored here; npmjs.com trusts this repository and this workflow file.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        node: ["22.18", "26"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # R38: shipped skills hold no unverified references and no secrets. The deny list of company and client names is
+      # private (plan section 5, rule 8) and is checked by the maintainer before cutting the release.
+      - run: node src/cli.ts skill release-check
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+      id-token: write   # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org"
+      - name: The tag names the version in package.json
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Choose the npm dist-tag
+        # a pre-release: beta; the newest major line: latest; an older major line: v<major>-lts (npm i smsai@v1-lts)
+        run: |
+          tag=$(node -e '
+            const v = process.env.VERSION, major = Number(v.split(".")[0]);
+            if (v.includes("-")) { console.log("beta"); process.exit(0); }
+            let published = [];
+            try { published = JSON.parse(require("child_process").execSync("npm view smsai versions --json", { stdio: ["ignore", "pipe", "ignore"] })); } catch {}
+            const majors = [].concat(published).filter((x) => !x.includes("-")).map((x) => Number(x.split(".")[0]));
+            console.log(major >= Math.max(0, ...majors) ? "latest" : `v${major}-lts`);
+          ')
+          echo "DIST_TAG=$tag" >> "$GITHUB_ENV"
+          echo "dist-tag: $tag"
+      - run: npm ci
+      - run: npm run build
+      - run: npm install -g npm@latest   # trusted publishing needs npm 11.5.1 or newer
+      - run: npm publish --provenance --access public --tag "$DIST_TAG"
+      - name: GitHub release with the tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm pack
+          gh release create "$GITHUB_REF_NAME" "smsai-$VERSION.tgz" --title "SMSAI $VERSION" --generate-notes $([ "$DIST_TAG" = beta ] && echo --prerelease)

@@ -19,7 +19,10 @@ function hook(dir: string, ev: Record<string, unknown>): { deny: string | null; 
 
 test("setup for Copilot: hook, policy, agents, skills, the MCP entry, the Lead through AGENTS.md; the hook enforces the rules", async () => {
   const fx = fixture(SAMPLE_PROJECT);
-  must(await fx.cli("setup", "--hosts", "copilot", "--consent-instructions"));
+  const refused = await fx.cli("setup", "--hosts", "copilot");
+  assert.equal(refused.code, 2, refused.out + refused.err);
+  assert.match(refused.err + refused.out, /not yet through its end-to-end test.*--preview-host copilot/s);
+  must(await fx.cli("setup", "--hosts", "copilot", "--preview-host", "copilot", "--consent-instructions"));
   const dir = fx.dir;
   const hookJson = JSON.parse(readFileSync(join(dir, ".github/hooks/smsai.json"), "utf8")) as { hooks: { preToolUse: Array<{ bash: string }> } };
   assert.match(hookJson.hooks.preToolUse[0]!.bash, /\$COPILOT_HOOK_DIR\/smsai-hook\.mjs/);

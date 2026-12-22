@@ -95,7 +95,7 @@ const host = {
 
 await runSmoke(host, {
   sample: values.sample, model: values.model, turns: Number(values.turns), keep: values.keep,
-  secrets: [token], setupFlags: ["--consent-user-settings"],
+  secrets: [token], setupFlags: ["--consent-user-settings", "--preview-host", "copilot"],
   ...(values["stop-after"] ? { stopAfter: Number(values["stop-after"]) } : {}),
   ...(values.message ? { message: values.message } : {}),
 });
