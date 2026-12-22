@@ -1,11 +1,13 @@
 # Changelog
 
 SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y.Z` tag on its `release/X.x` branch.
-Install the newest stable version with `npm i -g smsai`, a beta with `npm i -g smsai@beta`.
+The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
+`npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
-## 1.0.0-beta.0 (unreleased)
+## 1.0.0-beta.1 (unreleased)
 
-The first public pre-release. SMSAI takes one software change from request to one reviewed, tested local commit inside
+The first public pre-release. (`v1.0.0-beta.0` was tagged but never published: npm refused the unscoped name `smsai`
+as too similar to an existing package, so SMSAI is published as `@smsai/cli`.) SMSAI takes one software change from request to one reviewed, tested local commit inside
 the coding agent you already use: a Lead agent plans and asks for your approval, specialist agents design, implement,
 review security and test, and the `smsai` runner records every step, runs the checks and refuses what the rules do not
 allow. Nothing is ever pushed, deployed or published for you.

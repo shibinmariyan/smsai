@@ -53,13 +53,13 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Choose the npm dist-tag
-        # a pre-release: beta; the newest major line: latest; an older major line: v<major>-lts (npm i smsai@v1-lts)
+        # a pre-release: beta; the newest major line: latest; an older major line: v<major>-lts (npm i -g @smsai/cli@v1-lts)
         run: |
           tag=$(node -e '
             const v = process.env.VERSION, major = Number(v.split(".")[0]);
             if (v.includes("-")) { console.log("beta"); process.exit(0); }
             let published = [];
-            try { published = JSON.parse(require("child_process").execSync("npm view smsai versions --json", { stdio: ["ignore", "pipe", "ignore"] })); } catch {}
+            try { published = JSON.parse(require("child_process").execSync(`npm view ${require("./package.json").name} versions --json`, { stdio: ["ignore", "pipe", "ignore"] })); } catch {}
             const majors = [].concat(published).filter((x) => !x.includes("-")).map((x) => Number(x.split(".")[0]));
             console.log(major >= Math.max(0, ...majors) ? "latest" : `v${major}-lts`);
           ')
