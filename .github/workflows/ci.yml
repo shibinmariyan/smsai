@@ -7,12 +7,17 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Node that package.json "engines" accepts, and the current one.
+        # The oldest Node that package.json "engines" accepts, and the current one, on Linux; the current one on macOS
+        # (release gate 1: the suite passes on every operating system the release supports).
+        os: [ubuntu-latest]
         node: ["22.18", "26"]
+        include:
+          - os: macos-latest
+            node: "26"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
