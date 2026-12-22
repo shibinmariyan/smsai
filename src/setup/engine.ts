@@ -7,9 +7,10 @@ import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { writeFileAtomic } from "../core/json-file.ts";
 import { blockText, findBlock, insertBlock, removeBlock } from "./blocks.ts";
-import { readText, refOf, removeFile, resolveRef, rmdirIfEmpty, sha256 } from "./fsutil.ts";
+import { gitDir, readText, refOf, removeFile, resolveRef, rmdirIfEmpty, sha256 } from "./fsutil.ts";
 import { addEntry, createdContainers, detectFormat, hasEntry, parseObject, pruneCreated, removeEntry, serialize, type Json, type JsonFormat } from "./json-merge.ts";
 import { emptyLock } from "./lock.ts";
+import { machineVars, renderMachine, unrenderMachine, type MachineVars } from "./machine.ts";
 import {
   GIT_REF, LOCK_PATH, SetupError,
   type Action, type BlockSpec, type Conflict, type Desired, type GeneratedLock, type LockEntry, type Mode, type Plan, type Why,
@@ -27,6 +28,8 @@ export interface ReconcileOptions {
   /** Remove everything the lock lists (and the lock). */
   uninstall?: boolean;
   isTracked?: (relPath: string) => boolean;
+  /** For tests: this machine's values for machine files. */
+  machineVars?: MachineVars;
 }
 
 export interface ReconcileResult { plan: Plan; lock: GeneratedLock | null }
@@ -62,6 +65,12 @@ function missingDirs(file: string): string[] {
 const entryKey = (e: { file: string; path: string[]; op: string; value: unknown }): string =>
   `${e.file}\u0000${e.path.join("\u0001")}\u0000${e.op}${e.op === "add" ? `\u0000${JSON.stringify(e.value)}` : ""}`;
 
+/** Committed mode: the machine files only, which are never committed (m4/PLAN.md C1). Null when there are none. */
+export function machineExcludeBlock(desired: Desired): BlockSpec | null {
+  const lines = desired.files.filter((f) => f.machine).map((f) => `/${f.path}`);
+  return lines.length ? { file: `${GIT_REF}info/exclude`, id: "exclude", content: lines.join("\n"), style: "hash" } : null;
+}
+
 /** Lines for `.git/info/exclude` in local mode: the folder and every generated host file (R53). */
 export function localExcludeBlock(desired: Desired): BlockSpec {
   const lines = [
@@ -84,9 +93,13 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
   const lock: GeneratedLock = old ? structuredClone(old) : emptyLock(o.mode, o.hosts);
   lock.mode = o.mode;
   lock.hosts = o.hosts;
+  // Outside a git repository there is nothing to commit, so nothing to exclude.
+  const machineBlock = o.mode === "committed" && gitDir(root) ? machineExcludeBlock(o.desired) : null;
   const desired: Desired = uninstall
     ? { files: [], entries: [], blocks: [] }
-    : { ...o.desired, blocks: o.mode === "local" ? [...o.desired.blocks, localExcludeBlock(o.desired)] : o.desired.blocks };
+    : { ...o.desired, blocks: o.mode === "local" ? [...o.desired.blocks, localExcludeBlock(o.desired)] : machineBlock ? [...o.desired.blocks, machineBlock] : o.desired.blocks };
+  let vars: MachineVars | undefined;
+  const mvars = (): MachineVars => (vars ??= o.machineVars ?? machineVars(root));
   const newDirs: string[] = [];
   const writes = new Map<string, string>();
   const deletes = new Set<string>();
@@ -102,10 +115,11 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
     }
     return false;
   };
-  const write = (abs: string, text: string): void => {
+  const writeOut = (abs: string, text: string): void => {
     for (const d of missingDirs(abs)) newDirs.push(d);
     writes.set(abs, text);
   };
+  const write = writeOut;
 
   // ---- files ----
   const lockFiles = new Map(lock.files.map((f) => [f.path, f]));
@@ -113,10 +127,13 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
   for (const d of desired.files) {
     wanted.add(d.path);
     const abs = resolveRef(root, d.path);
-    const cur = readText(abs);
+    // A machine file is compared and hashed in its template form, and written with this machine's values.
+    const disk = readText(abs);
+    const cur = d.machine && disk !== null ? unrenderMachine(disk, mvars()) : disk;
+    const write = (a: string, text: string): void => writeOut(a, d.machine ? renderMachine(text, mvars()) : text);
     const l = lockFiles.get(d.path);
     const setLock = (content: string): void => {
-      const entry = { path: d.path, sha256: sha256(content), role: d.role };
+      const entry = { path: d.path, sha256: sha256(content), role: d.role, ...(d.machine ? { machine: true as const } : {}) };
       const i = lock.files.findIndex((f) => f.path === d.path);
       if (i >= 0) lock.files[i] = entry; else lock.files.push(entry);
     };
@@ -134,7 +151,9 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
       setLock(d.content);
       continue;
     }
-    const edited = sha256(cur) !== l.sha256;
+    // A machine file is SMSAI's alone and holds this machine's paths (a moved project looks "edited"): sync rewrites it,
+    // and doctor's settings check reports any difference before that.
+    const edited = !d.machine && sha256(cur) !== l.sha256;
     if (d.role === "source") { act("unchanged", "file", d.path, "stale"); continue; }
     if (d.role === "config") {
       if (cur === d.content) act("unchanged", "file", d.path, "stale");
@@ -156,10 +175,11 @@ export function reconcile(o: ReconcileOptions): ReconcileResult {
   for (const l of [...lock.files]) {
     if (wanted.has(l.path) || !(uninstall || l.role === "generated")) continue;
     const abs = resolveRef(root, l.path);
-    const cur = readText(abs);
+    const disk = readText(abs);
+    const cur = l.machine && disk !== null ? unrenderMachine(disk, mvars()) : disk;
     lock.files = lock.files.filter((f) => f.path !== l.path);
     if (cur === null) { act("remove", "file", l.path, "removed"); continue; }
-    if (sha256(cur) === l.sha256) { act("remove", "file", l.path, "removed", lineDiff(cur, null)); deletes.add(abs); }
+    if (l.machine || sha256(cur) === l.sha256) { act("remove", "file", l.path, "removed", lineDiff(disk, null)); deletes.add(abs); }
     else { act("skip", "file", l.path, "edited"); note("edited", l.path, `${l.path} was edited since SMSAI wrote it, so it is kept (and no longer tracked)`); }
   }
 

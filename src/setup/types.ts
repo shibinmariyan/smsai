@@ -10,7 +10,8 @@ export type Mode = "committed" | "local";
  */
 export type FileRole = "source" | "config" | "generated";
 
-export interface FileSpec { path: string; content: string; role: FileRole }
+/** `machine`: the content holds machine tokens (`src/setup/machine.ts`); the file is never committed. */
+export interface FileSpec { path: string; content: string; role: FileRole; machine?: true }
 
 /** One entry SMSAI adds to a shared JSON file. `add`: an item in the array at `path`. `set`: the key at `path`. */
 export interface JsonEntrySpec { file: string; path: string[]; op: "add" | "set"; value: unknown }
@@ -21,7 +22,8 @@ export interface BlockSpec { file: string; id: string; content: string; style: B
 
 export interface Desired { files: FileSpec[]; entries: JsonEntrySpec[]; blocks: BlockSpec[] }
 
-export interface LockFile { path: string; sha256: string; role: FileRole }
+/** For a machine file the hash is of the machine-neutral template. */
+export interface LockFile { path: string; sha256: string; role: FileRole; machine?: true }
 export interface LockEntry { file: string; path: string[]; op: "add" | "set"; value: unknown; createdDepth: number }
 export interface LockJsonFile {
   file: string; created: boolean; indent: string; trailingNewline: boolean; createdPaths: string[][];

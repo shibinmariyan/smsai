@@ -14,6 +14,12 @@ import { checkClaudeCodeSettings, type HostFinding, type SettingsCheckResult } f
 import { OPENCODE, openCodeAdapter, planOpenCode } from "./opencode/adapter.ts";
 import { checkOpenCodeSettings } from "./opencode/settings-check.ts";
 import { readOpenCodeUsage } from "./opencode/usage.ts";
+import { CODEX, codexAdapter } from "./codex/adapter.ts";
+import { checkCodexSettings } from "./codex/settings-check.ts";
+import { readCodexUsage } from "./codex/usage.ts";
+import { COPILOT, copilotAdapter, planCopilot } from "./copilot/adapter.ts";
+import { checkCopilotSettings } from "./copilot/settings-check.ts";
+import { readCopilotUsage } from "./copilot/usage.ts";
 
 export type { HostFinding, SettingsCheckResult };
 
@@ -80,8 +86,45 @@ const openCode: HostSupport = {
   },
 };
 
+const codex: HostSupport = {
+  id: CODEX,
+  title: "Codex",
+  adapter: codexAdapter,
+  checkSettings: (projectDir) => checkCodexSettings(projectDir),
+  readUsage: (projectDir, options) => readCodexUsage(projectDir, { ...(options?.codexHome ? { codexHome: options.codexHome } : {}), ...(options?.sessionId ? { sessionId: options.sessionId } : {}) }),
+  doctorNotes(_projectDir, lock) {
+    const notes: DoctorNote[] = [
+      { severity: "note", source: "writes", message: "Codex gives every agent the session's sandbox profile (a role cannot narrow it), so per-agent write paths are checked by the runner at handoff and commit, not by Codex" },
+      { severity: "note", source: "runner", message: "agents reach the runner through the `smsai` MCP server, which Codex starts outside its sandbox; `smsai` typed in Codex's shell can only read" },
+    ];
+    if (lock && !lock.blocks.some((b) => b.id === "instructions" && b.file === "AGENTS.md")) notes.push({ severity: "note", source: "lead", message: "the Lead is not wired: no AGENTS.md block (rerun setup with --consent-instructions)" });
+    return notes;
+  },
+};
+
+const copilot: HostSupport = {
+  id: COPILOT,
+  title: "GitHub Copilot",
+  adapter: copilotAdapter,
+  checkSettings: (projectDir) => checkCopilotSettings(projectDir),
+  readUsage: (projectDir, options) => readCopilotUsage(projectDir, { ...(options?.copilotHome ? { copilotHome: options.copilotHome } : {}), ...(options?.sessionId ? { sessionId: options.sessionId } : {}) }),
+  doctorNotes(projectDir, lock, team, read) {
+    const notes: DoctorNote[] = [{ severity: "note", source: "runner", message: "agents reach the runner through the `smsai` MCP server; with sandbox.sandboxMcpServers false every MCP server you have runs outside Copilot's sandbox (decision C2)" }];
+    if (team) {
+      try {
+        const plan = planCopilot({ projectDir, mode: lock?.mode ?? "committed", read, consentInstructionFile: false });
+        for (const s of plan.skippedWritable.filter((x) => !/core protection P[46]\b/.test(x.reason))) notes.push({ severity: "note", source: "writes", message: `no hook rule allows write path ${s.path}: ${s.reason}` });
+      } catch (e) {
+        notes.push({ severity: "warn", source: "setup", message: (e as Error).message });
+      }
+    }
+    if (lock && !lock.blocks.some((b) => b.id === "instructions-copilot")) notes.push({ severity: "note", source: "lead", message: "the Lead is not wired: no AGENTS.md block (rerun setup with --consent-instructions), or start Copilot with --agent smsai-lead" });
+    return notes;
+  },
+};
+
 /** Every supported host, in the order setup lists them. */
-export const HOSTS: readonly HostSupport[] = [claudeCode, openCode];
+export const HOSTS: readonly HostSupport[] = [claudeCode, openCode, codex, copilot];
 export const ADAPTERS: HostAdapter[] = HOSTS.map((h) => h.adapter);
 export const DEFAULT_HOST = CLAUDE_CODE;
 

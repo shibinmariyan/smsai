@@ -1,4 +1,6 @@
 // `smsai setup`, `sync`, `uninstall` and `doctor` (plan section 7, "Installation and project setup"; R9, R23, R53, R54).
+import { COPILOT } from "../hosts/copilot/adapter.ts";
+import { writeUserSettings } from "../hosts/copilot/settings-check.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadSmsaiConfig, type TeamConfig } from "../config/index.ts";
@@ -64,6 +66,7 @@ export const setup: Handler = (args, io) => {
   const { values } = parse(args, {
     hosts: { type: "string" }, add: { type: "string", multiple: true }, remove: { type: "string", multiple: true },
     mode: { type: "string" }, "dry-run": { type: "boolean" }, "consent-instructions": { type: "boolean" }, overwrite: { type: "string", multiple: true },
+    "consent-user-settings": { type: "boolean" },
   });
   const project = projectDirOf(values);
   const cfgFile = join(project, ".smsai", "smsai.json");
@@ -85,6 +88,13 @@ export const setup: Handler = (args, io) => {
       if (dry || !r.applied) printPlan(io, r.plan, dry);
       else printSummary(io, r.plan);
       if (values["consent-instructions"] !== true) io.out(`note: no ${mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block was written; the Lead is not wired until you rerun with --consent-instructions`);
+      // Copilot's sandbox policy lives in the user's own settings (decision C2): written only with consent, never removed.
+      if (hosts.includes(COPILOT)) {
+        if (values["consent-user-settings"] === true && r.applied && !dry) {
+          const w = writeUserSettings();
+          io.out(w.changed.length ? `copilot: added SMSAI's sandbox policy to ${w.file} (${w.changed.length} change(s)); every MCP server you have now runs outside Copilot's sandbox; uninstall leaves it, as other projects share it` : `copilot: ${w.file} already holds SMSAI's sandbox policy`);
+        } else io.out("note: Copilot's sandbox policy is in your user settings (~/.copilot/settings.json), which SMSAI changes only with --consent-user-settings; with it, every MCP server you have runs outside Copilot's sandbox");
+      }
       if (r.applied) io.out("next: on an existing project run `smsai init --scan`");
     }
     return stops(r.plan) ? 1 : 0;

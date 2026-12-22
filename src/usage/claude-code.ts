@@ -67,6 +67,10 @@ export interface ReadOptions {
   sessionId?: string;
   /** OpenCode's database instead of its default (tests, unusual machines); other hosts ignore it. */
   opencodeDb?: string;
+  /** Codex's home ($CODEX_HOME) instead of its default; other hosts ignore it. */
+  codexHome?: string;
+  /** Copilot's home ($COPILOT_HOME) instead of its default; other hosts ignore it. */
+  copilotHome?: string;
 }
 
 /** The folder name Claude Code uses for a project path: every non-alphanumeric character becomes "-". */
