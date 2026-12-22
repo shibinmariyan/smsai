@@ -8,8 +8,8 @@ security and test it. A runner (`smsai`) records every step, runs the checks and
 You end up with one commit on a task branch and a PR description, which you push and open yourself. Nothing is ever
 pushed, deployed or published for you.
 
-> **Status: pre-release.** The first public release will be `1.0.0` on npm as `@smsai/cli` (`npm i -g @smsai/cli`; the command is `smsai`) with Claude Code, Codex and
-> OpenCode. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
+> **Status: beta.** Betas of `1.0.0` are on npm as `@smsai/cli` (`npm i -g @smsai/cli@beta`; the command is `smsai`) for Claude Code,
+> Codex and OpenCode; the stable `1.0.0` comes next. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
 > has been verified to do is in [`m0/FINDINGS.md`](https://github.com/shibinmariyan/smsai/blob/dev/m0/FINDINGS.md) (on the `dev` branch); the full plan is in [`plan.md`](https://github.com/shibinmariyan/smsai/blob/dev/plan.md).
 
 ## Hosts
