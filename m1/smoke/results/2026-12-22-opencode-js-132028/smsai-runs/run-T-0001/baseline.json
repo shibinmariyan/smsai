@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "npm",
+    "run",
+    "test"
+  ],
+  "at": "2026-12-22T13:21:31.758Z",
+  "exitCode": 0,
+  "log": "baseline.log",
+  "schema": 1,
+  "status": "passed"
+}

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { readJson, writeJsonAtomic, writeFileAtomic } from "../core/json-file.ts";
 import { stampFor } from "./stamp.ts";
 import { isPreExisting, PRE_EXISTING_NOTE } from "./baseline.ts";
+import { wrapCommand, type SandboxInfo, type SandboxSpec, type WrapDeps } from "./sandbox.ts";
 
 export interface CheckRecord {
   id: string;
@@ -27,6 +28,8 @@ export interface CheckRecord {
   checkKind?: "command" | "secret-scan";
   /** The staged tree the check ran on (tree hash, plan section 3), when something was staged and nothing tracked was unstaged. */
   treeHash?: string;
+  /** Whether the runner's own sandbox wrapped the command (m4/PLAN.md S1), and if not, why. Absent in records before 2.0.0. */
+  sandbox?: SandboxInfo;
 }
 
 /** The attempt and stage that ran a check (plan section 8 item 20: reviewers' evidence must be their own). */
@@ -58,6 +61,10 @@ export interface RunCheckOptions {
   /** Stamp the record with this origin and tree hash; default: found from the run folder (the open attempt) by `stampFor`. */
   stamp?: { origin?: CheckOrigin; treeHash?: string };
   checkKind?: "command" | "secret-scan";
+  /** Run the command in the runner's own sandbox (m4/PLAN.md S1). Absent: not sandboxed, recorded as such. */
+  sandbox?: SandboxSpec;
+  /** For tests: the platform, home, PATH and probe the sandbox is built for. */
+  sandboxDeps?: WrapDeps;
 }
 
 export interface CheckResult {
@@ -161,12 +168,13 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
   const timeoutMs = opts.timeoutMs ?? 10 * 60_000;
   const out = new BoundedOutput(opts.maxOutputBytes ?? 64 * 1024);
   mkdirSync(join(opts.runDir, "checks"), { recursive: true });
+  const wrapped = opts.sandbox ? wrapCommand(argv, opts.sandbox, opts.sandboxDeps) : { argv, info: { level: "not sandboxed", reason: "no sandbox was requested" } as SandboxInfo };
 
   const startedAt = new Date().toISOString();
   const outcome = await new Promise<{ code: number; signal: string | null; timedOut: boolean; spawnError: string | null }>((resolve) => {
     let timedOut = false;
     let settled = false;
-    const child = spawn(argv[0]!, argv.slice(1), {
+    const child = spawn(wrapped.argv[0]!, wrapped.argv.slice(1), {
       cwd: opts.projectDir,
       env,
       shell: false,
@@ -234,6 +242,7 @@ export async function runCheck(opts: RunCheckOptions): Promise<CheckResult> {
     totalBytes: out.total,
     omittedBytes: omitted,
     ...stamp,
+    sandbox: wrapped.info,
   };
   writeJsonAtomic(paths.record, record);
   return { record, recordPath: paths.record, tail: tailOf(text, opts.tailLines ?? 40) };

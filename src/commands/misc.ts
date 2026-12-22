@@ -31,7 +31,7 @@ import { activeRun } from "./run.ts";
 import { renderEstimateLines } from "../usage/index.ts";
 import { tierEstimates } from "./usage.ts";
 import {
-  docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
+  checkSandboxOf, docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
   type Handler, type Io,
   packageVersion,
 } from "./common.ts";
@@ -84,6 +84,7 @@ export const check: Handler = async (args, io) => {
   mkdirSync(home, { recursive: true });
   return withCheckErrors(io, async () => printCheck(io, values.json, id, await runCheck({
     projectDir: known.value.cwd ? join(project, known.value.cwd) : project, runDir, id, command, home,
+    sandbox: checkSandboxOf(project, home, known.value.network === true),
     ...(values["timeout-ms"] ? { timeoutMs: Number(values["timeout-ms"]) } : {}),
   }), runDir));
 };
@@ -98,10 +99,11 @@ function nextCheckId(runDir: string): string {
 function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult, runDir: string): number {
   const rec = r.record;
   const preExisting = rec.exitCode !== 0 && !rec.timedOut && !rec.spawnError && isPreExisting(runDir, rec.argv);
-  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, ...(preExisting ? { preExisting: true } : {}), id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath };
+  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, ...(preExisting ? { preExisting: true } : {}), id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath, ...(rec.sandbox ? { sandbox: rec.sandbox } : {}) };
   if (json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
   else {
     io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}${preExisting ? ` (${PRE_EXISTING_NOTE})` : ""}`}`);
+    if (rec.sandbox?.level === "not sandboxed") io.out(`  not sandboxed: ${rec.sandbox.reason ?? "unknown reason"}`);
     if (r.tail) io.out(r.tail);
   }
   return result.ok ? 0 : 1;

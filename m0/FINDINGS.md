@@ -67,7 +67,11 @@ checks that the same settings hold when the model drives the tools, and has not 
 
 Profile path rules (hand tests, same version): paths must be absolute or start with `~/`; a relative path is
 rejected; `":project_roots/.env"` is accepted but had no effect, so SMSAI writes absolute paths. A `"write"` entry
-for a file under a `"none"` glob crashed the sandbox (bwrap mount error).
+for a file under a `"none"` glob crashed the sandbox (bwrap mount error). Found 2026-12-22 while building the adapter (`codex
+debug prompt-input`, no model): an entry whose PARENT folder is missing also stops the sandbox ("bwrap: Can't bind
+mount ... .github: No such file or directory" for a `.github/workflows` entry with no `.github`), and Codex will not
+even load `AGENTS.md`. A missing file in a folder that exists is fine. The adapter moves such a "read" entry up to the
+first missing folder and leaves out a "none" entry under a missing folder.
 
 Setup facts: Codex will not set up its sandbox with `CODEX_HOME` under `/tmp`; with the network off, a command's
 output is lost when stdout is a pipe (files work). Accepted keys: `approval_policy` (`never`, `on-request`;
@@ -242,7 +246,7 @@ noted (gpt-6-luna).
 | H-15 | yes | The hook sees `agentType` on sub-agent calls and limited each agent to its folder. `apply_patch` carries its paths in the patch text (`*** Add File: <path>`), not in a path field: a hook that reads only `path` lets every patch through (the first run's "no"). |
 | H-19 | yes | The main session as a custom agent whose tools leave out the agent tool started no sub-agent. |
 | H-22 | yes | `AGENTS.md` importing `@.smsai/rules.md` loaded the rules (answered without a tool call). |
-| H-28 | partial | `session.usage_checkpoint` (premium requests, nano AIU) and per-message `outputTokens`; no input-token counts in the events. |
+| H-28 | yes (corrected 2026-12-22) | First read as partial from `session.usage_checkpoint` (premium requests, nano AIU). Re-read from the same evidence while building the usage reader: `session.usage_record` has `inputTokens` (including cache reads and writes: 15628 = 3 + 9485 + 6140 against `copilotUsage.tokenDetails`), `outputTokens` (including reasoning), `cacheReadTokens`, `cacheWriteTokens` and `model` per call, with `agentId` on a sub-agent's call (named by `subagent.started`). |
 | H-26r | partial | Repository files only (`…-091402/`): the hook in `.github/hooks/` ran in a trusted folder and denied `npm install`, but the sandbox policy in `.github/copilot/settings.json` (relative paths) did not apply: `.smsai/state.json` was written. |
 | H-26ra | partial | The same with absolute paths (`…-091950/`): same result. **Repository settings do not set the sandbox policy.** |
 | H-26u | yes | User settings with paths relative to the session folder (`readonlyPaths: [".smsai", "AGENTS.md", ".github"]`, `deniedPaths: [".env", …]`) held in the project (`…-092054/`), with the hook from `.github/hooks/`. One user-level policy therefore fits every project. |

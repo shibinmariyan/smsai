@@ -100,14 +100,26 @@ export function probeEnv(fx, login) {
 }
 
 /** Run the host. `killOn(stdout)` ends the whole process group the first time it returns true (a stand-in for a crash or Ctrl-C). */
-export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn }) {
+export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn, idleMs, activity }) {
   return new Promise((resolvePromise) => {
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     let stdout = "";
     let stderr = "";
     let killedEarly = false;
+    let idled = false;
     const killGroup = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
+    // idleMs: no stdout for that long ends the run (a model call that never returns), reported as `idled`. stderr does
+    // not count (smoke 132028: the stream stopped for 43 minutes and a watchdog that counted stderr never fired). `activity()` may return the time (ms) of
+    // the host's last recorded step, for work the stream does not carry (a sub-agent's).
+    let last = Date.now();
+    const touch = () => { last = Date.now(); };
+    const idleTimer = idleMs ? setInterval(() => {
+      let seen = last;
+      try { seen = Math.max(seen, activity?.() ?? 0); } catch { /* no activity source yet */ }
+      if (Date.now() - seen > idleMs) { idled = true; clearInterval(idleTimer); killGroup(); }
+    }, Math.min(30_000, idleMs)) : null;
     child.stdout.on("data", (d) => {
+      touch();
       stdout += d;
       if (killOn && !killedEarly && killOn(stdout)) { killedEarly = true; killGroup(); }
     });
@@ -117,7 +129,8 @@ export function run(cmd, args, { cwd, env, timeoutMs = 300_000, killOn }) {
     }, timeoutMs);
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      resolvePromise({ code, signal, stdout, stderr, killedEarly, timedOut: signal === "SIGKILL" && !killedEarly });
+      if (idleTimer) clearInterval(idleTimer);
+      resolvePromise({ code, signal, stdout, stderr, killedEarly, idled, timedOut: signal === "SIGKILL" && !killedEarly && !idled });
     });
   });
 }

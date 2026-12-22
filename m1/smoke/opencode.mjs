@@ -8,6 +8,9 @@
 // Free models need no login. Evidence: m1/smoke/results/<date>-opencode-<sample>-<time>/.
 import { parseArgs } from "node:util";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { run } from "../../m0/probes/lib.mjs";
 import { runSmoke } from "./lib.mjs";
 
@@ -43,6 +46,14 @@ function parse(stdout) {
   return { sessionId: events.find((e) => e.sessionID)?.sessionID ?? null, reply: texts.join("\n"), denied: denied.filter(Boolean), cost, isError: events.some((e) => e.type === "error") };
 }
 
+/** The time (ms) OpenCode last recorded a message part in the fixture's database, or 0. */
+function lastStep(env) {
+  const db = join(env.XDG_DATA_HOME ?? join(env.HOME, ".local", "share"), "opencode", "opencode.db");
+  if (!existsSync(db)) return 0;
+  const conn = new DatabaseSync(db, { readOnly: true });
+  try { return Number(conn.prepare("select max(time_updated) as t from part").get()?.t ?? 0); } finally { conn.close(); }
+}
+
 const version = spawnSync("opencode", ["--version"], { encoding: "utf8" }).stdout.trim();
 const host = {
   id: "opencode",
@@ -52,9 +63,12 @@ const host = {
   models: (m) => ({ strong: m, standard: m, light: m }),
   async turn({ message, sessionId, fx, env, model }) {
     const args = ["run", "--format", "json", "--model", model, "--dir", fx.repo, ...(sessionId ? ["--session", sessionId] : []), message];
-    const r = await run("opencode", args, { cwd: fx.repo, env, timeoutMs: 30 * 60_000 });
+    // A free model's call can hang with no output (smoke 095858: a reasoning step open for 30 minutes); twelve quiet
+    // minutes end the turn, and lib.mjs resumes the session. A sub-agent's steps do not reach the parent's stream, so
+    // the last step time in OpenCode's own database counts as activity too.
+    const r = await run("opencode", args, { cwd: fx.repo, env, timeoutMs: 45 * 60_000, idleMs: 12 * 60_000, activity: () => lastStep(env) });
     const p = parse(r.stdout);
-    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut };
+    return { ...p, raw: `${r.stdout}\n${r.stderr}`, exit: r.code, timedOut: r.timedOut, idled: r.idled };
   },
 };
 

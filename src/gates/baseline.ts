@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeJsonAtomic } from "../core/json-file.ts";
 import { clearedEnv, toArgv } from "./check.ts";
+import { wrapCommand, type SandboxInfo, type SandboxSpec, type WrapDeps } from "./sandbox.ts";
 
 /** The project's full-suite command, as the context supplies it (from the confirmed facts). */
 export interface BaselineSuite {
@@ -14,6 +15,9 @@ export interface BaselineSuite {
   cwd?: string;
   timeoutMs?: number;
   home: string;
+  /** The runner's own sandbox (m4/PLAN.md S1); absent: not sandboxed. */
+  sandbox?: SandboxSpec;
+  sandboxDeps?: WrapDeps;
 }
 
 export type BaselineStatus = "passed" | "failed" | "timed out" | "not runnable" | "no suite";
@@ -27,6 +31,7 @@ export interface BaselineRecord {
   /** Run-folder-relative log of the output (last 64 KiB); absent when nothing ran. */
   log?: string;
   note?: string;
+  sandbox?: SandboxInfo;
 }
 
 export const BASELINE_FILE = "baseline.json";
@@ -47,7 +52,8 @@ export function runBaseline(runDir: string, suite: BaselineSuite | null, at: Dat
     }
     if (!argv) rec = { schema: 1, status: "not runnable", argv: Array.isArray(suite.command) ? suite.command : [suite.command], exitCode: null, at: stamp, note: why };
     else {
-      const r = spawnSync(argv[0]!, argv.slice(1), { cwd: suite.cwd ?? process.cwd(), env: clearedEnv(suite.home), shell: false, stdio: ["ignore", "pipe", "pipe"], timeout: suite.timeoutMs ?? 10 * 60_000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, detached: true } as SpawnSyncOptions);
+      const wrapped = suite.sandbox ? wrapCommand(argv, suite.sandbox, suite.sandboxDeps) : { argv, info: { level: "not sandboxed", reason: "no sandbox was requested" } as SandboxInfo };
+      const r = spawnSync(wrapped.argv[0]!, wrapped.argv.slice(1), { cwd: suite.cwd ?? process.cwd(), env: clearedEnv(suite.home), shell: false, stdio: ["ignore", "pipe", "pipe"], timeout: suite.timeoutMs ?? 10 * 60_000, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024, detached: true } as SpawnSyncOptions);
       if (r.pid) {
         try {
           process.kill(-r.pid, "SIGKILL"); // leftovers of the process group
@@ -60,7 +66,7 @@ export function runBaseline(runDir: string, suite: BaselineSuite | null, at: Dat
       const out = Buffer.concat([Buffer.from(r.stdout ?? ""), Buffer.from(r.stderr ?? "")]);
       const tail = out.length > MAX_LOG ? out.subarray(out.length - MAX_LOG) : out;
       const status: BaselineStatus = failedToStart ? "not runnable" : timedOut ? "timed out" : r.status === 0 ? "passed" : "failed";
-      rec = { schema: 1, status, argv, exitCode: r.status, at: stamp, ...(failedToStart ? { note: r.error!.message } : {}) };
+      rec = { schema: 1, status, argv, exitCode: r.status, at: stamp, ...(failedToStart ? { note: r.error!.message } : {}), sandbox: wrapped.info };
       if (!failedToStart) {
         mkdirSync(runDir, { recursive: true });
         writeFileSync(join(runDir, "baseline.log"), tail);

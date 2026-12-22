@@ -13,6 +13,9 @@ import { FACTS_PATH } from "../init/facts.ts";
 import { loadDocuments, readQuestions, wasShown, QUESTIONS_FILE } from "../documents/index.ts";
 import { findIncompatible } from "../upgrade/compat.ts";
 import type { BaselineSuite } from "../gates/baseline.ts";
+import { sandboxSpec, type SandboxSpec } from "../gates/sandbox.ts";
+import { pathPolicyOf } from "../hosts/claude-code/adapter.ts";
+import { protectedWrites } from "../hosts/opencode/config.ts";
 import { loadSecretRules, marksFromApprovals } from "../gates/secret-rules.ts";
 import { unseenApprovals, unseenDocumentApprovals } from "../gates/record-check.ts";
 import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
@@ -328,10 +331,26 @@ export function unseenApprovalProblems(io: Io, projectDir: string): Problem[] {
   return out;
 }
 
+/**
+ * The runner's own sandbox for a check command (m4/PLAN.md S1): the project's protected paths read-only and its
+ * read-denied paths hidden, from the pack's and the project's policy (the layers the host settings use too). Network
+ * stays off unless the confirmed command says `"network": true` in facts.json.
+ */
+export function checkSandboxOf(projectDir: string, home: string, network: boolean): SandboxSpec {
+  const read = (rel: string): string | null => {
+    const f = join(projectDir, rel);
+    return existsSync(f) ? readFileSync(f, "utf8") : null;
+  };
+  const pp = pathPolicyOf({ read });
+  const relOnly = (p: string): string => p.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  const hidden = pp.readDenied.map(relOnly).filter((p) => p && !p.startsWith("/") && !p.startsWith("~") && !p.split("/").includes(".."));
+  return sandboxSpec({ root: projectDir, home, readOnlyGlobs: protectedWrites(pp), hiddenGlobs: hidden.flatMap((p) => (/[*?[]/.test(p) ? [p] : [p, `${p}/**`])), network });
+}
+
 /** The suite for the run-start baseline (R47): the first `test` command of the confirmed facts, run in its folder; null when there is none. */
 export function baselineSuiteOf(io: Io, projectDir: string): BaselineSuite | null {
   if (!factsConfirmed(projectDir)) return null;
-  let facts: { commands?: Array<{ value: { kind: string; command: string; cwd?: string } }> };
+  let facts: { commands?: Array<{ value: { kind: string; command: string; cwd?: string; network?: boolean } }> };
   try {
     facts = readJson(join(projectDir, FACTS_PATH)) as typeof facts;
   } catch {
@@ -341,7 +360,7 @@ export function baselineSuiteOf(io: Io, projectDir: string): BaselineSuite | nul
   if (!test) return null;
   const home = join(smsaiHome(io), "projects", defaultProjectId(realpathSync(projectDir)), "check-home");
   mkdirSync(home, { recursive: true });
-  return { command: test.value.command, ...(test.value.cwd ? { cwd: join(projectDir, test.value.cwd) } : { cwd: projectDir }), home };
+  return { command: test.value.command, ...(test.value.cwd ? { cwd: join(projectDir, test.value.cwd) } : { cwd: projectDir }), home, sandbox: checkSandboxOf(projectDir, home, test.value.network === true) };
 }
 
 /** The runner context every runner command uses. */

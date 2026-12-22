@@ -102,7 +102,7 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
     const ran = new Set();
     const USER_ANSWER = "For any open question or assumption: I accept the option you or the agent proposed; if none was proposed, take the simplest behaviour. To approve an assumption or a document, give me the exact smsai approve line.";
     summary.userAnswer = USER_ANSWER;
-    let sessionId = null, message = firstMessage ?? sample.request, idle = 0, accepted = false;
+    let sessionId = null, message = firstMessage ?? sample.request, idle = 0, accepted = false, stalls = 0;
     for (let t = 1; t <= turns && !accepted; t++) {
       const r = await host.turn({ message, sessionId, fx, env, model });
       sessionId = r.sessionId ?? sessionId;
@@ -121,9 +121,18 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
         did.push(`$ ${c}\n${res.out.trim()}`);
         if (/^smsai accept T-/.test(c) && res.code === 0) accepted = true;
       }
-      summary.turns.push({ turn: t, cost_usd: r.cost, is_error: r.isError, exit: r.exit, timed_out: r.timedOut, denied: r.denied, userCommands: todo, reply: r.reply.slice(0, 1500) });
+      summary.turns.push({ turn: t, cost_usd: r.cost, is_error: r.isError, exit: r.exit, timed_out: r.timedOut, ...(r.idled ? { stalled: true } : {}), denied: r.denied, userCommands: todo, reply: r.reply.slice(0, 1500) });
       console.log(`turn ${t}: $${(r.cost ?? 0).toFixed(3)}  denied ${r.denied.length}  user ran ${todo.length}${todo.length ? ": " + todo.join(" | ") : ""}`);
       if (!sessionId || r.timedOut) break;
+      // A stalled model call (no output for the host's idle limit): resume the same session, at most twice in a row.
+      if (r.idled && !did.length) {
+        stalls += 1;
+        if (stalls > 2) break;
+        console.log(`turn ${t}: stalled (no output), resuming the session (${stalls}/2)`);
+        message = "Continue with the task where you stopped.\n\n" + USER_ANSWER;
+        continue;
+      }
+      stalls = 0;
       if (accepted) break;
       if (stopAfter && t >= stopAfter) break;
       idle = did.length ? 0 : idle + 1;

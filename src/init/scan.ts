@@ -37,6 +37,8 @@ export interface CommandInfo {
   name: string;
   /** Folder the command runs in, when not the project root. */
   cwd?: string;
+  /** The user allows the command network access inside the check sandbox (m4/PLAN.md S1). Never set by the scan. */
+  network?: boolean;
 }
 
 export interface InitFacts {
