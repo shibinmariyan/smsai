@@ -8,9 +8,11 @@
 //
 // Usage (from the repository root, on a clean tree):
 //   node tools/cut-release.mjs --version 1.0.0-beta.1             # branch release/1.x, tag v1.0.0-beta.1
-//   node tools/cut-release.mjs --version 1.0.0 --main             # also move main to this release (the newest line)
+//   node tools/cut-release.mjs --version 1.0.0                    # main moves too when this is the newest stable version
 //   node tools/cut-release.mjs --version 1.0.0 --dry-run          # list what the snapshot would hold, write nothing
-// Options: --from <ref> (default dev)  --branch <name> (default release/<major>.x)
+// Options: --from <ref> (default dev)  --branch <name> (default release/<major>.x)  --no-main (never move main)
+// main shows the newest release: it moves for a stable version higher than every stable tag, and for a pre-release
+// only while no stable version exists (before 1.0.0). A fix on an older line (1.1.1 after 2.0.0) leaves it alone.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 
@@ -26,7 +28,7 @@ const REPO_URL = "https://github.com/shibinmariyan/smsai";
 const { values } = parseArgs({
   options: {
     version: { type: "string" }, from: { type: "string", default: "dev" }, branch: { type: "string" },
-    main: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false },
+    "no-main": { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false },
   },
 });
 const fail = (m) => { console.error(`cut-release: ${m}`); process.exit(1); };
@@ -89,15 +91,31 @@ git(["update-ref", `refs/heads/${branch}`, commit, ...(parent ? [parent] : [])])
 git(["tag", "-a", tag, commit, "-m", `SMSAI ${version}`]);
 
 const moved = [branch];
-if (values.main) {
+const parse = (v) => { const x = /^v?(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(v); return x ? { n: [+x[1], +x[2], +x[3]], pre: x[4] ?? null } : null; };
+const cmp = (a, b) => {
+  for (let i = 0; i < 3; i++) if (a.n[i] !== b.n[i]) return a.n[i] - b.n[i];
+  if (a.pre === b.pre) return 0;
+  if (a.pre === null) return 1;
+  if (b.pre === null) return -1;
+  return a.pre.localeCompare(b.pre, "en", { numeric: true });
+};
+const me = parse(version);
+// Only this project's releases count: tags on a release/* branch (a clone may carry unrelated older tags).
+const lineRefs = git(["for-each-ref", "--format=%(refname)", "refs/heads/release/"]).split("\n").filter(Boolean);
+const released = new Set(lineRefs.flatMap((ref) => git(["tag", "-l", "v*", "--merged", ref]).split("\n").filter(Boolean)));
+const stableTags = [...released].filter((t) => t !== tag).map(parse).filter((x) => x && x.pre === null);
+const newest = me.pre === null ? stableTags.every((t) => cmp(me, t) > 0) : stableTags.length === 0;
+if (!values["no-main"] && newest) {
   const mainSha = tryGit(["rev-parse", "--verify", "refs/heads/main"]);
-  // main follows the newest line; it is moved only to a commit that contains its current tip (or created).
+  let target = commit;
+  // main only ever moves forward: when it changes line (2.0.0 after 1.x), a merge commit with this release's tree joins them.
   if (mainSha && tryGit(["merge-base", "--is-ancestor", mainSha, commit]) === null) {
-    console.error(`cut-release: main (${mainSha.slice(0, 12)}) is not part of ${branch}'s history, so it was left alone; the release is cut.`);
-  } else {
-    git(["update-ref", "refs/heads/main", commit, ...(mainSha ? [mainSha] : [])]);
-    moved.push("main");
+    target = git(["commit-tree", tree, "-p", mainSha, "-p", commit, "-F", "-"], `main: ${tag}\n\nmain now shows ${branch} (${version}).\n`);
   }
+  git(["update-ref", "refs/heads/main", target, ...(mainSha ? [mainSha] : [])]);
+  moved.push("main");
+} else if (!newest) {
+  console.log(`main left alone: ${version} is not the newest release`);
 }
 
 console.log(`cut ${tag}: ${commit.slice(0, 12)} on ${moved.join(" and ")} (${kept.length} files; ${dropped} development files left out)`);
