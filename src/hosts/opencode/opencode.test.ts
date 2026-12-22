@@ -156,3 +156,21 @@ test("usage: sessions of this project from opencode.db, sub-agents by parent, re
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a developer writes its confirmed folders, its IMPL folder and its handoff record (smoke 2026-12-22)", async () => {
+  const fx = fixture(SAMPLE_PROJECT);
+  must(await fx.cli("setup", "--hosts", "opencode"));
+  must(await fx.cli("init", "--scan"));
+  const hash = (await fx.json<{ sha256: string }>("init", "--scan")).sha256;
+  must(await fx.cli("init", "--confirm", "--hash", hash));
+  must(await fx.cli("sync"));
+  const cfg = JSON.parse(readFileSync(join(fx.dir, "opencode.json"), "utf8")) as Record<string, any>;
+  const devs = Object.entries(cfg.agent as Record<string, any>).filter(([n]) => /^smsai-dev/.test(n));
+  assert.ok(devs.length > 0);
+  for (const [n, a] of devs) {
+    const edit = a.permission.edit as Record<string, string>;
+    assert.equal(edit["docs/handoffs/**"], "allow", n);
+    assert.equal(edit["docs/impl/**"], "allow", n);
+    assert.equal(evaluate([cfg.permission.edit, edit], ".smsai/state.json"), "deny", n);
+  }
+});

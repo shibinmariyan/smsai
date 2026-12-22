@@ -28,10 +28,14 @@ export const LOCAL_INSTRUCTION_FILE = "CLAUDE.local.md";
 export const SETTINGS_FILE = ".claude/settings.json";
 export const LOCAL_SETTINGS_FILE = ".claude/settings.local.json";
 
-/** Developer write paths: the confirmed source folders and `<docs>/impl/**`; none until the user confirms (decision M1-3). */
+/**
+ * Developer write paths: the confirmed source folders, `<docs>/impl/**` and `<docs>/handoffs/**` (their handoff record);
+ * none until the user confirms (decision M1-3). On Claude Code the rules are per session, so the handoff folder came from
+ * the other agents' paths; on a host with per-agent paths (OpenCode) a developer needs it itself (smoke 2026-12-22).
+ */
 export function developerWrites(read: (rel: string) => string | null): DeveloperWrites {
   const c = confirmedSourceFolders(read);
-  if (c.state === "pending") return { state: "pending", reason: c.reason, folders: [], paths: [] };
+  if (c.state === "pending") return { state: "pending", reason: c.reason, folders: [], paths: [], impl: "" };
   let docs = DEFAULT_DOCS_DIR;
   try {
     const cfg = JSON.parse(read(".smsai/smsai.json") ?? "{}") as { docs?: unknown };
@@ -39,8 +43,9 @@ export function developerWrites(read: (rel: string) => string | null): Developer
   } catch {
     // an unreadable smsai.json is reported by doctor; the default folder applies here
   }
-  const impl = `${docs.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "")}/impl/**`;
-  return { state: "confirmed", reason: "", folders: c.folders, paths: [...c.folders, impl] };
+  const base = docs.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  const impl = `${base}/impl/**`;
+  return { state: "confirmed", reason: "", folders: c.folders, paths: [...c.folders, impl, `${base}/handoffs/**`], impl };
 }
 
 export function generateClaudeCode(ctx: HostContext): Desired {

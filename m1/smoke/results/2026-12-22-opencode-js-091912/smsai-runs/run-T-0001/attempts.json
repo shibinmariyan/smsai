@@ -1,0 +1,92 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "handoff": "handoffs/lld-T-0001-att-02596e38.json",
+      "id": "att-02596e38",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "d6214b91ae47b932ff5355cf842f63047a8f0307492b8ff42b4d5f5560098bc4"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "7928c35645510b945e139dea4ad6ea509cc06223399a683374593594f7826979"
+        }
+      ],
+      "issued": "2026-12-22T09:20:19.366Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "used"
+    },
+    {
+      "agent": "dev-1",
+      "id": "att-719cc689",
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "87040b503d7bec1e1a323bfdee80f489c341813f3cba5ad09b00ac777a84a476"
+        }
+      ],
+      "issued": "2026-12-22T09:31:40.091Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "open",
+      "task_row": 3
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "00f62e2ef851c6cf86137a87d75414732d53cfc4",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-that-returns"
+  },
+  "created": "2026-12-22T09:20:14.522Z",
+  "incompatible": [],
+  "omitted": [],
+  "personal_data": [],
+  "plan_hash": "7928c35645510b945e139dea4ad6ea509cc06223399a683374593594f7826979",
+  "produced": [
+    {
+      "attempt": "att-02596e38",
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md",
+      "sha256": "87040b503d7bec1e1a323bfdee80f489c341813f3cba5ad09b00ac777a84a476",
+      "stage": "lld"
+    }
+  ],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "facts-confirmed.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run baseline": 1,
+      "run check scripts": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1,
+      "views.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

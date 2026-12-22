@@ -153,6 +153,8 @@ export interface DeveloperWrites {
   reason: string;
   /** Confirmed source-folder patterns. */
   folders: string[];
-  /** `folders` plus the IMPL folder. */
+  /** `folders`, the IMPL folder and the handoff folder. */
   paths: string[];
+  /** The IMPL folder pattern; empty while pending. */
+  impl: string;
 }

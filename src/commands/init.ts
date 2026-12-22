@@ -16,6 +16,13 @@ export const init: Handler = (args, io) => {
   if (values.refresh && values.rebuild) throw new UsageError("--refresh and --rebuild cannot be combined");
   if (values.refresh || values.rebuild) return refresh(project, values.rebuild ? "rebuild" : "refresh", values.json, io);
   if (values.confirm) return confirm(project, values.hash, values.json, io);
+  // A plain scan rewrites facts.json from scratch, dropping what the confirmation settled (source folders, statuses), so
+  // on confirmed facts it would void the user's decision without a word (OpenCode smoke 2026-12-22: the Lead rescanned
+  // a confirmed project and every later command said "not initialised"). Changes come through --refresh, which keeps the
+  // confirmation unless the facts change, or --rebuild, which says what it discards.
+  if (factsConfirmed(project)) {
+    return print(io, values.json, refusal("init.already-confirmed", "The project facts are already confirmed; a new scan would discard them. To pick up changes run `smsai init --refresh` (the confirmation stays unless the facts change); to start over, `smsai init --rebuild`."));
+  }
 
   const r = runInitScan(project);
   const h = factsHash(project);

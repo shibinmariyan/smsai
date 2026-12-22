@@ -49,7 +49,7 @@ const claudeCode: HostSupport = {
       if (g.skippedWritable.some((s) => s.path === "**")) {
         notes.push(devWrites.state === "pending"
           ? { severity: "note", source: "writes", message: `developer writes come from the folders confirmed at init --confirm: ${devWrites.reason}; until then developers have no allowed write path` }
-          : { severity: "note", source: "writes", message: `developer writes: ${devWrites.folders.length ? devWrites.folders.join(", ") : "no source folders were confirmed, so developers have no source write path"} (confirmed at init --confirm); IMPL folder ${devWrites.paths.at(-1)}` });
+          : { severity: "note", source: "writes", message: `developer writes: ${devWrites.folders.length ? devWrites.folders.join(", ") : "no source folders were confirmed, so developers have no source write path"} (confirmed at init --confirm); IMPL folder ${devWrites.impl}` });
       }
       // Agent paths under `.smsai/` or the workflows folder never get an allow rule, by design (core protections P4 and P6), so
       // they are not reported on every run. Any other path that was skipped still is.
