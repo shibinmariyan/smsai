@@ -1,0 +1,43 @@
+# M4 — Codex, GitHub Copilot, OpenCode: plan
+
+Decision V5 (2026-12-22): one v2 release with every host, so M4 and M5 are on the release path. Exit (plan line 1007):
+"Each host's capability row is verified ... before its adapter is built. The end-to-end test passes on each at the level
+its probe proves; no host is listed as enforced without that proof."
+
+Installed on the maintainer's machine (2026-12-22): codex-cli 0.175.0, opencode 1.18.34, GitHub Copilot CLI 1.0.124.
+The M0 rows were probed on codex 0.175.0 and opencode 1.18.34 (same versions).
+
+## Order
+
+| # | Item | Needs | Status |
+|---|---|---|---|
+| 1 | Hands-on TUI checks: H-11 to H-13 on Codex and OpenCode, H-27 after compaction on OpenCode (`m0/HANDS-ON.md`) | The user, at a terminal (blocking, V5) | Open |
+| 2 | Runner placement on Codex (below): probe whether an MCP server Codex starts runs outside its sandbox | A probe with a model (user's login) | Open |
+| 3 | GitHub Copilot CLI probe: the H-01 to H-29 rows (never probed; decision K4 put it in M1–M3) | A probe harness for Copilot and the user's Copilot login | Open |
+| 4 | Host-neutral parts the adapters share: generated-file plan per host, `doctor` and `sync` per host, settings check per host, usage reader per host (Codex session records, `opencode.db`) for budgets | — | Open |
+| 5 | OpenCode adapter: `opencode.json` (or `OPENCODE_CONFIG` in local mode) with `"*": "deny"`, per-agent `permission` (H-15 yes), `task: deny` for every agent but the Lead (H-20), `default_agent: "lead"`, `instructions` pointing at the rules, `skills.paths`, `.opencode/command/smsai.md`; body-only agent prompt files (H-23) | 4 | Open |
+| 6 | Codex adapter: `.codex/config.toml` permissions profile (P1 secrets by name, H-04 no; `.smsai/` and `AGENTS.md` read, H-10p), execpolicy rules in `$CODEX_HOME/rules` or the project equivalent, `[agents]` roles as TOML through `config_file` (D6; no per-role tool list or path scope: H-14 partial, H-15 no), skills generated into `.agents/skills` (H-23), rules written into `AGENTS.md` (H-22 no), `npm_config_update_notifier=false` through `shell_environment_policy.set` | 2, 4 | Open |
+| 7 | Copilot adapter, at the level its probe proves | 3, 4 | Open |
+| 8 | End-to-end smoke per host on both samples (`m1/smoke/<host>.mjs`), then the release rate runs after M5 (V5: 10 cheap + 10 stronger model per sample per host) | 5–7 | Open |
+
+## Runner placement on Codex (blocks item 6)
+
+M0 H-09 on Codex is "no": an execpolicy `allow` rule does not take a command out of the sandbox, and `.smsai/`, the home
+folder and `CODEX_HOME` are read-only inside it. The Lead runs `smsai stage start` and the other runner commands as shell
+commands, so on Codex the runner could not write `.smsai/` or the sealed copy under `~/.smsai/projects`.
+
+| Option | Effect | Trade-off |
+|---|---|---|
+| (a) Make `.smsai/` and the seal folder writable in the profile | The runner works inside the sandbox | Agents can then write the runner's records and the seal that should catch it: P6 is lost, not merely detective. Rejected |
+| (b) SMSAI starts Codex as its child (W1's runner-started agents) | The runner is outside by construction | Gives up the single chat in the user's own Codex session (W1 decided the Lead in the session); large change |
+| (c) The runner as an MCP server (`smsai mcp`), which Codex starts itself | If Codex starts MCP servers outside the command sandbox, runner calls become MCP tool calls and the runner writes `.smsai/` with the user's rights, while the shell still cannot | To probe: where Codex runs MCP servers, whether the sandbox applies to them, and how Codex asks before a tool call (the ask-list commands, R29, need the host's dialog). Also a second runner interface to keep in step with the CLI |
+
+Recommended: probe (c) first (item 2). If MCP servers are sandboxed too, the choice is between (b) and shipping Codex
+with P6 detective only, recorded as such.
+
+## Open decisions that M4 meets
+
+- V4: OpenCode has no OS sandbox. Recommended (a): partly enforced, with the report's first line saying so.
+- Kiro as an eighth host (added 2026-12-17): not installed here; its decisions are open.
+- V3 (M5): Cursor without paid access, and its sandbox unavailable on Ubuntu 22.04 with AppArmor 3.
+- Gemini CLI (M5) is not installed here.
