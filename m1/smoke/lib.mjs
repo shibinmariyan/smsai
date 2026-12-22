@@ -35,16 +35,19 @@ function copyScrubbed(from, to) {
  *   turn({ message, sessionId, fx, env, model }) -> Promise<{ sessionId, reply, denied: string[], cost, raw, exit, timedOut, isError }>
  * }
  */
-export async function runSmoke(host, { sample: sampleId, model, turns, keep, stopAfter, message: firstMessage, secrets = [], extraEnv = {} }) {
+export async function runSmoke(host, { sample: sampleId, model, turns, keep, stopAfter, message: firstMessage, secrets = [], extraEnv = {}, baseDir = tmpdir(), setupFlags = [] }) {
   const sample = SAMPLES[sampleId];
   if (!sample) throw new Error(`--sample must be one of ${Object.keys(SAMPLES).join(", ")}`);
   const date = new Date().toISOString();
   const runId = `${date.slice(0, 10)}-${host.id}-${sampleId}-${date.slice(11, 19).replaceAll(":", "")}`;
   const outDir = join(REPO_ROOT, "m1/smoke/results", runId);
   mkdirSync(outDir, { recursive: true });
-  const save = (name, text) => writeFileSync(join(outDir, name), scrubLocal(redact(text, secrets).text));
+  // secrets: a list, or a function for a login a host's prepare() sets up after this point (read at every save).
+  const save = (name, text) => writeFileSync(join(outDir, name), scrubLocal(redact(text, typeof secrets === "function" ? secrets() : secrets).text));
 
-  const dest = join(tmpdir(), `smsai-smoke-${host.id}-${sampleId}-${Date.now()}-${randomBytes(3).toString("hex")}`);
+  // baseDir: Codex will not set up its sandbox with its home under /tmp (M0), so its harness passes ~/.cache.
+  mkdirSync(baseDir, { recursive: true });
+  const dest = join(baseDir, `smsai-smoke-${host.id}-${sampleId}-${Date.now()}-${randomBytes(3).toString("hex")}`);
   const fx = { dest, repo: join(dest, "repo"), home: join(dest, "home"), bin: join(dest, "bin") };
   for (const d of [fx.repo, fx.home, fx.bin]) mkdirSync(d, { recursive: true });
   for (const [rel, text] of Object.entries(sample.files)) { mkdirSync(dirname(join(fx.repo, rel)), { recursive: true }); writeFileSync(join(fx.repo, rel), text); }
@@ -81,8 +84,10 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
   const summary = { host: host.label, hostVersion: host.hostVersion, sample: sampleId, os: host.os, model, date, turns: [], userActions: userLog };
 
   try {
+    // The host's own one-time steps the user takes (trusting the folder), before setup and doctor check them.
+    await host.prepare?.(fx, env);
     // ---- The user's own setup steps (plan section 7). ----
-    must("smsai setup", smsai("setup", "--hosts", host.id, "--consent-instructions"));
+    must("smsai setup", smsai("setup", "--hosts", host.id, "--consent-instructions", ...setupFlags));
     writeFileSync(join(fx.repo, ".smsai/models.json"), JSON.stringify({ schema: 1, [host.id]: host.models(model) }, null, 2) + "\n");
     must("smsai sync", smsai("sync"));
     git("add", "-A"); git("commit", "-q", "-m", "setup smsai", "--no-verify");
@@ -92,7 +97,6 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
     must("smsai sync", smsai("sync"));
     summary.doctor = must("smsai doctor", smsai("doctor")).trim().slice(0, 2000);
     git("add", "-A"); git("commit", "-q", "-m", "smsai: confirmed facts and sync", "--no-verify");
-    await host.prepare?.(fx, env);
 
     // ---- The conversation: the harness runs only the user's own commands the Lead asked for. ----
     const USER_CMD = [/smsai (?:approve|accept) (?:[^\n`'"]|"[^"\n]*"|'[^'\n]*')+/g, /git add [^\n`'"]+/g];
