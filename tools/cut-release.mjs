@@ -119,5 +119,6 @@ if (!values["no-main"] && newest) {
 }
 
 console.log(`cut ${tag}: ${commit.slice(0, 12)} on ${moved.join(" and ")} (${kept.length} files; ${dropped} development files left out)`);
-console.log(`nothing was pushed. To publish (CI tests, publishes to npm and creates the GitHub release from the tag):`);
+console.log(`nothing was pushed. Next: push, then on GitHub create a release from ${tag}${me.pre ? ' (tick "pre-release")' : ""} and click Publish;`);
+console.log(`publishing the release runs the tests and publishes ${version} to npm (release.yml):`);
 console.log(`  git push origin ${moved.map((b) => `${b}`).join(" ")} ${tag}`);
