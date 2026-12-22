@@ -48,7 +48,7 @@ test("a run records the SMSAI version and schemas it started with", () => {
   const dir = tempDir("smsai-up-");
   config(dir, "1.2.0", ">=1.2.0,<2");
   const run = startRun(ctxFor(dir, "1.2.0"));
-  assert.deepEqual(ledgerOf(dir, run)["started_with"], { smsai_version: "1.2.0", schemas: { "smsai.json": 1, "generated.lock": 1, "tasks.json": 1, "governance.json": 1, "bugs.json": 1, "facts-confirmed.json": 1, "views.json": 1, "run state": 1, "run ledger": 1, "run baseline": 1 } });
+  assert.deepEqual(ledgerOf(dir, run)["started_with"], { smsai_version: "1.2.0", schemas: { "smsai.json": 1, "generated.lock": 1, "tasks.json": 1, "governance.json": 1, "bugs.json": 1, "facts-confirmed.json": 1, "views.json": 1, "run state": 1, "run ledger": 1, "run baseline": 1, "run check scripts": 1 } });
 });
 
 test("after a minor upgrade the run continues and its state is migrated at the next runner call", () => {

@@ -19,6 +19,7 @@ import { activeRun } from "./run.ts";
 import { readGovernance, readProjectPolicy, type RemovalRecord } from "./governance.ts";
 import { entryName, flatten } from "../policy/layers.ts";
 import { FALSE_POSITIVE_SUBJECT } from "../gates/secret-rules.ts";
+import { CHECK_SCRIPTS_SUBJECT, scriptTargets, scriptsHash } from "../gates/check-scripts.ts";
 
 export const approve: Handler = (args, io) => {
   const { values, positionals } = parse(args, { hash: { type: "string" }, tier: { type: "string" } });
@@ -54,10 +55,11 @@ export const approve: Handler = (args, io) => {
   }
 
   if (first === "request") return approveRequest(io, project, requireArg(second, "request id (R-xxxxxxxx)"), hash, values.json);
+  if (first === CHECK_SCRIPTS_SUBJECT) return approveCheckScripts(io, project, requireArg(second, "`<run>:<entry id>`"), hash, values.json);
   if (first === "secret") return approveSecret(io, project, requireArg(second, "`<file>:<line>`"), hash, values.json);
   if (first === "assumption") return approveAssumption(io, project, requireArg(second, "`<document path>#<A-id>`"), hash, values.json);
 
-  const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>`, `assumption <path>#<A-id>` or `request <R-id>`");
+  const id = requireArg(first, "document id, `plan <task>`, `flags <attempt>`, `assumption <path>#<A-id>`, `request <R-id>` or `check-scripts <run>:<entry id>`");
   if (!parseId(id)) throw new UsageError(`${id} is not a document id (BRD-000123), nor plan or flags`);
   const doc = loadDocuments(docsDirOf(project)).docs.find((d) => d.id === id);
   if (!doc) return print(io, values.json, refusal("approve.unknown-doc", `There is no document ${id}.`));
@@ -125,9 +127,33 @@ function approveRequest(io: Parameters<Handler>[1], project: string, id: string,
     return print(io, json, refusal("approve.not-shown", `${id} was never shown at this hash. Run \`smsai approval-view ${id}\` first; an approval counts only for a view the runner printed.`));
   }
   const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
-    addApprovalRecord(io, project, { subject: "request", ref: id, sha256: hash, task: "" }, rt.now);
-    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", detail: { subject: "request", ref: id, hash: hash.slice(0, 16), by: userName(io), entry: found.what.slice(0, 200) } }, rt.now);
+    // A check command's request also pins the scripts it runs now (plan item 10): a later change refuses its gate.
+    const command = entry && entry.section === "check_commands" ? (entry.raw as { command?: unknown }).command : undefined;
+    const scripts = typeof command === "string" ? scriptsHash(scriptTargets(project, command)) : undefined;
+    addApprovalRecord(io, project, { subject: "request", ref: id, sha256: hash, task: "", ...(scripts ? { scripts } : {}) }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", detail: { subject: "request", ref: id, hash: hash.slice(0, 16), by: userName(io), entry: found.what.slice(0, 200), ...(scripts ? { scripts: scripts.slice(0, 16) } : {}) } }, rt.now);
     return { ok: true as const, message: cliMessage("approve.recorded", `Approved request ${id} (${found.what}) at ${hash.slice(0, 12)}. It applies for you only.`) };
+  });
+  return print(io, json, r);
+}
+
+/**
+ * The user accepts changed scripts of one policy check command for one run (plan item 10; decision 2026-12-21). The reference
+ * is `<run>:<entry id>` and the hash binds the run, the entry and the scripts (`checkScriptsApprovalHash`); only the hash the
+ * gate refusal printed counts, so a script changed again needs another acceptance.
+ */
+function approveCheckScripts(io: Parameters<Handler>[1], project: string, ref: string, hash: string, json: boolean | undefined): number {
+  const m = /^(run-[A-Za-z0-9-]+):(\S+)$/.exec(ref);
+  if (!m) throw new UsageError("check scripts are named `<run>:<entry id>`, as the gate refusal prints them");
+  if (!wasShownRecord(io, project, CHECK_SCRIPTS_SUBJECT, ref, hash)) {
+    return print(io, json, refusal("approve.not-shown", `The scripts of ${ref} were never shown at this hash. The gate refusal shows them; an approval counts only for a view the runner printed.`));
+  }
+  const run = m[1]!;
+  const r = withRunner(runnerContext(io, project, "smsai approve"), (rt) => {
+    const task = loadTasks(rt.smsaiDir).tasks.find((t) => t.run === run)?.id ?? "";
+    addApprovalRecord(io, project, { subject: CHECK_SCRIPTS_SUBJECT, ref, sha256: hash, task, run }, rt.now);
+    appendEvent(rt.smsaiDir, rt.lock, { event: "approval.record", run, ...(task ? { task } : {}), detail: { subject: CHECK_SCRIPTS_SUBJECT, ref: ref.slice(0, 200), hash: hash.slice(0, 16), by: userName(io) } }, rt.now);
+    return { ok: true as const, message: cliMessage("approve.recorded", `Accepted the changed scripts of ${ref} at ${hash.slice(0, 12)} for this run. A further change needs another acceptance.`) };
   });
   return print(io, json, r);
 }

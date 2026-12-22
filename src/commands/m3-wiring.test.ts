@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { fixture, type Fx } from "./fixture.ts";
 import { RUNNER_ALLOW, ASK } from "../hosts/claude-code/settings.ts";
 import { verifyLog } from "../core/audit-log.ts";
+import { checkScriptSupport } from "./common.ts";
+import { CHECK_SCRIPTS_SUBJECT, scriptTargets, scriptsHash } from "../gates/check-scripts.ts";
 
 const write = (fx: Fx, rel: string, v: unknown): string => {
   const p = join(fx.dir, rel);
@@ -109,3 +111,31 @@ function runWith(fx: Fx, env: NodeJS.ProcessEnv, ...args: string[]): Promise<{ c
     p.on("close", (code) => resolve({ code: code ?? -1, out }));
   });
 }
+
+test("plan item 10: a check command's request view lists the scripts it pins, its approval records their hash, and `approve check-scripts` needs a shown view", async () => {
+  const fx = await project();
+  write(fx, "package.json", { name: "x", scripts: { lint: "eslint ." } });
+  const p = write(fx, "../p/gate.json", { schema: 1, check_commands: [{ name: "lint", command: "npm run lint", gate: "implementation", reason: "lint at the gate" }] });
+  const fileHash = /hash: ([0-9a-f]{64})/.exec((await fx.cli("approval-view", p)).out)![1]!;
+  assert.equal((await fx.cli("policy", "add", p, "--hash", fileHash)).code, 0);
+  const req = JSON.parse((await fx.cli("policy", "requests", "--json")).out).requests[0] as { id: string; hash: string };
+  const v = await fx.cli("approval-view", req.id);
+  assert.match(v.out, /Scripts pinned \(a later change refuses the check's gate\):\n {2}package\.json#scripts\.lint: [0-9a-f]{64}/);
+  assert.equal((await fx.cli("approve", "request", req.id, "--hash", req.hash)).code, 0);
+  const io = { out: () => {}, err: () => {}, env: fx.env };
+  const support = checkScriptSupport(io, fx.dir);
+  assert.equal(support.approvedScripts(req.id, req.hash), scriptsHash(scriptTargets(fx.dir, "npm run lint")));
+
+  const ref = `run-T-0001:${req.id}`;
+  const hash = "a".repeat(64);
+  assert.equal((await fx.cli("approve", "check-scripts", "not-a-ref", "--hash", hash)).code, 2);
+  const unseen = await fx.cli("approve", "check-scripts", ref, "--hash", hash);
+  assert.equal(unseen.code, 1);
+  assert.match(unseen.out, /never shown at this hash/);
+  support.shown([{ subject: CHECK_SCRIPTS_SUBJECT, ref, sha256: hash }]);
+  const ok = await fx.cli("approve", "check-scripts", ref, "--hash", hash);
+  assert.equal(ok.code, 0, ok.out + ok.err);
+  assert.equal(support.accepted(ref, hash), true);
+  assert.equal(support.accepted(ref, "b".repeat(64)), false);
+  assert.equal(verifyLog(join(fx.dir, ".smsai")).ok, true);
+});

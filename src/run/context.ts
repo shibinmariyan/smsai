@@ -56,6 +56,19 @@ export interface SecretSupport {
   shown(views: ReadonlyArray<{ subject: string; ref: string; sha256: string }>): void;
 }
 
+/**
+ * The user's side of check-command script pins (plan section 8 item 10; decision 2026-12-21). Filled by the command layer;
+ * absent in unit tests, where only the run-start pins apply and nothing can be accepted.
+ */
+export interface CheckScriptSupport {
+  /** The scripts hash this user's latest approval of a project check-command request recorded; undefined when it recorded none. */
+  approvedScripts(entryId: string, entryHash: string): string | undefined;
+  /** Has the user accepted these scripts for this run (`smsai approve check-scripts <ref> --hash <h>`)? */
+  accepted(ref: string, sha256: string): boolean;
+  /** Record these views as shown: `smsai approve check-scripts` counts only for a view the runner printed. */
+  shown(views: ReadonlyArray<{ subject: string; ref: string; sha256: string }>): void;
+}
+
 /** Documents of one kind that exist for the current run (the document package, B2, supplies the real one). */
 export interface DocumentSource {
   find(kind: string): Array<{ path: string }>;
@@ -88,6 +101,8 @@ export interface RunnerContext {
   usageRecords?: () => UsageReadResult;
   /** The secret scan's user rules, false-positive marks and shown records. Absent: built-in patterns only, no marks. */
   secrets?: SecretSupport;
+  /** Script pins of the policy check commands: the user's approvals and acceptances. Absent: run-start pins only. */
+  checkScripts?: CheckScriptSupport;
   /** The full-suite command for the run-start baseline (R47); null: the project has no suite. Absent: no baseline is run or recorded. */
   baselineSuite?: () => BaselineSuite | null;
   /** Skills, rules and policy files whose `requires_smsai` excludes the installed SMSAI (R10): recorded at run start, named in the report. Absent: not checked. */
@@ -129,6 +144,7 @@ export interface ContextOptions {
   budgets?: () => BudgetsConfig;
   usageRecords?: () => UsageReadResult;
   secrets?: SecretSupport;
+  checkScripts?: CheckScriptSupport;
   baselineSuite?: () => BaselineSuite | null;
   incompatibleItems?: () => IncompatibleItem[];
   unseenApprovals?: () => Problem[];
@@ -157,6 +173,7 @@ export function createRunnerContext(o: ContextOptions): RunnerContext {
     ...(o.budgets ? { budgets: o.budgets } : {}),
     ...(o.usageRecords ? { usageRecords: o.usageRecords } : {}),
     ...(o.secrets ? { secrets: o.secrets } : {}),
+    ...(o.checkScripts ? { checkScripts: o.checkScripts } : {}),
     ...(o.baselineSuite ? { baselineSuite: o.baselineSuite } : {}),
     ...(o.incompatibleItems ? { incompatibleItems: o.incompatibleItems } : {}),
     ...(o.unseenApprovals ? { unseenApprovals: o.unseenApprovals } : {}),

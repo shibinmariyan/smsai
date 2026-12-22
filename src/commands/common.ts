@@ -16,7 +16,8 @@ import type { BaselineSuite } from "../gates/baseline.ts";
 import { loadSecretRules, marksFromApprovals } from "../gates/secret-rules.ts";
 import { unseenApprovals, unseenDocumentApprovals } from "../gates/record-check.ts";
 import { createRunnerContext, defaultProjectId, type ApprovalQuery, type ApprovalStore, type Problem, type RunnerContext, type RunnerMessage } from "../run/index.ts";
-import type { LoadedRule, SecretSupport } from "../run/context.ts";
+import { CHECK_SCRIPTS_SUBJECT } from "../gates/check-scripts.ts";
+import type { CheckScriptSupport, LoadedRule, SecretSupport } from "../run/context.ts";
 import type { PolicyFile } from "../policy/layers.ts";
 import { inspectRule } from "../policy/rules.ts";
 import { parseBudgets, readClaudeCodeUsage, type BudgetsConfig } from "../usage/index.ts";
@@ -138,7 +139,7 @@ export function loadTeam(projectDir: string): TeamConfig {
 
 // ---- approval records ----------------------------------------------------------------------------------------
 
-interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; tier?: string; by: string; at: string }
+interface ApprovalRecord { subject: string; ref: string; sha256: string; task: string; run?: string; tier?: string; /** A check-command request: the hash of the scripts it ran when approved. */ scripts?: string; by: string; at: string }
 interface ShownRecord { subject: string; ref: string; sha256: string; at: string; /** Policy in force when a plan or flag view was shown (R45); an approval after a change is refused. */ policy?: string }
 interface ApprovalsFile { schema: 1; approvals: ApprovalRecord[]; shown: ShownRecord[] }
 
@@ -297,6 +298,21 @@ export function secretSupport(io: Io, projectDir: string): SecretSupport {
   };
 }
 
+/** Check-command script pins, the user's side: the scripts recorded with a request approval, run acceptances, shown records. */
+export function checkScriptSupport(io: Io, projectDir: string): CheckScriptSupport {
+  return {
+    approvedScripts: (entryId, entryHash) => {
+      const a = readApprovals(approvalsPath(io, projectDir)).approvals.filter((x) => x.subject === "request" && x.ref === entryId && x.sha256 === entryHash);
+      return a[a.length - 1]?.scripts;
+    },
+    accepted: (ref, sha256) => readApprovals(approvalsPath(io, projectDir)).approvals.some((x) => x.subject === CHECK_SCRIPTS_SUBJECT && x.ref === ref && x.sha256 === sha256),
+    shown: (views) => {
+      const now = new Date();
+      for (const v of views) if (!wasShownRecord(io, projectDir, v.subject, v.ref, v.sha256)) recordShown(io, projectDir, { subject: v.subject, ref: v.ref, sha256: v.sha256 }, now);
+    },
+  };
+}
+
 /** R58: approvals (the user's records and document front matter) that no recorded view backs. Empty when all are backed. */
 export function unseenApprovalProblems(io: Io, projectDir: string): Problem[] {
   const { approvals, shown } = approvalRecords(io, projectDir);
@@ -343,6 +359,7 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     budgets: () => effectiveBudgets(io, projectDir),
     usageRecords: () => readClaudeCodeUsage(projectDir),
     secrets: secretSupport(io, projectDir),
+    checkScripts: checkScriptSupport(io, projectDir),
     baselineSuite: () => baselineSuiteOf(io, projectDir),
     incompatibleItems: () => findIncompatible(projectDir, packageVersion(), join(smsaiHome(io), "org", "policy.json")),
     unseenApprovals: () => unseenApprovalProblems(io, projectDir),

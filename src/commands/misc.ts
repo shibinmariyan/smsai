@@ -1,4 +1,5 @@
 // `check`, `reindex`, `approval-view`, `question add`, `pr-doc`. (`usage` is in usage.ts.)
+import { scriptTargets } from "../gates/check-scripts.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { withLock } from "../core/lock.ts";
@@ -224,7 +225,11 @@ function requestView(io: Io, project: string, id: string, json: boolean | undefi
   const hash = entry ? entry.hash : removal!.hash;
   withLock(join(project, ".smsai"), { command: "smsai approval-view" }, () => recordShown(io, project, { subject: "request", ref: id, sha256: hash }, now));
   const what = entry ? `${entryName(entry)}: ${entry.value} (reason: ${entry.reason}); loosens, applies for you only after you approve it` : `stop the ${entryName({ section: removal!.section ?? "deny", list: removal!.list })} entry "${removal!.value}" applying to you; loosens, the entry stays for everyone else`;
-  io.out(json ? JSON.stringify({ id, hash, what }, null, 2) : `Approval view: request ${id}\n${what}\nHash (sha256): ${hash}\nApprove with: smsai approve request ${id} --hash ${hash}`);
+  // A check command's approval also pins the scripts it runs (plan item 10): show them, so the user sees what is pinned.
+  const command = entry && entry.section === "check_commands" ? (entry.raw as { command?: unknown }).command : undefined;
+  const scripts = typeof command === "string" ? scriptTargets(project, command) : null;
+  const scriptLines = scripts === null ? "" : scripts.length === 0 ? "\nScripts pinned: none (the command names no script file)" : `\nScripts pinned (a later change refuses the check's gate):\n${scripts.map((t) => `  ${t.path}: ${t.sha256 ?? "missing"}`).join("\n")}`;
+  io.out(json ? JSON.stringify({ id, hash, what, ...(scripts ? { scripts } : {}) }, null, 2) : `Approval view: request ${id}\n${what}${scriptLines}\nHash (sha256): ${hash}\nApprove with: smsai approve request ${id} --hash ${hash}`);
   return 0;
 }
 

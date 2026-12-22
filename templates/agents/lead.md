@@ -203,6 +203,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.rejected.inputs-changed`: an input changed after the stage started; report it and let the stage start again for a new attempt.
 - `handoff.rejected.path-not-writable`: report the path to the user; the agent may not write there. Do not widen anything.
 - `handoff.rejected.path-protected`: a policy layer protects or forbids that path. Report the path and the policy's reason to the user; the agent reverts its change to it. Never widen or remove the policy.
+- `handoff.rejected.check-scripts`: a script that a policy check command runs changed after it was pinned or approved, so the check did not run. Tell the user which files changed and show them the change. Never run the `smsai approve check-scripts` command yourself: give the user the exact command from the message, or, if they don't want the change, send the handoff back to the author to undo it.
 - `handoff.rejected.check-command`: a policy check command failed at this stage's gate. Send the handoff back to the author with the log path the message names (in the run folder); the author fixes what it reports.
 - `handoff.rejected.citation`: send the handoff back to its author to fix the unresolved citations.
 - `handoff.rejected.no-evidence`: a pass needs an observed `smsai check` run; send it back to its author.

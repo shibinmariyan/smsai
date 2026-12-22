@@ -315,7 +315,7 @@ Host settings for protected and forbidden paths (2026-12-17):
 
 Not done (open):
 - Host settings: (1) done 2026-12-20, probe K-05 (below): the generated rules stop a child process's write (EROFS) and read (the file is hidden, ENOENT) through the sandbox, and `touch`, `cat` and `grep -r` through the permission layer. Grep and Glob are not tools on Claude Code 2.1.339 (the host says "No such tool available"), so that half of the question does not arise there. (2) The organisation's paths are runner-only. (3) Until `smsai sync` runs after `policy add`, the new path is runner-only. (4) Done 2026-12-20: `deny.write_paths` become Edit and Write deny rules and `deny.read_paths` Read deny rules, from every layer's file (`policyPathPatterns`; test in `policy-paths.test.ts`).
-- Check commands: the hash of the script files the command runs is not recorded (plan item 12 asks for it); the approval is pinned to the command text only. No `smsai approve` wording names the gate beyond the entry text.
+- Check commands: ~~the hash of the script files the command runs is not recorded~~ Done 2026-12-22 (section "Check-command script pins"). No `smsai approve` wording names the gate beyond the entry text.
 - Branch rules do not apply to a branch the user switched to by hand until `commit`.
 - A protected path edit made outside a handoff (an agent's direct write): the Edit and Write tools are now refused by the generated deny rules once `sync` has run; a write through a shell command is caught at the handoff and the commit gate, and by the sandbox only if the documented merge holds (probe open, above).
 
@@ -375,7 +375,7 @@ Still open at M3 exit, none of which changes code already built:
 1. V-R28: a host-backgrounded sub-agent costs one Lead request. Needs its own probe (whether a card line keeps sub-agents in the foreground).
 2. Pass-rate runs (working rule 6): before 2.0.0, by decision M1-5.
 3. Default budgets: "from M1 runs (not guessed)"; no figures yet. Until set, nothing is enforced and the report says so.
-4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, the check-command script hash, schema registry for the approvals file, the integrity anchor and handoff records (the fixed-path runner files are registered: 2026-12-21).
+4. Smaller opens kept in the sections above: per-test baseline comparison (R47), path triggers for rules, Luhn false positives on 13+ digit numbers, `approval-view upgrade`, ~~the check-command script hash~~ (done 2026-12-22), schema registry for the approvals file, the integrity anchor and handoff records (the fixed-path runner files are registered: 2026-12-21).
 
 Python re-run `2026-12-20-py-070939`: PASS, $0.19 (one commit with code, test, LLD, IMPL, SEC and QA; chain intact). One deviation: Developer 1's `git add` failed in the sandbox (`.git/index.lock`: read-only file system), and it asked the user to stage. The M1 fix that allowed `git add` (GIT_ALLOWED) never worked inside the sandbox; earlier passes relied on the runner's own staging.
 
@@ -416,3 +416,18 @@ The same four runs, weighted (input + output + cache write + 0.1 x cache read):
 | py-072003 | 708,386 | security-review 267,274 |
 
 Defaults still wait for the pass-rate runs (reason 2 and 3 above).
+
+## Check-command script pins (2026-12-22)
+
+Plan item 10: "the command, and a hash of the script files it runs (for example the `package.json` script it calls) ... a changed script needs a new approval". User decision 2026-12-21: pin at approval and at run start.
+
+| Item | Behaviour | Source or choice |
+|---|---|---|
+| Which scripts | `scriptTargets` (`src/gates/check-scripts.ts`): `npm test/start/stop/restart`, `npm run <s>` (with npm's `pre<s>` and `post<s>`), `pnpm`/`yarn`/`bun` `run <s>` or a bare script name the project has: the package.json script text; `node`, `python`, `bash`, `sh`, `ruby`, `perl`, `php`, `tsx`, `ts-node`, `deno run` with a file: that file; `make`: the Makefile; a program given as a path (`./tools/x.sh`): that file. A program on PATH (eslint, pytest), `python -m`, inline code and files outside the project name no script. A missing script is recorded as missing | Plan: "only the named script, not the configs and code that script loads". Limit: a script file that is a symlink out of the project is recorded as missing, so its target is not hashed |
+| Run-start pin | `runStart` writes `<run>/check-scripts.json` (every check command in force, all layers) before the first attempt; event `check-scripts.pinned`. Sealed with the run records (integrity) and registered as a run schema | Catches an agent editing the script during the run, for pack and organisation entries too |
+| Approval pin | `approve request` of a `check_commands` entry records `scripts` (the hash now) in the approval record; `approval-view <R-id>` lists the scripts and their hashes | Plan: "a changed script needs a new approval" |
+| Gate | Before the check runs: the current hash must equal the run pin (or, with no pin, the approval's) and, for a project entry whose approval recorded scripts, the approval's. Otherwise the check does not run and the handoff is refused with `handoff.rejected.check-scripts` (files, why, the exact accept command); event `check.scripts-changed`; the refusal is recorded as the shown view | Fails closed: a check added after run start with no pinned scripts is refused, never run unpinned |
+| Accepting | `smsai approve check-scripts <run>:<entry id> --hash <h>` (on the ask list as `smsai approve`): for that run, those scripts only (`checkScriptsApprovalHash` binds run, entry hash and scripts hash); a further change needs another acceptance. For good: `approval-view <R-id>` and `approve request` again, which records the new scripts | Same pattern as `approve secret`: counts only for a view the runner printed |
+| Not done | The script text is not checked against the core protection deny rules (plan item 10 also asks this). `checkCommandAllow` refuses chains and pipes, which most package.json scripts use, so applying it to the script would refuse ordinary projects; a per-segment check is open | Open |
+
+Tests: `src/gates/check-scripts.test.ts` (targets, hash, run-start pin, approval pin, accept, unpinned) and `m3-wiring.test.ts` "plan item 10" (view, approval record, `approve check-scripts`).

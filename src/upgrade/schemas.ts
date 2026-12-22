@@ -33,6 +33,7 @@ export const REGISTRY: Registry = {
     { id: "run state", scope: "run", file: "state.json", current: 1, oldest: 1 },
     { id: "run ledger", scope: "run", file: "attempts.json", current: 1, oldest: 1 },
     { id: "run baseline", scope: "run", file: "baseline.json", current: 1, oldest: 1 },
+    { id: "run check scripts", scope: "run", file: "check-scripts.json", current: 1, oldest: 1 },
   ],
   migrations: [],
 };

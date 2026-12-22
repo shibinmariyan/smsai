@@ -35,6 +35,7 @@ import { checkRunBudgets } from "./budget.ts";
 import { policyHash } from "../policy/layers.ts";
 import { approvedCheckCommands, patternCovers, protectedPathProblems, requiredStages } from "../policy/kinds.ts";
 import { runGateCheck } from "../gates/gate-check.ts";
+import { CHECK_SCRIPTS_SUBJECT, changedScripts, checkScriptsApprovalHash, readScriptPins, scriptTargets, scriptsHash, writeScriptPins } from "../gates/check-scripts.ts";
 import { ruleApplies } from "../policy/rules.ts";
 import { describeFlags } from "../gates/injection.ts";
 import { bugHook, bugProblems, failedRuns } from "./bug-hooks.ts";
@@ -215,6 +216,13 @@ export function runStart(ctx: RunnerContext, input: RunStartInput): Ok<{ run: st
     if (ctx.baselineSuite && !readBaseline(runDir) && loadLedger(runDir).attempts.length === 0) {
       const b = runBaseline(runDir, ctx.baselineSuite(), rt.now);
       appendEvent(rt.smsaiDir, rt.lock, { event: "baseline.recorded", run, task: task.id, outcome: b.status, detail: { argv: b.argv.join(" ").slice(0, 200) } }, rt.now);
+    }
+
+    // Plan item 10 (decision 2026-12-21): the scripts every check command runs are pinned before any agent works; a change
+    // later in the run refuses that check's gate until the user accepts it.
+    if (ctx.policyLayers && loadLedger(runDir).attempts.length === 0 && !readScriptPins(runDir)) {
+      const pinned = writeScriptPins(runDir, ctx.projectDir, approvedCheckCommands(ctx.policyLayers()), rt.now);
+      appendEvent(rt.smsaiDir, rt.lock, { event: "check-scripts.pinned", run, task: task.id, detail: { commands: Object.keys(pinned.pins).length } }, rt.now);
     }
 
     const fresh = loadTasks(rt.smsaiDir);
@@ -520,6 +528,26 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     for (const c of ctx.policyLayers ? approvedCheckCommands(ctx.policyLayers()) : []) {
       if (c.gate !== attempt.stage) continue;
       if (c.paths && !rec.changed_paths.some((p) => c.paths!.some((g) => patternCovers(g, p)))) continue;
+      // Plan item 10: the scripts the command runs must be the ones pinned at run start and, for a project request, the ones
+      // the user approved; otherwise the check does not run and the gate refuses until the user accepts the change.
+      const files = scriptTargets(ctx.projectDir, c.command);
+      const now = scriptsHash(files);
+      const pin = readScriptPins(runDir)?.pins[c.id];
+      const approvedAt = c.layer === "project" ? ctx.checkScripts?.approvedScripts(c.id, c.hash) : undefined;
+      const pinOk = pin ? pin.hash === now : approvedAt !== undefined;
+      const approvalOk = approvedAt === undefined || approvedAt === now;
+      const ref = `${run}:${c.id}`;
+      const accept = checkScriptsApprovalHash(run, c.hash, now);
+      if (!(pinOk && approvalOk) && !(ctx.checkScripts?.accepted(ref, accept) ?? false)) {
+        const changed = pin && !pinOk ? changedScripts(pin.files, files) : files.map((f) => f.path);
+        const why = pin && !pinOk ? "the script it runs changed after the run started" : pin ? "the script it runs is not the one the user approved" : "it was added after the run started, so its script was never pinned";
+        ctx.checkScripts?.shown([{ subject: CHECK_SCRIPTS_SUBJECT, ref, sha256: accept }]);
+        appendEvent(rt.smsaiDir, rt.lock, { event: "check.scripts-changed", run, task: task.id, stage: attempt.stage, agent: attempt.agent, outcome: "refused", detail: { name: c.name, layer: c.layer, files: changed.join(",").slice(0, 300), scripts: now.slice(0, 16) } }, rt.now);
+        return reject(
+          msg("handoff.rejected.check-scripts", { layer: c.layer, name: c.name, stage: attempt.stage, files: changed.join(", ") || "no script files", why, ref, hash: accept, again: c.layer === "project" ? ` To accept it for good, the user runs \`smsai approval-view ${c.id}\` and approves the request again.` : "" }),
+          [{ code: "check-scripts", at: c.name, message: `${c.command}: scripts changed (${changed.join(", ")})` }],
+        );
+      }
       const res = runGateCheck({ projectDir: ctx.projectDir, runDir, name: c.name, command: c.command, home: join(ctx.externalRoot, ctx.projectId, "check-home") });
       appendEvent(rt.smsaiDir, rt.lock, { event: "check.gate", run, task: task.id, stage: attempt.stage, agent: attempt.agent, outcome: res.passed ? "passed" : "failed", detail: { name: c.name, id: res.id, layer: c.layer, exit: res.exitCode, command_hash: c.hash.slice(0, 16) } }, rt.now);
       if (!res.passed) return reject(msg("handoff.rejected.check-command", { layer: c.layer, name: c.name, outcome: res.refused ? `was refused (${oneLine(res.refused, 100)})` : res.timedOut ? "timed out" : res.spawnError ? "could not start" : `failed (exit ${res.exitCode})`, stage: attempt.stage, log: relativeTo(runDir, res.log) }), [{ code: "check-command", at: c.name, message: `${c.command}: exit ${res.exitCode}` }]);
