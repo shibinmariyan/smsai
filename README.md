@@ -1,7 +1,8 @@
 # SMSAI
 
-A local-first team of AI agents that takes one software change from request to one reviewed, tested local commit,
-inside the agentic coding tool you already use.
+A governed software engineering workflow for the coding agent you already use. One change goes from request to one
+reviewed, tested local commit, through a plan you approve, quality gates run by a program (not by a model's promise)
+and an audit trail of every step. Local-first; nothing is pushed for you.
 
 You ask for a change. A Lead agent plans it and asks for your approval. Specialist agents design, implement, review
 security and test it. A runner (`smsai`) records every step, runs the checks and refuses what the rules do not allow.

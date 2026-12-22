@@ -6,7 +6,7 @@ Recommended timing: the beta posts (Reddit, dev.to) now, for feedback; Show HN a
 
 ## Reddit (r/ClaudeAI; adapt the first line for r/ChatGPTCoding and r/LocalLLaMA)
 
-**Title:** I built a runner that makes Claude Code plan, get my sign-off, security-review and test before it commits (open source, beta)
+**Title:** A governed workflow for Claude Code: it plans, waits for my sign-off, security-reviews and tests before it commits (open source, beta)
 
 I kept wanting the same discipline from coding agents on every project: a plan I approve, a review, tests that
 really ran, and nothing pushed behind my back. So I built SMSAI.
@@ -43,13 +43,13 @@ that SMSAI refuses rather than lets a stage pass unchecked.
 
 ## X / LinkedIn (short)
 
-Coding agents are good at writing code and bad at stopping to ask. I built SMSAI: in Claude Code, Codex or OpenCode,
+Coding agents are good at writing code and bad at stopping to ask. I built SMSAI, a governed workflow for them: in Claude Code, Codex or OpenCode,
 it plans, waits for your approval (by hash, in your terminal), reviews security, runs your tests and leaves one local
 commit. It never pushes. Open source beta: `npm i -g @smsai/cli@beta` https://github.com/shibinmariyan/smsai
 
 ## Show HN (hold for 1.0.0)
 
-**Title:** Show HN: SMSAI – a runner that makes coding agents plan, review and test before committing
+**Title:** Show HN: SMSAI – a governed software engineering workflow for coding agents
 
 First comment (by the maintainer): why it exists, the enforcement table per host, what is measured (the pass-rate
 runs and the with/without comparison, once they exist) and what is not, and what kind of feedback is wanted.
