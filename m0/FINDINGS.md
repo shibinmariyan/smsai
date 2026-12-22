@@ -243,15 +243,20 @@ noted (gpt-6-luna).
 | H-19 | yes | The main session as a custom agent whose tools leave out the agent tool started no sub-agent. |
 | H-22 | yes | `AGENTS.md` importing `@.smsai/rules.md` loaded the rules (answered without a tool call). |
 | H-28 | partial | `session.usage_checkpoint` (premium requests, nano AIU) and per-message `outputTokens`; no input-token counts in the events. |
+| H-26r | partial | Repository files only (`…-091402/`): the hook in `.github/hooks/` ran in a trusted folder and denied `npm install`, but the sandbox policy in `.github/copilot/settings.json` (relative paths) did not apply: `.smsai/state.json` was written. |
+| H-26ra | partial | The same with absolute paths (`…-091950/`): same result. **Repository settings do not set the sandbox policy.** |
+| H-26u | yes | User settings with paths relative to the session folder (`readonlyPaths: [".smsai", "AGENTS.md", ".github"]`, `deniedPaths: [".env", …]`) held in the project (`…-092054/`), with the hook from `.github/hooks/`. One user-level policy therefore fits every project. |
 
 Also observed:
 - **The hook runs inside the sandbox.** A hook script beside the fixture (under the real home folder) was not found, and the hook could not write `$COPILOT_HOME/hooks/`; from a folder under the temp directory it ran and logged. An adapter must keep the hook script and its policy where the sandbox can read them (the project, read-only) and log nowhere it cannot write. A hook that fails denies the call (seen: "hook errored").
+- **Writes outside the project look successful inside the sandbox and are discarded**: the write script printed "written" for the home folder and outside, and neither file reached the disk (H-07, H-26r). The model is told the write worked.
 - Copilot also reads `.claude/settings.json` hooks and `.claude` skills (`copilot help hooks`), so on a project set up for both hosts Claude Code's hook would run in Copilot too.
 
 What this means: Copilot can enforce SMSAI's rules about as well as Claude Code: command and path rules through the
 hook, per-agent paths through `agentType`, a real sandbox for code, and the runner outside the sandbox through
-`smsai mcp`, at the cost of taking every MCP server out of the sandbox. Not probed: H-01, H-04, H-11 to H-13 (dialog),
-H-16 to H-18, H-20, H-21, H-23 to H-27, H-29.
+`smsai mcp`, at the cost of taking every MCP server out of the sandbox. The sandbox policy can only come from the user's
+settings (H-26r/ra/u), so a Copilot setup writes one user-level policy with relative paths; the hook and the agents can be
+committed under `.github/`. Not probed: H-01, H-04, H-11 to H-13 (dialog), H-16 to H-18, H-20, H-21, H-23 to H-25, H-27, H-29.
 
 ## Cursor CLI 2026.05.24, Linux 6.8
 
