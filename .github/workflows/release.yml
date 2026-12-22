@@ -1,0 +1,77 @@
+# Publishes a version to npm when its GitHub release is published (plan decision V7).
+# Flow: tools/cut-release.mjs on dev cuts the version onto its release branch with a v<version> tag; the maintainer pushes
+# them, creates the GitHub release from the tag (notes; "pre-release" ticked for a beta) and clicks Publish: an npm publish
+# cannot be undone, so it waits for that deliberate step. Pushing the tag alone publishes nothing.
+# npm trusted publishing: no npm token is stored here; npmjs.com trusts this repository and this workflow file.
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        node: ["22.18", "26"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # R38: shipped skills hold no unverified references and no secrets. The deny list of company and client names is
+      # private (plan section 5, rule 8) and is checked by the maintainer before cutting the release.
+      - run: node src/cli.ts skill release-check
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # attach the tarball to the release
+      id-token: write   # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org/"
+      - name: The release's tag names the version in package.json, and "pre-release" matches it
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "v$v" = "$TAG" ] || { echo "release tag $TAG does not match package.json version $v"; exit 1; }
+          case "$v" in *-*) want=true ;; *) want=false ;; esac
+          [ "$PRERELEASE" = "$want" ] || { echo "version $v needs the release's pre-release box set to $want (it is $PRERELEASE)"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Choose the npm dist-tag
+        # a pre-release: beta; the newest major line: latest; an older major line: v<major>-lts (npm i smsai@v1-lts)
+        run: |
+          tag=$(node -e '
+            const v = process.env.VERSION, major = Number(v.split(".")[0]);
+            if (v.includes("-")) { console.log("beta"); process.exit(0); }
+            let published = [];
+            try { published = JSON.parse(require("child_process").execSync("npm view smsai versions --json", { stdio: ["ignore", "pipe", "ignore"] })); } catch {}
+            const majors = [].concat(published).filter((x) => !x.includes("-")).map((x) => Number(x.split(".")[0]));
+            console.log(major >= Math.max(0, ...majors) ? "latest" : `v${major}-lts`);
+          ')
+          echo "DIST_TAG=$tag" >> "$GITHUB_ENV"
+          echo "dist-tag: $tag"
+      - run: npm ci
+      - run: npm run build
+      - run: npm install -g npm@latest   # trusted publishing needs npm 11.5.1 or newer
+      - run: npm publish --provenance --access public --tag "$DIST_TAG"
+      - name: Attach the tarball to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm pack
+          gh release upload "$TAG" "smsai-$VERSION.tgz"

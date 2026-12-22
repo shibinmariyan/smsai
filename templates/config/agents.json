@@ -1,0 +1,193 @@
+{
+  "agents": [
+    {
+      "id": "lead",
+      "model_tier": "strong",
+      "name": "Lead",
+      "stages": [
+        "*"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        ".smsai/runs/**"
+      ]
+    },
+    {
+      "id": "architect",
+      "model_tier": "strong",
+      "name": "Architect",
+      "stages": [
+        "onboarding",
+        "tdd",
+        "db-alignment",
+        "lld"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "docs/tdd/**",
+        "docs/lld/**",
+        "docs/architecture/**",
+        "docs/adr/**",
+        "docs/handoffs/**"
+      ]
+    },
+    {
+      "id": "analyst",
+      "model_tier": "standard",
+      "name": "Analyst",
+      "stages": [
+        "requirements"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "docs/brd/**",
+        "docs/prd/**",
+        "docs/handoffs/**"
+      ]
+    },
+    {
+      "id": "db-engineer",
+      "model_tier": "strong",
+      "name": "DB Engineer",
+      "stages": [
+        "db-assessment",
+        "db-design",
+        "db-review"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "docs/database/**",
+        "docs/handoffs/**"
+      ]
+    },
+    {
+      "id": "dev-1",
+      "model_tier": "standard",
+      "name": "Developer 1",
+      "stages": [
+        "implementation"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "**"
+      ]
+    },
+    {
+      "id": "dev-2",
+      "model_tier": "standard",
+      "name": "Developer 2",
+      "stages": [
+        "implementation"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "**"
+      ]
+    },
+    {
+      "id": "infra",
+      "model_tier": "standard",
+      "name": "Infra Engineer",
+      "stages": [
+        "infrastructure"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "infra/**",
+        "deploy/**",
+        ".github/workflows/**",
+        "Dockerfile*",
+        "docker-compose*.yml",
+        "docs/impl/**",
+        "docs/handoffs/**"
+      ]
+    },
+    {
+      "id": "security",
+      "model_tier": "strong",
+      "name": "Security Reviewer",
+      "stages": [
+        "security-review"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "docs/security/SEC-*.md",
+        "docs/bugs/**",
+        "docs/handoffs/**"
+      ]
+    },
+    {
+      "id": "qa",
+      "model_tier": "strong",
+      "name": "QA Engineer",
+      "stages": [
+        "test-spec",
+        "qa"
+      ],
+      "tools": [
+        "read",
+        "search",
+        "edit",
+        "write",
+        "shell"
+      ],
+      "writable_paths": [
+        "docs/tests/**",
+        "docs/qa/**",
+        "docs/bugs/**",
+        "tests/**",
+        "test/**",
+        "e2e/**",
+        "docs/handoffs/**"
+      ]
+    }
+  ],
+  "schema": 1
+}

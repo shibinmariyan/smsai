@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "tiers": {
+    "bug": {
+      "stages": [
+        "test-spec",
+        "lld",
+        "implementation",
+        "infrastructure",
+        "db-review",
+        "security-review",
+        "qa"
+      ]
+    },
+    "large": {
+      "stages": [
+        "requirements",
+        "db-assessment",
+        "tdd",
+        "db-design",
+        "db-alignment",
+        "lld",
+        "test-spec",
+        "implementation",
+        "infrastructure",
+        "db-review",
+        "security-review",
+        "qa"
+      ]
+    },
+    "small": {
+      "stages": [
+        "lld",
+        "implementation",
+        "security-review",
+        "qa"
+      ]
+    },
+    "standard": {
+      "stages": [
+        "requirements",
+        "db-assessment",
+        "tdd",
+        "db-design",
+        "db-alignment",
+        "lld",
+        "test-spec",
+        "implementation",
+        "infrastructure",
+        "db-review",
+        "security-review",
+        "qa"
+      ]
+    },
+    "trivial": {
+      "stages": [
+        "implementation"
+      ]
+    }
+  }
+}

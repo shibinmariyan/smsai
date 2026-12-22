@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "note": "Standard (non-batch, non-fast-mode, global) API rates in USD copied from the provider's published price list on 2026-12-16. Cache writes use the 5-minute rate; 1-hour writes cost more, so a cost can be understated where they are used. A model not listed, or with null prices, makes the cost incomplete; it is never guessed. Dated ids match their family key.",
+  "models": {
+    "claude-fable-5-2": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.2,
+      "cache_write": 10,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-fable-5-1": {
+      "input": 10,
+      "output": 50,
+      "cache_read": 0.25,
+      "cache_write": 12.5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-5": {
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-4-8": {
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-4-7": {
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-4-6": {
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-opus-4-5": {
+      "input": 5,
+      "output": 25,
+      "cache_read": 0.5,
+      "cache_write": 6.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-sonnet-5-5": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-sonnet-5": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.2,
+      "cache_write": 2.5,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-sonnet-4-6": {
+      "input": 3,
+      "output": 15,
+      "cache_read": 0.3,
+      "cache_write": 3.75,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-sonnet-4-5": {
+      "input": 3,
+      "output": 15,
+      "cache_read": 0.3,
+      "cache_write": 3.75,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-haiku-4-5": {
+      "input": 1,
+      "output": 5,
+      "cache_read": 0.1,
+      "cache_write": 1.25,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing (standard rates; cache_write is the 5-minute write; model id derived from the listed model name)",
+      "as_of": "2026-12-16",
+      "verified": true
+    },
+    "claude-haiku-5-5": {
+      "input": null,
+      "output": null,
+      "cache_read": null,
+      "cache_write": null,
+      "source": "https://platform.claude.com/docs/en/about-claude/pricing: priced by prompt length (over 100,000 tokens costs more); the table has no way to say so, so it carries no price",
+      "as_of": "2026-12-16",
+      "verified": false
+    }
+  }
+}

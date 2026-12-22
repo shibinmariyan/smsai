@@ -1,0 +1,359 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { claudeCodeAdapter } from "./adapter.ts";
+import { agentFile, mapTools, parseModelMap } from "./agents.ts";
+import { claudeCodeSettings, generatedAllowRules } from "./settings.ts";
+import { checkClaudeCodeSettings } from "./settings-check.ts";
+import { defaultSeed, inspectInstall, setupProject, syncProject, uninstallProject, readLock } from "../../setup/index.ts";
+import { loadTeamConfig } from "../../config/load.ts";
+import { project, snapshot } from "../../setup/fixture.ts";
+import { tempDir } from "../../test-support/tmp.ts";
+
+const AGENTS = loadTeamConfig().agents.agents;
+const seed = (): Record<string, string> => ({
+  ...defaultSeed(),
+  ...Object.fromEntries(AGENTS.map((a) => [`.smsai/agents/${a.id}.md`, `# ${a.name}\n\nCard of ${a.id}.\n`])),
+});
+const adapters = [claudeCodeAdapter];
+const base = { adapters, version: "2.0.0", hosts: ["claude-code"] };
+const install = (dir: string, extra: Partial<Parameters<typeof setupProject>[0]> = {}) =>
+  setupProject({ projectDir: dir, mode: "committed", seed: seed(), ...base, ...extra });
+const read = (dir: string, rel: string): string => readFileSync(join(dir, rel), "utf8");
+const settingsCheck = (dir: string) => {
+  const generated = generatedAllowRules(claudeCodeSettings({ writablePaths: AGENTS.flatMap((a) => a.writable_paths), mode: "committed" }));
+  return checkClaudeCodeSettings({ projectDir: dir, homeDir: tempDir(), managedPath: join(dir, "none.json"), generatedAllow: generated });
+};
+const names = (r: ReturnType<typeof inspectInstall>): string[] => r.findings.map((f) => `${f.kind}:${f.target}`).sort();
+
+test("R9: generated committed settings pass the settings check", () => {
+  const dir = project();
+  const r = install(dir);
+  assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
+  const res = settingsCheck(dir);
+  assert.deepEqual(res.findings, []);
+  assert.equal(res.level, "enforced");
+});
+
+test("R9: generated local-mode settings (settings.local.json) pass the settings check", () => {
+  const dir = project();
+  const r = install(dir, { mode: "local" });
+  assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
+  assert.ok(existsSync(join(dir, ".claude/settings.local.json")));
+  assert.ok(!existsSync(join(dir, ".claude/settings.json")));
+  assert.deepEqual(settingsCheck(dir).findings, []);
+});
+
+test("R9: secrets denied by exact name, runner excluded as smsai:*, decisions asked and never allowed", () => {
+  const dir = project();
+  install(dir);
+  const st = JSON.parse(read(dir, ".claude/settings.json")) as {
+    permissions: { allow: string[]; deny: string[]; ask: string[]; defaultMode: string };
+    sandbox: Record<string, unknown>;
+    env: Record<string, string>;
+  };
+  assert.equal(st.permissions.defaultMode, "dontAsk");
+  assert.ok(st.permissions.deny.includes("Read(./.env)"));
+  assert.ok(!st.permissions.deny.some((d) => d.includes(".env*") || d.includes(".env.*")), "a .env* deny would block .env.example");
+  assert.ok(st.permissions.deny.includes("Write(./.smsai/**)"));
+  assert.ok(st.permissions.deny.includes("Edit(./CLAUDE.md)"));
+  assert.ok(st.permissions.deny.includes("Write(./.claude/**)"));
+  assert.ok(st.permissions.ask.includes("Bash(smsai approve:*)"));
+  assert.ok(st.permissions.ask.includes("Bash(smsai init --confirm:*)"));
+  assert.ok(!st.permissions.allow.some((a) => /approve|skip|accept|confirm|db-read|upgrade/.test(a)));
+  assert.deepEqual(st.sandbox["excludedCommands"], ["smsai:*"]);
+  assert.equal(st.sandbox["allowUnsandboxedCommands"], false);
+  assert.equal(st.sandbox["enabled"], true);
+  assert.deepEqual((st.sandbox["filesystem"] as { denyWrite: string[] }).denyWrite, ["./.smsai"]);
+  assert.equal(st.env["npm_config_update_notifier"], "false");
+});
+
+test("R9: writable paths that fail the policy check are not turned into allow rules, and are reported", () => {
+  const g = claudeCodeSettings({ writablePaths: ["**", "docs/tdd/**", ".smsai/runs/**", ".github/workflows/**"], mode: "committed" });
+  const allow = generatedAllowRules(g);
+  assert.ok(allow.includes("Edit(./docs/tdd/**)"));
+  assert.ok(!allow.some((a) => a.includes("(./**)") || a.includes(".smsai") || a.includes("workflows")));
+  assert.deepEqual(g.skippedWritable.map((x) => x.path).sort(), ["**", ".github/workflows/**", ".smsai/runs/**"]);
+});
+
+test("agent files: name, description, mapped tools, no model without config, card body", () => {
+  const dir = project();
+  install(dir);
+  const arch = read(dir, ".claude/agents/smsai-architect.md");
+  assert.match(arch, /^---\nname: "smsai-architect"\ndescription: ".*"\ntools: Read, Grep, Glob, Edit, Write, Bash\nskills:\n  - "smsai-handoff"\n---\n<!-- generated by smsai, do not edit/);
+  assert.ok(!/^model:/m.test(arch), "no model id is invented when .smsai/models.json is absent");
+  assert.match(arch, /Card of architect\./);
+  assert.deepEqual(mapTools(["read", "search"], "x"), ["Read", "Grep", "Glob"]);
+  assert.throws(() => mapTools(["fly"], "x"), /no Claude Code mapping/);
+});
+
+test("agent files: the model comes from .smsai/models.json by tier", () => {
+  const strong = AGENTS.find((a) => a.model_tier === "strong")!;
+  const out = agentFile(strong, "body\n", parseModelMap(JSON.stringify({ "claude-code": { strong: "m-strong" } })));
+  assert.match(out, /^model: "m-strong"$/m);
+  assert.throws(() => parseModelMap(JSON.stringify({ "claude-code": { huge: "x" } })), /unknown tier/);
+  const dir = project();
+  install(dir, { seed: { ...seed(), ".smsai/models.json": JSON.stringify({ "claude-code": { strong: "m-strong", standard: "m-std" } }) } });
+  assert.match(read(dir, ".claude/agents/smsai-lead.md"), /^model: "m-strong"$/m);
+  assert.match(read(dir, ".claude/agents/smsai-dev-1.md"), /^model: "m-std"$/m);
+});
+
+test("agent files: a card with ---json front matter contributes only its body", () => {
+  const out = agentFile(AGENTS[0]!, '---json\n{"a":1}\n---\nHello\n', {});
+  assert.ok(out.includes("Hello") && !out.includes('"a"'));
+});
+
+test("setup fails clearly when a card is missing", () => {
+  const dir = project();
+  const s = seed();
+  delete s[".smsai/agents/qa.md"];
+  assert.throws(() => install(dir, { seed: s }), /agents\/qa\.md not found/);
+});
+
+test("R23: doctor reports an edited and a deleted generated file; sync restores the deleted one and asks before the edit", () => {
+  const dir = project();
+  install(dir);
+  assert.deepEqual(inspectInstall({ projectDir: dir, adapters }), { ok: true, findings: [] });
+  writeFileSync(join(dir, ".claude/agents/smsai-qa.md"), "my edit\n");
+  unlinkSync(join(dir, ".claude/agents/smsai-lead.md"));
+  const doc = inspectInstall({ projectDir: dir, adapters });
+  assert.equal(doc.ok, false);
+  assert.deepEqual(names(doc), ["edited:.claude/agents/smsai-qa.md", "missing:.claude/agents/smsai-lead.md"]);
+  const sync = syncProject({ projectDir: dir, adapters });
+  assert.ok(existsSync(join(dir, ".claude/agents/smsai-lead.md")));
+  assert.equal(read(dir, ".claude/agents/smsai-qa.md"), "my edit\n", "a hand edit is not overwritten without consent");
+  assert.ok(sync.plan.conflicts.some((c) => c.rule === "edited" && c.target.endsWith("smsai-qa.md")));
+  syncProject({ projectDir: dir, adapters, overwrite: new Set([".claude/agents/smsai-qa.md"]) });
+  assert.match(read(dir, ".claude/agents/smsai-qa.md"), /generated by smsai/);
+  assert.deepEqual(inspectInstall({ projectDir: dir, adapters }), { ok: true, findings: [] });
+});
+
+test("R23: a change in .smsai/ makes host files stale; sync regenerates; a second sync changes nothing", () => {
+  const dir = project();
+  install(dir);
+  writeFileSync(join(dir, ".smsai/agents/qa.md"), "# QA\n\nNew card.\n");
+  assert.deepEqual(names(inspectInstall({ projectDir: dir, adapters })), ["stale:.claude/agents/smsai-qa.md"]);
+  syncProject({ projectDir: dir, adapters });
+  assert.match(read(dir, ".claude/agents/smsai-qa.md"), /New card\./);
+  const before = snapshot(dir);
+  const again = syncProject({ projectDir: dir, adapters });
+  assert.deepEqual(snapshot(dir), before);
+  assert.ok(again.plan.actions.every((a) => a.op === "unchanged"));
+});
+
+test("R23: sync removes the file of an agent that left agents.json, and keeps the user's own agent", () => {
+  const dir = project({ ".claude/agents/reviewer.md": "mine\n" });
+  install(dir);
+  const agents = JSON.parse(read(dir, ".smsai/agents.json")) as { agents: Array<{ id: string }> };
+  agents.agents = agents.agents.filter((a) => a.id !== "infra");
+  writeFileSync(join(dir, ".smsai/agents.json"), JSON.stringify(agents));
+  syncProject({ projectDir: dir, adapters });
+  assert.ok(!existsSync(join(dir, ".claude/agents/smsai-infra.md")));
+  assert.equal(read(dir, ".claude/agents/reviewer.md"), "mine\n");
+});
+
+test("R23: the lock lists every file, entry and block SMSAI wrote, with SHA-256", () => {
+  const dir = project({ "CLAUDE.md": "# P\n" });
+  install(dir, { consentInstructionFile: true });
+  const lock = readLock(dir)!;
+  assert.ok(lock.files.some((f) => f.path === ".claude/agents/smsai-lead.md" && /^[0-9a-f]{64}$/.test(f.sha256) && f.role === "generated"));
+  assert.ok(lock.files.some((f) => f.path === ".smsai/smsai.json" && f.role === "config"));
+  assert.ok(lock.entries.some((e) => e.file === ".claude/settings.json" && e.op === "set"));
+  assert.deepEqual(lock.blocks.map((b) => `${b.file}:${b.id}`), ["CLAUDE.md:instructions"]);
+  // R60: the dependency-check hook (format verified on Claude Code by probe K-04) is a generated file and a settings entry
+  assert.ok(lock.files.some((f) => f.path === ".claude/hooks/smsai-dependency-check.mjs" && f.role === "generated"));
+  assert.ok(lock.entries.some((e) => e.file === ".claude/settings.json" && e.path.join(".") === "hooks.PreToolUse" && e.op === "add"));
+});
+
+test("R54: setup stops and names a path that is taken, and writes nothing", () => {
+  const dir = project({ ".claude/agents/smsai-lead.md": "not smsai's\n" });
+  const before = snapshot(dir);
+  const r = install(dir);
+  assert.equal(r.applied, false);
+  assert.ok(r.plan.conflicts.some((c) => c.severity === "stop" && c.rule === "taken" && c.target === ".claude/agents/smsai-lead.md"));
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("R54: install then uninstall leaves a byte-identical tree (no existing project files)", () => {
+  const dir = project();
+  const before = snapshot(dir);
+  assert.equal(install(dir).applied, true);
+  assert.notDeepEqual(snapshot(dir), before);
+  const u = uninstallProject({ projectDir: dir });
+  assert.equal(u.applied, true);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+const USER_SETTINGS = JSON.stringify({
+  permissions: { allow: ["Bash(npm test)"], deny: ["Read(./.env)"], defaultMode: "dontAsk" },
+  model: "mine",
+  hooks: { PreToolUse: [] },
+}, null, 2) + "\n";
+
+test("R54: with the project's own settings, agents, CLAUDE.md and .gitignore: install adds only SMSAI's entries; uninstall restores every byte", () => {
+  const dir = project({
+    ".claude/settings.json": USER_SETTINGS,
+    ".claude/agents/reviewer.md": "---\nname: reviewer\n---\nReview.\n",
+    "CLAUDE.md": "# Project\n\nOwn rules.",
+    ".gitignore": "node_modules\n",
+    "src/app.ts": "export {};\n",
+  });
+  const before = snapshot(dir);
+  const r = install(dir, { consentInstructionFile: true });
+  assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
+  const st = JSON.parse(read(dir, ".claude/settings.json")) as { permissions: { allow: string[]; deny: string[] }; model: string };
+  assert.equal(st.model, "mine");
+  assert.equal(st.permissions.allow[0], "Bash(npm test)", "the user's entry keeps its place");
+  assert.equal(st.permissions.deny.filter((d) => d === "Read(./.env)").length, 1, "an identical user entry is not duplicated");
+  assert.ok(st.permissions.allow.includes("Bash(smsai status)"));
+  assert.equal(read(dir, "CLAUDE.md"), "# Project\n\nOwn rules.\n<!-- smsai:begin instructions -->\n@.smsai/agents/lead.md\n<!-- smsai:end instructions -->\n");
+  assert.equal(read(dir, ".claude/agents/reviewer.md"), "---\nname: reviewer\n---\nReview.\n");
+  assert.equal(read(dir, ".gitignore"), "node_modules\n");
+  assert.deepEqual(inspectInstall({ projectDir: dir, adapters }), { ok: true, findings: [] });
+  const u = uninstallProject({ projectDir: dir });
+  assert.equal(u.applied, true);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("R54: an identical entry the user already had is not recorded, so uninstall keeps it", () => {
+  const dir = project({ ".claude/settings.json": USER_SETTINGS });
+  install(dir);
+  assert.ok(!readLock(dir)!.entries.some((e) => e.value === "Read(./.env)"));
+  uninstallProject({ projectDir: dir });
+  assert.equal(read(dir, ".claude/settings.json"), USER_SETTINGS);
+});
+
+test("R54: a user value that conflicts with SMSAI's (defaultMode) is reported and never changed", () => {
+  const user = JSON.stringify({ permissions: { defaultMode: "acceptEdits" } }, null, 2) + "\n";
+  const dir = project({ ".claude/settings.json": user });
+  const r = install(dir);
+  assert.ok(r.plan.conflicts.some((c) => c.rule === "value-conflict" && c.target.includes("permissions.defaultMode")));
+  const st = JSON.parse(read(dir, ".claude/settings.json")) as { permissions: { defaultMode: string } };
+  assert.equal(st.permissions.defaultMode, "acceptEdits");
+  uninstallProject({ projectDir: dir });
+  assert.equal(read(dir, ".claude/settings.json"), user);
+});
+
+test("R54: a user edit made after setup survives uninstall; an edited generated file is kept", () => {
+  const dir = project({ ".claude/settings.json": USER_SETTINGS });
+  install(dir);
+  const st = JSON.parse(read(dir, ".claude/settings.json")) as Record<string, unknown>;
+  st["extra"] = 1;
+  writeFileSync(join(dir, ".claude/settings.json"), JSON.stringify(st, null, 2) + "\n");
+  writeFileSync(join(dir, ".claude/agents/smsai-dev-1.md"), "hand edit\n");
+  const u = uninstallProject({ projectDir: dir });
+  assert.ok(u.plan.conflicts.some((c) => c.rule === "edited" && c.target.endsWith("smsai-dev-1.md")));
+  assert.equal(read(dir, ".claude/agents/smsai-dev-1.md"), "hand edit\n");
+  const after = JSON.parse(read(dir, ".claude/settings.json")) as Record<string, unknown>;
+  assert.equal(after["extra"], 1);
+  assert.equal(after["model"], "mine");
+});
+
+test("R54: the instruction-file block is added only with consent and only in committed mode", () => {
+  const dir = project({ "CLAUDE.md": "# P\n" });
+  install(dir);
+  assert.equal(read(dir, "CLAUDE.md"), "# P\n");
+  const d2 = project({ "CLAUDE.md": "# P\n" });
+  install(d2, { mode: "local", consentInstructionFile: true });
+  assert.equal(read(d2, "CLAUDE.md"), "# P\n");
+});
+
+test("R54: an edited import block is left alone by sync", () => {
+  const dir = project({ "CLAUDE.md": "# P\n" });
+  install(dir, { consentInstructionFile: true });
+  writeFileSync(join(dir, "CLAUDE.md"), read(dir, "CLAUDE.md").replace("@.smsai/agents/lead.md", "@.smsai/agents/lead.md\nmy line"));
+  const s = syncProject({ projectDir: dir, adapters });
+  assert.ok(s.plan.conflicts.some((c) => c.rule === "edited"));
+  assert.match(read(dir, "CLAUDE.md"), /my line/);
+});
+
+test("R54: setup is idempotent: a second setup changes nothing", () => {
+  const dir = project({ "CLAUDE.md": "# P\n" });
+  install(dir, { consentInstructionFile: true });
+  const before = snapshot(dir);
+  const again = install(dir, { consentInstructionFile: true });
+  assert.equal(again.applied, true);
+  assert.deepEqual(snapshot(dir), before);
+  assert.ok(again.plan.actions.every((a) => a.op === "unchanged"));
+});
+
+test("R53: local mode adds nothing to git: exclude lists SMSAI's files, no tracked file is edited, .gitignore is unchanged", () => {
+  const dir = project({ ".gitignore": "dist\n", "CLAUDE.md": "# P\n", "src/a.ts": "x\n" });
+  spawnSync("git", ["-C", dir, "add", "."]);
+  spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "init"]);
+  const r = install(dir, { mode: "local", consentInstructionFile: true });
+  assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
+  const status = spawnSync("git", ["-C", dir, "status", "--porcelain", "--untracked-files=all"], { encoding: "utf8" }).stdout;
+  assert.ok(!status.includes(".smsai") && !status.includes("agents/smsai-"), `git sees: ${status}`);
+  assert.equal(read(dir, ".gitignore"), "dist\n");
+  assert.equal(read(dir, "CLAUDE.md"), "# P\n");
+  assert.match(read(dir, ".git/info/exclude"), /# smsai:begin exclude\n\/\.smsai\/\n\/\.claude\/agents\/smsai-lead\.md\n/);
+  const cfg = JSON.parse(read(dir, ".smsai/smsai.json")) as { mode: string; docs: string };
+  assert.equal(cfg.mode, "local");
+  assert.equal(cfg.docs, ".smsai/docs/");
+});
+
+test("R53: uninstall in local mode leaves .git/info/exclude as it was", () => {
+  const dir = project();
+  const exBefore = read(dir, ".git/info/exclude");
+  install(dir, { mode: "local" });
+  assert.notEqual(read(dir, ".git/info/exclude"), exBefore);
+  uninstallProject({ projectDir: dir });
+  assert.equal(read(dir, ".git/info/exclude"), exBefore);
+});
+
+test("R53: local mode is refused when .smsai/ is committed, and nothing is written", () => {
+  const dir = project({ ".smsai/keep.txt": "x\n" });
+  spawnSync("git", ["-C", dir, "add", "."]);
+  const before = snapshot(dir);
+  const r = install(dir, { mode: "local" });
+  assert.equal(r.applied, false);
+  assert.ok(r.plan.conflicts.some((c) => c.rule === "mode"));
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("R53: local mode never edits a tracked settings file", () => {
+  const dir = project({ ".claude/settings.local.json": "{}\n" });
+  spawnSync("git", ["-C", dir, "add", "-f", ".claude/settings.local.json"]);
+  const before = snapshot(dir);
+  const r = install(dir, { mode: "local" });
+  assert.equal(r.applied, false);
+  assert.ok(r.plan.conflicts.some((c) => c.rule === "tracked"));
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("R53: local mode needs a git repository", () => {
+  const dir = project({}, { git: false });
+  const r = install(dir, { mode: "local" });
+  assert.equal(r.applied, false);
+  assert.ok(r.plan.conflicts.some((c) => c.rule === "mode"));
+});
+
+test("R53: switching mode shows the change first (dry run writes nothing), then moves entries between settings files", () => {
+  const dir = project();
+  install(dir);
+  const before = snapshot(dir);
+  const preview = install(dir, { mode: "local", dryRun: true });
+  assert.equal(preview.applied, false);
+  assert.deepEqual(snapshot(dir), before);
+  assert.ok(preview.plan.actions.some((a) => a.kind === "block" && a.op === "create"));
+  assert.ok(preview.plan.actions.some((a) => a.kind === "entry" && a.op === "remove"));
+  const r = install(dir, { mode: "local" });
+  assert.equal(r.applied, true, JSON.stringify(r.plan.conflicts));
+  assert.ok(!existsSync(join(dir, ".claude/settings.json")), "the file SMSAI created is removed once its entries move");
+  assert.ok(existsSync(join(dir, ".claude/settings.local.json")));
+  assert.equal(readLock(dir)!.mode, "local");
+  assert.deepEqual(settingsCheck(dir).findings, []);
+  uninstallProject({ projectDir: dir });
+});
+
+test("M1-3: developer paths become Edit/Write rules only when they pass the policy check; `**` never does", () => {
+  const g = claudeCodeSettings({ writablePaths: ["**"], developerPaths: ["src/**", "**", ".github/workflows/**", ".smsai/**"], mode: "committed" });
+  const allow = generatedAllowRules(g);
+  assert.ok(allow.includes("Edit(./src/**)") && allow.includes("Write(./src/**)"));
+  assert.ok(!allow.includes("Edit(./**)") && !allow.some((r) => r.includes("workflows") || r.includes(".smsai")));
+  assert.deepEqual(g.skippedWritable.map((s) => s.path).sort(), ["**", ".github/workflows/**", ".smsai/**"]);
+  assert.ok(!generatedAllowRules(claudeCodeSettings({ writablePaths: ["**"], mode: "committed" })).some((r) => r.includes("src/")), "none before confirmation");
+});
