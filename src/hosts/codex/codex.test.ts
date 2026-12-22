@@ -9,6 +9,7 @@ import { fixture, SAMPLE_PROJECT } from "../../commands/fixture.ts";
 import { must } from "../../commands/g2-support.ts";
 import { MACHINE_TOKENS, unrenderMachine, machineVars } from "../../setup/machine.ts";
 import { profileEntries } from "./config.ts";
+import { runStartRefusal } from "../../commands/prerun.ts";
 import { projectTrusted } from "./settings-check.ts";
 import { readCodexUsage } from "./usage.ts";
 
@@ -73,6 +74,10 @@ test("setup for Codex: a machine config hidden from git, roles without the Lead,
   const d1 = await fx.cli("doctor");
   assert.match(d1.out, /codex: not enforced/);
   assert.match(d1.out, /project-not-trusted/);
+  // Run start refuses too: without trust Codex applies no SMSAI profile (found 2026-12-22: the check named only the
+  // Claude Code and OpenCode rules).
+  const refusal = runStartRefusal({ out() {}, err() {}, env: fx.env }, fx.dir);
+  assert.ok(refusal?.problems.some((p) => p.code === "project-not-trusted"), JSON.stringify(refusal));
   const codexHome = join(fx.env["HOME"]!, ".codex");
   mkdirSync(codexHome, { recursive: true });
   writeFileSync(join(codexHome, "config.toml"), `[projects.${JSON.stringify(dir)}]\ntrust_level = "trusted"\n`);

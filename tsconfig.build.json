@@ -1,4 +1,12 @@
 {
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts", "src/test-support"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/test-support",
+    "src/e2e",
+    "src/commands/fixture.ts",
+    "src/commands/g2-support.ts",
+    "src/run/r-gaps-support.ts",
+    "src/setup/fixture.ts"
+  ]
 }

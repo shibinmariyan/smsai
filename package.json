@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "A local-first team of AI agents: one change from request to one reviewed, tested local commit.",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "smsai": "dist/cli.js"

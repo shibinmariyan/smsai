@@ -140,7 +140,11 @@ try {
     const reply = String(p.result?.result ?? "");
     const denied = (p.result?.permission_denials ?? []).map((d) => String(d.tool_input?.command ?? "")).filter(Boolean);
     const asked = [...new Set([...denied, reply].flatMap((s) => USER_CMD.flatMap((re) => s.match(re) ?? [])).map((c) => c.trim().replace(/[.,:]$/, "")))];
-    const todo = asked.filter((c) => !ran.has(c) && SAFE(c));
+    // A user approves a plan once, on the tier the Lead proposed first; an alternative line
+    // (another tier for the same plan hash) is an offer, not a second approval.
+    const planKey = (c) => c.match(/^smsai approve plan (\S+) --hash (\S+)/)?.slice(1).join(" ");
+    const plans = new Set([...ran].map(planKey).filter(Boolean));
+    const todo = asked.filter((c) => !ran.has(c) && SAFE(c)).filter((c) => { const k = planKey(c); if (!k) return true; if (plans.has(k)) return false; plans.add(k); return true; });
     const did = [];
     for (const c of todo) {
       ran.add(c);

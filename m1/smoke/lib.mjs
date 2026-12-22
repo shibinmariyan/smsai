@@ -113,7 +113,11 @@ export async function runSmoke(host, { sample: sampleId, model, turns, keep, sto
       save(`turn-${String(t).padStart(2, "0")}.events.jsonl`, scrubAccount(r.raw));
       if (t === 1) summary.untrackedAfterFirstTurn = git("status", "--porcelain", "--untracked-files=all").trim().split("\n").filter(Boolean);
       const asked = [...new Set([...r.denied, r.reply].flatMap((s) => USER_CMD.flatMap((re) => s.match(re) ?? [])).map((c) => c.trim().replace(/[.,:]$/, "")))];
-      const todo = asked.filter((c) => !ran.has(c) && SAFE(c));
+      // A user approves a plan once, on the tier the Lead proposed first; an alternative line
+      // (another tier for the same plan hash) is an offer, not a second approval.
+      const planKey = (c) => c.match(/^smsai approve plan (\S+) --hash (\S+)/)?.slice(1).join(" ");
+      const plans = new Set([...ran].map(planKey).filter(Boolean));
+      const todo = asked.filter((c) => !ran.has(c) && SAFE(c)).filter((c) => { const k = planKey(c); if (!k) return true; if (plans.has(k)) return false; plans.add(k); return true; });
       const did = [];
       for (const c of todo) {
         ran.add(c);

@@ -8,3 +8,9 @@ export const hostNotEnforced = (problems: Problem[]): Refusal =>
 
 export const orgPolicyLowers = (layer: string, problems: Problem[]): Refusal =>
   refuse(msg("run.refused.org-policy", { layer, count: problems.length, first: (problems[0]?.message ?? "").slice(0, 200) }), problems);
+
+export const productionEnv = (problems: Problem[]): Refusal =>
+  refuse(msg("run.refused.production-env", { count: problems.length, first: problems.map((p) => p.message).join(", ").slice(0, 200) }), problems);
+
+export const templateSecret = (problems: Problem[]): Refusal =>
+  refuse(msg("run.refused.template-secret", { count: problems.length, first: (problems[0]?.message ?? "").slice(0, 200) }), problems);
