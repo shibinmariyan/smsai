@@ -22,6 +22,7 @@ import { usageCmd } from "./commands/usage.ts";
 import { bug } from "./commands/bug.ts";
 import { dependency } from "./commands/dependency.ts";
 import { upgrade } from "./commands/upgrade.ts";
+import { mcpCommand } from "./commands/mcp.ts";
 
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions]
@@ -57,12 +58,14 @@ const USAGE = `usage: smsai <command> [options]   (every command takes --project
   skill release-check [--dir <skills>] [--deny-list <file>] [--require-deny-list]
   add <path>...                 (an agent stages its own changed files: only paths its stage may write; never .smsai/, .git/ or handoff files)
   db-request <draft.json> | show <id> | --profiles   (an agent asks for a read: stores the request, the stage ends blocked; --profiles lists profile names only)
+  mcp [--project <dir>]       (started by a host from its MCP settings: the runner as an MCP tool, outside the host's sandbox)
   db-read <request-id> --query <q>   (the user's decision: runs one approved database read; prints the row count and result path only)
   --version`;
 
 const COMMANDS: Record<string, Handler> = {
   setup, sync, uninstall, doctor, init, status, tasks, task, run: runCmd, stage, handoff, check, "approval-view": approvalViewCmd, "next-id": nextId,
   approve, skip, accept, abort, "db-read": dbRead, "db-request": dbRequest, add, question, reindex, "pr-doc": prDoc, usage: usageCmd, log, policy, commit, skill, rule, bug, dependency, upgrade,
+  mcp: mcpCommand((...a) => main(...a)),
 };
 
 function readStdin(): string {

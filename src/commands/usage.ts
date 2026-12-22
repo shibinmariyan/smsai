@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { loadSmsaiConfig } from "../config/index.ts";
 import { appendEvent } from "../core/audit-log.ts";
 import { withLock } from "../core/lock.ts";
-import { BudgetConfigError, buildUsageReport, collectSamples, estimateCost, estimateStage, hasRun, loadPricing, parseBudgets, readClaudeCodeUsage, renderUsageReport, sumTokens, tokensByModel, writeUsageSnapshot, type StageEstimate, type UsageRequest } from "../usage/index.ts";
+import { readProjectUsage } from "../hosts/registry.ts";
+import { BudgetConfigError, buildUsageReport, collectSamples, estimateCost, estimateStage, hasRun, loadPricing, parseBudgets, renderUsageReport, sumTokens, tokensByModel, writeUsageSnapshot, type StageEstimate, type UsageRequest } from "../usage/index.ts";
 import { effectiveBudgets, loadTeam, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
 
 const OPTS = { session: { type: "string" }, "records-root": { type: "string" }, run: { type: "string" }, tier: { type: "string" }, export: { type: "boolean" }, write: { type: "boolean" } } as const;
@@ -45,7 +46,7 @@ export const usageCmd: Handler = (args, io) => {
     if (!values.run) throw new UsageError("usage: smsai usage report --run <id> [--records-root <dir>] [--export] [--write] [--json]");
     const runDir = join(project, ".smsai", "runs", values.run);
     if (!hasRun(runDir)) throw new UsageError(`no run "${values.run}" in ${join(project, ".smsai", "runs")}`);
-    const report = buildUsageReport({ runDir, records: readClaudeCodeUsage(project, readOpts), pricing: loadPricing(), budgets: budgets(io, project) });
+    const report = buildUsageReport({ runDir, records: readProjectUsage(project, readOpts), pricing: loadPricing(), budgets: budgets(io, project) });
     if (values.write) {
       writeUsageSnapshot(runDir, report);
       if (report.budget.events.length > 0) {
@@ -76,7 +77,7 @@ export const usageCmd: Handler = (args, io) => {
   if (sub !== undefined) throw new UsageError("usage: smsai usage [--session <id>] | usage report --run <id> | usage estimate --tier <tier>");
 
   // Plain `usage`: the host's session records, unchanged behaviour.
-  const r = readClaudeCodeUsage(project, readOpts);
+  const r = readProjectUsage(project, readOpts);
   if (!r.available) {
     io.out(values.json ? JSON.stringify(r, null, 2) : `usage: not available: ${r.reason}`);
     return 0;

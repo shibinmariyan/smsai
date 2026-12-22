@@ -20,7 +20,8 @@ import { CHECK_SCRIPTS_SUBJECT } from "../gates/check-scripts.ts";
 import type { CheckScriptSupport, LoadedRule, SecretSupport } from "../run/context.ts";
 import type { PolicyFile } from "../policy/layers.ts";
 import { inspectRule } from "../policy/rules.ts";
-import { parseBudgets, readClaudeCodeUsage, type BudgetsConfig } from "../usage/index.ts";
+import { parseBudgets, type BudgetsConfig } from "../usage/index.ts";
+import { readProjectUsage } from "../hosts/registry.ts";
 import { budgetCeiling } from "../policy/kinds.ts";
 import { listRules } from "./rule.ts";
 import { loadLayers } from "./governance.ts";
@@ -357,7 +358,7 @@ export function runnerContext(io: Io, projectDir: string, command: string): Runn
     policyLayers: () => loadLayers(io, projectDir, { pack: loadPackPolicy(), organisation: loadOrgPolicy(io), installed: packageVersion() }),
     loadRules: () => loadedRules(projectDir),
     budgets: () => effectiveBudgets(io, projectDir),
-    usageRecords: () => readClaudeCodeUsage(projectDir),
+    usageRecords: () => readProjectUsage(projectDir),
     secrets: secretSupport(io, projectDir),
     checkScripts: checkScriptSupport(io, projectDir),
     baselineSuite: () => baselineSuiteOf(io, projectDir),

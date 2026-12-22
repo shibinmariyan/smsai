@@ -1,7 +1,7 @@
 // Checks at run start that read the user's side of the setup (plan section 8 items 17 and 18): the host must ask before the user's
 // decision commands (R24, R9) and no policy layer may lower a core protection (R17). Every runner call after the start is watched by
 // the integrity check (R44); this is the "refuse to start" half.
-import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
+import { projectHosts } from "../hosts/registry.ts";
 import { checkPolicy } from "../policy/check.ts";
 import { hostNotEnforced, orgPolicyLowers } from "../run/start-checks.ts";
 import type { Refusal } from "../run/types.ts";
@@ -11,10 +11,14 @@ const DECISION_RULES = new Set(["decision-not-asked", "decision-allowed", "bypas
 
 /** A refusal when the run must not start, else null. Reads only. */
 export function runStartRefusal(io: Io, projectDir: string): Refusal | null {
-  const host = checkClaudeCodeSettings({ projectDir }).findings.filter((f) => f.severity === "stop" && DECISION_RULES.has(f.rule));
-  if (host.length > 0) {
-    return hostNotEnforced(host.map((f) => ({ code: f.rule, ...(f.file ? { at: f.file } : {}), message: f.message })));
-  }
+  // Every host the project is set up for: the user may open any of them, so each must ask before the decision commands.
+  const { hosts, unknown } = projectHosts(projectDir);
+  const problems = [
+    ...unknown.map((id) => ({ code: "unknown-host", message: `the project is set up for host "${id}", which this SMSAI does not know` })),
+    ...hosts.flatMap((h) => h.checkSettings(projectDir, null).findings.filter((f) => f.severity === "stop" && DECISION_RULES.has(f.rule))
+      .map((f) => ({ code: f.rule, ...(f.file ? { at: f.file } : {}), message: hosts.length > 1 ? `${h.title}: ${f.message}` : f.message }))),
+  ];
+  if (problems.length > 0) return hostNotEnforced(problems);
   const org = loadOrgPolicy(io);
   if (org) {
     const findings = checkPolicy(org);

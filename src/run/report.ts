@@ -12,7 +12,8 @@ import type { Task } from "./tasks.ts";
 
 export interface ReportExtras {
   mode: "committed" | "local";
-  enforcement: { host: string; level: "enforced" | "not enforced" | "unknown"; note: string };
+  /** One entry per host the project is set up for. */
+  enforcement: Array<{ host: string; level: "enforced" | "not enforced" | "unknown"; note: string }>;
   /** Lines already formatted: tokens and an estimated cost, or "not available on this host: <why>". */
   usage: string[];
   /** Still-open entries of the questions register. */
@@ -81,7 +82,7 @@ export function renderReport(i: ReportInput): string {
   const first: string[] = [];
   if (trivial) first.push("trivial: no security review, no QA clearance");
   if (extras.mode === "local") first.push("local-only: setup not reviewed by the team");
-  if (extras.enforcement.level !== "enforced") first.push(`${extras.enforcement.host}: ${extras.enforcement.level === "unknown" ? "enforcement could not be checked" : "controls are instructions only on this host (not enforced)"}`);
+  for (const e of extras.enforcement) if (e.level !== "enforced") first.push(`${e.host}: ${e.level === "unknown" ? "enforcement could not be checked" : "controls are instructions only on this host (not enforced)"}`);
 
   const changed = new Map<string, string[]>();
   for (const { a, rec } of records) for (const p of rec.changed_paths) (changed.get(p) ?? changed.set(p, []).get(p)!).push(a.stage);
@@ -163,7 +164,7 @@ export function renderReport(i: ReportInput): string {
     "- none recorded: the runner has no record of new settings; check the IMPL documents and the environment template",
     "",
     "## Enforcement level of the host",
-    `- ${extras.enforcement.host}: ${extras.enforcement.level}${extras.enforcement.note ? ` (${extras.enforcement.note})` : ""}`,
+    ...extras.enforcement.map((e) => `- ${e.host}: ${e.level}${e.note ? ` (${e.note})` : ""}`),
     `- mode: ${extras.mode}`,
     "",
     "## Approvals",

@@ -3,11 +3,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { logDir } from "../core/audit-log.ts";
-import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
+import { projectHosts, readProjectUsage } from "../hosts/registry.ts";
 import { readQuestions, QUESTIONS_FILE, VIEWS_FILE } from "../documents/index.ts";
 import { readLock } from "../setup/lock.ts";
 import { loadSmsaiConfig } from "../config/index.ts";
-import { buildUsageReport, collectSamples, estimateStage, loadPricing, parseBudgets, readClaudeCodeUsage, renderUsageReport, type BudgetsConfig, type StageEstimate } from "../usage/index.ts";
+import { buildUsageReport, collectSamples, estimateStage, loadPricing, parseBudgets, renderUsageReport, type BudgetsConfig, type StageEstimate } from "../usage/index.ts";
 import { loadRunState } from "../core/tracker.ts";
 import type { RunLedger } from "./attempts.ts";
 import { projectLayout } from "./clearance.ts";
@@ -78,15 +78,24 @@ export function collectReportExtras(projectDir: string, ledger: RunLedger, now: 
   const layout = projectLayout(projectDir);
 
   // Enforcement level: the same check `smsai doctor` runs for the host.
-  let enforcement: ReportExtras["enforcement"] = { host: "claude-code", level: "unknown", note: "the host settings could not be checked" };
+  // One line per host the project is set up for.
+  let enforcement: ReportExtras["enforcement"];
   try {
     const lock = readLock(projectDir);
-    const generatedAllow = lock?.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
-    const userAllowAtSetup = lock?.jsonFiles.flatMap((j) => j.userAllow ?? []) ?? [];
-    const r = checkClaudeCodeSettings({ projectDir, ...(generatedAllow ? { generatedAllow } : {}), userAllowAtSetup });
-    enforcement = { host: "claude-code", level: r.level, note: r.findings.filter((f) => f.severity === "stop").slice(0, 3).map((f) => f.message).join("; ") };
+    const { hosts, unknown } = projectHosts(projectDir, lock);
+    enforcement = [
+      ...hosts.map((h) => {
+        try {
+          const r = h.checkSettings(projectDir, lock);
+          return { host: h.id, level: r.level, note: r.findings.filter((f) => f.severity === "stop").slice(0, 3).map((f) => f.message).join("; ") };
+        } catch (e) {
+          return { host: h.id, level: "unknown" as const, note: (e as Error).message.split("\n")[0] ?? "" };
+        }
+      }),
+      ...unknown.map((id) => ({ host: id, level: "unknown" as const, note: "this SMSAI does not know the host" })),
+    ];
   } catch (e) {
-    enforcement = { host: "claude-code", level: "unknown", note: (e as Error).message.split("\n")[0] ?? "" };
+    enforcement = [{ host: "(hosts)", level: "unknown", note: (e as Error).message.split("\n")[0] ?? "" }];
   }
 
   // Usage (plan section 9 items 4 and 5): the per-stage usage report from the host's own records, with the stage estimates
@@ -103,7 +112,7 @@ export function collectReportExtras(projectDir: string, ledger: RunLedger, now: 
     }
     const estimates: Record<string, StageEstimate> = {};
     for (const s of collectStageEstimates(projectDir, ledger)) estimates[s.stage] = s;
-    const report = buildUsageReport({ runDir, records: readClaudeCodeUsage(projectDir), pricing: loadPricing(), budgets, now, estimates });
+    const report = buildUsageReport({ runDir, records: readProjectUsage(projectDir), pricing: loadPricing(), budgets, now, estimates });
     usage = report.available ? renderUsageReport(report).slice(1).map((l) => l.replace(/^ {2}/, "")) : [`not available on this host: ${report.reason ?? "no records"}`];
   } catch (e) {
     usage = [`not available on this host: ${(e as Error).message.split("\n")[0]}`];

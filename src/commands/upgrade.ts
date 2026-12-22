@@ -3,7 +3,7 @@
 // loosening, items that stop loading, the run in progress) and writes nothing. With `--hash <view hash>` it applies that view.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { claudeCodeAdapter } from "../hosts/claude-code/adapter.ts";
+import { ADAPTERS } from "../hosts/registry.ts";
 import { applyUpgrade, planUpgrade, renderView } from "../upgrade/plan.ts";
 import type { Registry } from "../upgrade/schemas.ts";
 import { FULL_HASH, packageVersion, parse, projectDirOf, UsageError, type Handler, type Io } from "./common.ts";
@@ -15,7 +15,7 @@ export function runUpgrade(args: string[], io: Io, installed: string, registry?:
     io.err("error: this project is not set up (no .smsai/smsai.json); run smsai setup first");
     return 1;
   }
-  const base = { projectDir: project, installed, adapters: [claudeCodeAdapter], ...(registry ? { registry } : {}) };
+  const base = { projectDir: project, installed, adapters: ADAPTERS, ...(registry ? { registry } : {}) };
   if (values.hash === undefined) {
     const v = planUpgrade(base);
     if (values.json) io.out(JSON.stringify(v, null, 2));

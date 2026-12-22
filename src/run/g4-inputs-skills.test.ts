@@ -71,7 +71,7 @@ test("the report lists user skills by status and the approvals with their view-t
   const base = { schema: 1, run: "run-T-0001", task: "T-0001", tier: "small", plan_hash: "a".repeat(64), attempts: [], omitted: [], routes: [], produced: [], created: "2026-12-15T10:00:00Z",
     user_skills: [{ name: "conv", status: "ok", roles: ["dev-1"] }, { name: "api", status: "changed", roles: ["dev-2"] }] } as unknown as RunLedger;
   const text = renderReport({ runDir: tempDir("smsai-r-"), state: { schema: 1, run: "run-T-0001", task: "T-0001", items: [] }, ledger: base, task: { id: "T-0001", request: "r" } as never, outcome: "accepted", at: new Date("2026-12-15T11:00:00Z"),
-    extras: { mode: "committed", enforcement: { host: "claude-code", level: "enforced", note: "" }, usage: [], openQuestions: [], approvals: ["1 approval(s) recorded", "plan T-0001: approved at x, 12 s after the view was first shown"] } });
+    extras: { mode: "committed", enforcement: [{ host: "claude-code", level: "enforced", note: "" }], usage: [], openQuestions: [], approvals: ["1 approval(s) recorded", "plan T-0001: approved at x, 12 s after the view was first shown"] } });
   assert.match(text, /## User skills\n- conv loaded for dev-1\n- api not loaded: its files changed/);
   assert.match(text, /## Approvals\n- 1 approval\(s\) recorded\n- plan T-0001: approved at x, 12 s/);
   assert.equal(sha256("x").length, 64);

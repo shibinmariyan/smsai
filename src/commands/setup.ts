@@ -6,10 +6,8 @@ import { readJson } from "../core/json-file.ts";
 import { verifyLog } from "../core/audit-log.ts";
 import { checkContent } from "../content/content.ts";
 import { checkDownstream, verifyApprovals } from "../documents/index.ts";
-import { claudeCodeAdapter, CLAUDE_CODE, developerWrites } from "../hosts/claude-code/adapter.ts";
 import { skippedUserSkills } from "../hosts/claude-code/skills.ts";
-import { claudeCodeSettings } from "../hosts/claude-code/settings.ts";
-import { checkClaudeCodeSettings } from "../hosts/claude-code/settings-check.ts";
+import { ADAPTERS, DEFAULT_HOST, HOSTS, hostSupport, projectHosts, type HostSupport } from "../hosts/registry.ts";
 import { defaultSeed, inspectInstall, readLock, setupProject, syncProject, uninstallProject, SetupError, type Plan, type Mode } from "../setup/index.ts";
 import { docsDirOf, PACKAGE_ROOT, packageVersion, parse, projectDirOf, smsaiHome, unseenApprovalProblems, UsageError, type Handler, type Io } from "./common.ts";
 import { reconcileBugs } from "../bugs/index.ts";
@@ -23,7 +21,7 @@ import { describeIncompatible, findIncompatible } from "../upgrade/compat.ts";
 import { versionMessage } from "../run/context.ts";
 import { BudgetConfigError, parseBudgets } from "../usage/index.ts";
 
-export const ADAPTERS = [claudeCodeAdapter];
+export { ADAPTERS };
 
 function printPlan(io: Io, plan: Plan, diffs: boolean): void {
   for (const a of plan.actions) {
@@ -72,7 +70,7 @@ export const setup: Handler = (args, io) => {
   const existing = existsSync(cfgFile) ? loadSmsaiConfig(cfgFile) : null;
   const mode = (values.mode ?? existing?.mode ?? "committed") as Mode;
   if (mode !== "committed" && mode !== "local") throw new UsageError(`--mode must be committed or local, not "${mode}"`);
-  let hosts = values.hosts ? values.hosts.split(",").map((h) => h.trim()).filter(Boolean) : (existing?.hosts.length ? existing.hosts : [CLAUDE_CODE]);
+  let hosts = values.hosts ? values.hosts.split(",").map((h) => h.trim()).filter(Boolean) : (existing?.hosts.length ? existing.hosts : [DEFAULT_HOST]);
   hosts = [...new Set([...hosts, ...(values.add ?? [])])].filter((h) => !(values.remove ?? []).includes(h));
   const dry = values["dry-run"] === true;
   return run(io, () => {
@@ -130,25 +128,34 @@ interface Finding { severity: "stop" | "warn" | "note"; source: string; message:
 export const doctor: Handler = (args, io) => {
   const { values } = parse(args, { host: { type: "string" }, "verify-approvals": { type: "boolean" }, generated: { type: "string" }, "smsai-dir": { type: "string" } });
   const project = projectDirOf(values);
-  const host = values.host ?? CLAUDE_CODE;
-  if (host !== CLAUDE_CODE) {
-    io.err(`doctor: only --host ${CLAUDE_CODE} exists in M1`);
-    return 2;
-  }
   const smsaiDir = values["smsai-dir"] ?? join(project, ".smsai");
   const findings: Finding[] = [];
   const lock = readLock(project);
-
-  // 1. Host settings (M0 check). The generated allow rules come from the lock's recorded entries.
-  let generatedAllow: string[] | undefined;
-  if (values.generated && existsSync(values.generated)) {
-    generatedAllow = (readJson(values.generated) as { claude_code?: { allow?: string[] } }).claude_code?.allow ?? [];
-  } else if (lock) {
-    generatedAllow = lock.entries.filter((e) => e.path.join(".") === "permissions.allow").map((e) => e.value as string);
+  // The hosts to check: --host, else every host the project was set up for.
+  let hosts: HostSupport[];
+  if (values.host) {
+    const h = hostSupport(values.host);
+    if (!h) {
+      io.err(`doctor: unknown host "${values.host}"; known: ${HOSTS.map((x) => x.id).join(", ")}`);
+      return 2;
+    }
+    hosts = [h];
+  } else {
+    const p = projectHosts(project, lock);
+    hosts = p.hosts;
+    for (const id of p.unknown) findings.push({ severity: "stop", source: "hosts", message: `the project is set up for host "${id}", which this SMSAI does not know (known: ${HOSTS.map((x) => x.id).join(", ")})` });
   }
-  const userAllowAtSetup = lock?.jsonFiles.flatMap((j) => j.userAllow ?? []) ?? [];
-  const settings = checkClaudeCodeSettings({ projectDir: project, ...(generatedAllow ? { generatedAllow } : {}), userAllowAtSetup });
-  for (const f of settings.findings) findings.push({ severity: f.severity, source: "settings", message: `${f.message}${f.rule ? ` [${f.rule}]` : ""}`, ...(f.file ? { file: f.file } : {}) });
+
+  // 1. Host settings (M0 check), per host. The generated allow rules come from the lock's recorded entries, or from
+  // --generated (a file keyed by host id with "-" as "_", e.g. { "claude_code": { "allow": [...] } }).
+  const generated = values.generated && existsSync(values.generated) ? (readJson(values.generated) as Record<string, { allow?: string[] }>) : null;
+  const tag = (h: HostSupport, source: string): string => (hosts.length > 1 ? `${source} ${h.id}` : source);
+  const levels: Array<{ host: string; level: string }> = [];
+  for (const h of hosts) {
+    const settings = h.checkSettings(project, lock, generated ? generated[h.id.replaceAll("-", "_")]?.allow ?? [] : undefined);
+    levels.push({ host: h.id, level: settings.level });
+    for (const f of settings.findings) findings.push({ severity: f.severity, source: tag(h, "settings"), message: `${f.message}${f.rule ? ` [${f.rule}]` : ""}`, ...(f.file ? { file: f.file } : {}) });
+  }
 
   // 2. Install: hand edits, missing or stale files.
   const inst = inspectInstall({ projectDir: project, adapters: ADAPTERS });
@@ -175,22 +182,8 @@ export const doctor: Handler = (args, io) => {
   } catch (e) {
     findings.push({ severity: "stop", source: "config", message: (e as Error).message });
   }
-  if (team) {
-    const mode = lock?.mode ?? "committed";
-    const devWrites = developerWrites((r) => (existsSync(join(project, r)) ? readFileSync(join(project, r), "utf8") : null));
-    const g = claudeCodeSettings({ writablePaths: team.agents.agents.flatMap((a) => a.writable_paths), developerPaths: devWrites.paths, mode });
-    if (g.skippedWritable.some((s) => s.path === "**")) {
-      if (devWrites.state === "pending") {
-        findings.push({ severity: "note", source: "writes", message: `developer writes come from the folders confirmed at init --confirm: ${devWrites.reason}; until then developers have no allowed write path` });
-      } else {
-        findings.push({ severity: "note", source: "writes", message: `developer writes: ${devWrites.folders.length ? devWrites.folders.join(", ") : "no source folders were confirmed, so developers have no source write path"} (confirmed at init --confirm); IMPL folder ${devWrites.paths.at(-1)}` });
-      }
-    }
-    // Agent paths under `.smsai/` or the workflows folder never get an allow rule, by design (core protections P4 and P6), so
-    // they are not reported on every run. Any other path that was skipped still is.
-    for (const s of g.skippedWritable.filter((x) => x.path !== "**" && !/core protection P[46]\b/.test(x.reason))) findings.push({ severity: "note", source: "writes", message: `no allow rule for write path ${s.path}: ${s.reason}` });
-  }
-  if (lock && !lock.blocks.some((b) => b.id === "instructions")) findings.push({ severity: "note", source: "lead", message: `the Lead is not wired: no ${lock.mode === "local" ? "CLAUDE.local.md" : "CLAUDE.md"} block (rerun setup with --consent-instructions)` });
+  const readRel = (r: string): string | null => (existsSync(join(project, r)) ? readFileSync(join(project, r), "utf8") : null);
+  for (const h of hosts) for (const n of h.doctorNotes(project, lock, team, readRel)) findings.push({ ...n, source: tag(h, n.source) });
 
   // 3b. Budgets (plan section 9): a budget the runner cannot read stops the run, so say which field is wrong before a run starts.
   if (existsSync(join(smsaiDir, "smsai.json"))) {
@@ -257,9 +250,11 @@ export const doctor: Handler = (args, io) => {
   // `--verify-approvals`: only what the documents say (approvals, and what is stale downstream); no host, install or pack checks.
   if (values["verify-approvals"]) findings.splice(0, findings.length, ...findings.filter((f) => ["approvals", "documents", "downstream"].includes(f.source)));
   const refused = findings.some((f) => f.severity === "stop");
-  if (values.json) io.out(JSON.stringify({ ok: !refused, level: settings.level, findings }, null, 2));
+  // `level` is the weakest host's, so a script that reads it never sees "enforced" while one host is not.
+  const level = levels.length > 0 && levels.every((l) => l.level === "enforced") ? "enforced" : "not enforced";
+  if (values.json) io.out(JSON.stringify({ ok: !refused, level, hosts: levels, findings }, null, 2));
   else {
-    io.out(values["verify-approvals"] ? "doctor --verify-approvals" : `doctor (${host}): ${settings.level}`);
+    io.out(values["verify-approvals"] ? "doctor --verify-approvals" : `doctor (${levels.map((l) => `${l.host}: ${l.level}`).join(", ") || "no host"})`);
     // A "note" is information (for example, what a fresh setup still waits for), so it is not printed as a problem.
     for (const f of findings) io.out(`  ${f.severity === "note" ? "info" : f.severity}: [${f.source}] ${f.message}${f.file ? ` (${f.file})` : ""}`);
     if (!refused) io.out("doctor: ok");
