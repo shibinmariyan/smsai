@@ -116,7 +116,7 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `run.paused.budget`: stop all work on the run and show the user the lines in the message unchanged. Say the budgets are soft caps, so the step may have gone over. Ask whether to raise the budget (the user edits `.smsai/smsai.json`; you never do) or to stop the task. Start no stage until they decide. If the message says the budgets are not valid, tell them to run `smsai doctor`. If a step's handoff was accepted before the pause, that step is done; `accepted` in the result says what it was.
 - `handoff.personal-data`: tell the user which file and line (never the value) held personal data, and continue; the final report lists each place.
 - `version.refused.requires`, `version.refused.schema-newer`: stop; relay the version to install exactly as printed. Do not edit any file to get past it.
-- `version.refused.upgrade-needed`: stop and tell the user to run smsai upgrade themselves (it is their decision; never run it).
+- `version.refused.upgrade-needed`: stop and tell the user to run smsai upgrade themselves (it is their decision; never run it). To show them what it would change first, run `smsai approval-view upgrade`: it only shows the view and changes nothing.
 - `version.stopped.major-run`: stop; the user finishes the run on the older SMSAI or aborts it.
 - `run.budget-warning`: tell the user which budget reached its warning level, with the lines as printed, and continue the run.
 - `run.queued`: tell the user the task is queued behind the active run.

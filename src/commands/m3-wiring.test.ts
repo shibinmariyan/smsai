@@ -152,3 +152,14 @@ test("plan item 10: a check command whose script runs a protected command is sho
   assert.equal(r.code, 1);
   assert.equal(JSON.parse(r.out).message.id, "approve.check-script-protected");
 });
+
+test("approval-view upgrade shows the upgrade view without the ask-list dialog and can never apply it", async () => {
+  const fx = await project();
+  const v = await fx.cli("approval-view", "upgrade");
+  assert.equal(v.code, 0, v.out + v.err);
+  assert.match(v.out, /nothing to upgrade/);
+  assert.equal((await fx.cli("approval-view", "upgrade", "--hash", "a".repeat(64))).code, 2);
+  assert.equal((await fx.cli("approval-view", "upgrade", "now")).code, 2);
+  assert.ok(RUNNER_ALLOW.some((r) => r.startsWith("Bash(smsai approval-view")), "approval-view runs without a dialog");
+  assert.ok(ASK.includes("Bash(smsai upgrade:*)"), "the upgrade itself stays on the ask list");
+});

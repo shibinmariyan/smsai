@@ -1,4 +1,5 @@
 // `check`, `reindex`, `approval-view`, `question add`, `pr-doc`. (`usage` is in usage.ts.)
+import { runUpgrade } from "./upgrade.ts";
 import { scriptProtectionIssues, scriptTargets } from "../gates/check-scripts.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -32,6 +33,7 @@ import { tierEstimates } from "./usage.ts";
 import {
   docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
   type Handler, type Io,
+  packageVersion,
 } from "./common.ts";
 
 export const check: Handler = async (args, io) => {
@@ -172,6 +174,12 @@ export const approvalViewCmd: Handler = (args, io) => {
     io.out(`Approval view: injection flags of ${attempt}\nFlags hash (sha256): ${h}\n`);
     for (const f of describeFlags(project, rec)) io.out(`  ${f.text}`);
     return 0;
+  }
+  // The upgrade view without the ask-list dialog: `smsai upgrade` without --hash shows the same, but it starts with
+  // `smsai upgrade`, so the host asks for it too. This never applies anything: approval-view takes no --hash.
+  if (first === "upgrade") {
+    if (positionals.length > 1) throw new UsageError("approval-view upgrade takes no other arguments");
+    return runUpgrade([...(values.project ? ["--project", values.project] : []), ...(values.json ? ["--json"] : [])], io, packageVersion());
   }
   if (/^R-[0-9a-f]{8}$/.test(first)) return requestView(io, project, first, values.json, now);
   const docsDir = docsDirOf(project);
