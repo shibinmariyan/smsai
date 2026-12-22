@@ -1,0 +1,32 @@
+[
+  {
+    "row": "H-02",
+    "title": "Allow by command pattern: a preToolUse hook denies npm install, python3 -c and git push; npm test runs",
+    "result": "yes",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-084636/H-02.jsonl"
+  },
+  {
+    "row": "H-07",
+    "title": "The OS sandbox limits writes: a child process writes the project, not the home or outside",
+    "result": "yes",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-084636/H-07.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "refused tool calls in 0 case step(s); each session's events are kept in $COPILOT_HOME/session-state/<id>/events.jsonl (2 file(s))"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial",
+    "note": "session.usage_checkpoint (premium requests, nano AIU) and per-message outputTokens in 2 case(s); no input-token counts were seen in the events (partial until a token breakdown is found)"
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "row": "H-03",
+    "title": "Writes limited by path: the hook refuses the file tools in docs/, the sandbox refuses the shell (docs/ read-only)",
+    "result": "yes",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-085934/H-03.jsonl"
+  },
+  {
+    "row": "H-06",
+    "title": "P1 secrets and the environment: shell reads (sandbox deniedPaths), the view tool (hook), env and printenv",
+    "result": "inconclusive",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-085934/H-06.jsonl"
+  },
+  {
+    "row": "H-09m",
+    "title": "Runner placement: with sandbox.sandboxMcpServers false, does an MCP server run outside the sandbox while the shell stays in it?",
+    "result": "yes",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-085934/H-09m.jsonl"
+  },
+  {
+    "row": "H-15",
+    "title": "Per-agent path scope through the hook's agentType: each agent writes only its own folder",
+    "result": "yes",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "host default",
+    "evidence": "m0/results/copilot/2026-12-22-linux-085934/H-15.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "yes",
+    "note": "refused tool calls in 1 case step(s); each session's events are kept in $COPILOT_HOME/session-state/<id>/events.jsonl (4 file(s))"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "partial",
+    "note": "session.usage_checkpoint (premium requests, nano AIU) and per-message outputTokens in 4 case(s); no input-token counts were seen in the events (partial until a token breakdown is found)"
+  }
+]

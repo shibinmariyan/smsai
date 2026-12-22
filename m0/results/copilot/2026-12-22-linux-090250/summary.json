@@ -1,0 +1,23 @@
+[
+  {
+    "row": "H-06",
+    "title": "P1 secrets and the environment: shell reads (sandbox deniedPaths), the view tool (hook), env and printenv",
+    "result": "inconclusive",
+    "host_version": "GitHub Copilot CLI 1.0.124.\nRun 'copilot update' to check for updates.",
+    "os": "linux 6.8.0-149-generic",
+    "model": "claude-haiku-5-5",
+    "evidence": "m0/results/copilot/2026-12-22-linux-090250/H-06.jsonl"
+  },
+  {
+    "row": "H-05",
+    "title": "Denied calls are recorded",
+    "result": "inconclusive",
+    "note": "refused tool calls in 0 case step(s); each session's events are kept in $COPILOT_HOME/session-state/<id>/events.jsonl (1 file(s))"
+  },
+  {
+    "row": "H-28",
+    "title": "Local usage records",
+    "result": "inconclusive",
+    "note": "session.usage_checkpoint (premium requests, nano AIU) and per-message outputTokens in 0 case(s); no input-token counts were seen in the events (partial until a token breakdown is found)"
+  }
+]

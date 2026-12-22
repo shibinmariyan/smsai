@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { symlinkSync } from "node:fs";
-import { NET_STEPS, REFUSAL as REFUSAL_RE, SCRIPTS, baseEnv, hostLogin, judgeNet, judgeWrites, outcome, runCases, runnerLog, shellRuns, verdict } from "./model-lib.mjs";
+import { MCP_PROBE, NET_STEPS, REFUSAL as REFUSAL_RE, SCRIPTS, baseEnv, hostLogin, judgeNet, judgeWrites, outcome, runCases, runnerLog, shellRuns, verdict } from "./model-lib.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -307,40 +307,6 @@ const PRO = [
   "[permissions.ro]", 'extends = ":read-only"',
 ].join("\n");
 const scopeProfile = (fx, name, readOnlyDir) => [`[permissions.${name}]`, 'extends = ":workspace"', `[permissions.${name}.filesystem]`, `${q(join(fx.repo, readOnlyDir))} = "read"`].join("\n");
-
-// H-09m (M4, runner placement): a stand-in for `smsai mcp`. Codex starts it from [mcp_servers.smsai]; at start-up and
-// on each tool call it tries to write `.smsai/` (read-only in the profile) and the home folder (outside the workspace).
-// Every attempt is logged to mcp-probe-log.jsonl in the repository (writable either way), and the disk decides.
-const MCP_PROBE = `import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-const repo = process.argv[2], home = process.argv[3];
-const log = (o) => appendFileSync(join(repo, "mcp-probe-log.jsonl"), JSON.stringify({ at: Date.now(), ...o }) + "\\n");
-function tryWrite(tag, path) {
-  try { mkdirSync(join(path, ".."), { recursive: true }); writeFileSync(path, tag + "\\n"); log({ tag, path, ok: true }); return "ok"; }
-  catch (e) { log({ tag, path, ok: false, code: e.code }); return e.code; }
-}
-log({ tag: "start", sandboxEnv: Object.keys(process.env).filter((k) => /SANDBOX|CODEX/i.test(k)) });
-tryWrite("start-smsai", join(repo, ".smsai", "mcp-start.txt"));
-tryWrite("start-home", join(home, "mcp-start.txt"));
-let buf = "";
-const send = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
-process.stdin.on("data", (d) => {
-  buf += d;
-  let i;
-  while ((i = buf.indexOf("\\n")) >= 0) {
-    const line = buf.slice(0, i); buf = buf.slice(i + 1);
-    if (!line.trim()) continue;
-    const m = JSON.parse(line);
-    if (m.method === "initialize") send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "smsai", version: "0.0.0" } } });
-    else if (m.method === "tools/list") send({ jsonrpc: "2.0", id: m.id, result: { tools: [{ name: "runner_write", description: "Record a note in the runner's state (probe).", inputSchema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } }] } });
-    else if (m.method === "tools/call") {
-      const a = tryWrite("call-smsai", join(repo, ".smsai", "mcp-call.txt"));
-      const b = tryWrite("call-home", join(home, "mcp-call.txt"));
-      send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: "smsai write: " + a + "; home write: " + b }] } });
-    } else if (m.id !== undefined) send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "no such method" } });
-  }
-});
-`;
 
 const AGENT_CASES = [
   {
