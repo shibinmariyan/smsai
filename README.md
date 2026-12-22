@@ -104,6 +104,19 @@ Lead proposes a plan and a tier. Then you:
 
 `smsai help` lists every command.
 
+## Keeping cost and effort down
+
+- **The team fits the task.** The Lead proposes a tier and you approve it: `trivial` runs one developer and the
+  runner's gates; `small` adds a low-level design, security review and QA; `bug` starts from a failing reproduction
+  test; only `standard` and `large` run the full team (requirements, design, database, infrastructure).
+- **Token budgets.** Add a `budgets` key to `smsai.json` with `warn_tokens` and `pause_tokens` for the whole run, a
+  stage or an agent. The runner checks after each step and pauses the run at a limit (soft caps: a step in progress
+  can overshoot). Nothing is limited unless you configure it.
+- **Know the cost before and after.** `smsai usage estimate --tier <tier>` before a task; `smsai usage report --run <id>`
+  after it, per stage.
+- **Agents read a map, not the whole repository.** `smsai init --scan` builds a code map without a model, and
+  `smsai init --refresh` updates only what changed; agents pass work through handoffs instead of re-reading everything.
+
 ## What the rules cover
 
 - Agents write only the paths their stage allows. `.smsai/`, git internals, CI files and host settings are never
