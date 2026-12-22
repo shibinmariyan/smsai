@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BudgetConfigError, budgetTokens, checkBudgets, parseBudgets, type ObservedUsage, type RunCounts } from "./budgets.ts";
+import { BudgetConfigError, budgetTokens, CACHE_READ_WEIGHT, checkBudgets, parseBudgets, type ObservedUsage, type RunCounts } from "./budgets.ts";
 
 const T = (input: number, output = 0, cacheRead = 0, cacheWrite = 0) => ({ input, output, cacheRead, cacheWrite });
 const none: RunCounts = { agentStarts: {}, fixRounds: {}, minutes: {} };
@@ -15,8 +15,13 @@ test("R7: budgets config is validated with the field path", () => {
   assert.equal(parseBudgets({ fallback: { agent_starts_per_stage: 3 } }).fallback?.agent_starts_per_stage, 3);
 });
 
-test("R7: budgets count every token category and say when one is unknown", () => {
-  assert.deepEqual(budgetTokens(T(1, 2, 3, 4)), { total: 10, complete: true });
+test("R7: budgets count every token category, cache reads weighted by price, and say when one is unknown", () => {
+  assert.deepEqual(budgetTokens(T(1, 2, 3, 4)), { total: 8, complete: true }); // 1 + 2 + 4 + ceil(3 x 0.1)
+  assert.equal(CACHE_READ_WEIGHT, 0.1);
+  assert.deepEqual(budgetTokens(T(0, 0, 1000, 0)), { total: 100, complete: true });
+  assert.deepEqual(budgetTokens(T(0, 0, 1001, 0)), { total: 101, complete: true }); // rounded up, never down
+  // The smoke run py-072003 (security-review): 1,708,273 at par, 267,274 weighted.
+  assert.equal(budgetTokens(T(74, 24295, 1601110, 82794)).total, 267_274);
   assert.deepEqual(budgetTokens({ input: 5, output: null, cacheRead: 0, cacheWrite: 0 }), { total: 5, complete: false });
 });
 

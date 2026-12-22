@@ -12,7 +12,7 @@ budgets, fallback limits, the per-stage report, estimates, and real prices.
 
 | Item | Choice | Basis |
 |---|---|---|
-| Budget unit | Absolute token counts: `warn_tokens` and `pause_tokens`, in `smsai.json` `budgets` under `run`, `stages.<stage>`, `agents.<agent>` | Plan: "each with a warning threshold and a pause threshold"; it gives no unit. Choice: absolute numbers need no percentage base |
+| Budget unit | Absolute token counts: `warn_tokens` and `pause_tokens`, in `smsai.json` `budgets` under `run`, `stages.<stage>`, `agents.<agent>` | Plan: "each with a warning threshold and a pause threshold"; it gives no unit. Choice: absolute numbers need no percentage base. 2026-12-21 (user decision): budget tokens count input, output and cache writes at par and cache reads at `CACHE_READ_WEIGHT` 0.1, rounded up (`budgetTokens`); lines say "budget tokens (cache reads at 0.1)" |
 | Nesting | Run, stage and agent budgets are checked independently against their own totals (an agent's total is across the run); no parent-child arithmetic | Plan says "nested ... run, then stage, then agent". Choice: the smallest reading; nesting by arithmetic can come later |
 | What counts as a token | Input + output + cache read + cache write, every known category; a total with an unknown category is shown as "at least" | Plan: retried and refused calls count; categories do not overlap. Choice: the sum of all categories, the conservative reading |
 | Default budgets | None. No `budgets` entry means nothing is enforced and the report says so | Plan: values "from M1 runs (not guessed)" for approval dialogs; no budget figures anywhere. Open: needs real runs |
@@ -404,4 +404,15 @@ Not used for defaults yet, for three reasons:
 1. Cache reads are 94% of every total. A budget that counts them at par grows with requests times context, not with cost or work (cache reads are priced at a tenth of input). On a real project with a larger context, the same task would count several times more.
 2. Four runs of one tiny task on one tier: they say nothing about medium or large tiers, and the security stage alone ranged from 0.52M to 1.71M.
 3. The plan asks for figures "from M1 runs"; the pass-rate runs (decision M1-5) are the larger sample.
-Open, for the user: whether `budgetTokens` should weight cache reads (or budgets move to estimated cost), before any default is set. Haiku 5.5 has no price in `templates/pricing.json` (it is priced by prompt length), so a cost budget would not work on it today.
+Decided 2026-12-21 (user): weight cache reads by price. Built as one fixed weight, 0.1, not a per-model one: it is the highest cache-read/input ratio in `templates/pricing.json` (Fable 0.025, Opus 5.5 and Sonnet 5.5 0.05, the rest 0.1), so a budget never counts less than any listed model charges; it works on Haiku 5.5, which the table cannot price; and a budget figure does not move when the price table changes. Per-model weights would need usage split by model and a fallback for unpriced models anyway. Test: `budgets.test.ts` R7.
+
+The same four runs, weighted (input + output + cache write + 0.1 x cache read):
+
+| Run | Budget tokens, weighted | Largest stage, weighted |
+|---|---|---|
+| js-064900 | 688,147 | qa 164,033 |
+| js-071946 | 572,263 | lld 142,664 |
+| py-070939 | 564,923 | implementation 171,315 |
+| py-072003 | 708,386 | security-review 267,274 |
+
+Defaults still wait for the pass-rate runs (reason 2 and 3 above).

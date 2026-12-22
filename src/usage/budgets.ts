@@ -104,10 +104,23 @@ function parseConfigBudgets(raw: unknown): BudgetsConfig {
   return out;
 }
 
-/** Every known category summed (retried and refused calls are in the records, so they count). `complete` is false if any category is unknown. */
+/**
+ * The weight of one cache-read token in a budget, against one input token (decision 2026-12-21: weight cache reads by
+ * price). Cache reads are most of a run's tokens (94% in the M2/M3 smoke runs) but cost a fraction of input, so counting
+ * them at par makes a budget track requests times context instead of spend. One fixed weight, not a per-model one: 0.1 is
+ * the highest cache-read/input ratio in templates/pricing.json (0.025 to 0.1), so a budget never counts less than any
+ * listed model charges; it works on models the table cannot price; and a budget figure does not move when prices change.
+ */
+export const CACHE_READ_WEIGHT = 0.1;
+
+/**
+ * Budget tokens: input, output and cache writes at par, cache reads at CACHE_READ_WEIGHT, rounded up (retried and refused
+ * calls are in the records, so they count). `complete` is false if any category is unknown.
+ */
 export function budgetTokens(t: Tokens): { total: number; complete: boolean } {
   const parts = [t.input, t.output, t.cacheRead, t.cacheWrite];
-  return { total: parts.reduce<number>((s, p) => s + (p ?? 0), 0), complete: parts.every((p) => p !== null) };
+  const total = (t.input ?? 0) + (t.output ?? 0) + (t.cacheWrite ?? 0) + Math.ceil((t.cacheRead ?? 0) * CACHE_READ_WEIGHT);
+  return { total, complete: parts.every((p) => p !== null) };
 }
 
 export type BudgetStatus = "ok" | "warn" | "pause";
@@ -182,7 +195,7 @@ export function checkBudgets(config: BudgetsConfig, observed: ObservedUsage | nu
     if (f.minutes_per_stage !== undefined) for (const [id, n] of Object.entries(counts.minutes)) checks.push(countCheck("minutes", id, Math.floor(n), f.minutes_per_stage));
   }
   const decision: BudgetStatus = checks.some((c) => c.status === "pause") ? "pause" : checks.some((c) => c.status === "warn") ? "warn" : "ok";
-  const unit = (c: BudgetCheck): string => (c.enforcedBy === "tokens" ? "tokens" : c.scope === "agent-starts" ? "agent starts" : c.scope === "fix-rounds" ? "fix rounds" : "minutes");
+  const unit = (c: BudgetCheck): string => (c.enforcedBy === "tokens" ? "budget tokens (cache reads at 0.1)" : c.scope === "agent-starts" ? "agent starts" : c.scope === "fix-rounds" ? "fix rounds" : "minutes");
   const lines: string[] = [];
   if (mode === "fallback") {
     lines.push("token budgets could not be enforced: this host has no usage records; the counted limits below applied instead (agent starts per stage, fix rounds per finding, minutes per stage)");
