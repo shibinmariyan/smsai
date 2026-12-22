@@ -76,6 +76,9 @@ export function localExcludeBlock(desired: Desired): BlockSpec {
   const lines = [
     "/.smsai/",
     ...desired.files.filter((f) => f.role === "generated" && !f.path.startsWith(".smsai/")).map((f) => `/${f.path}`),
+    // Settings files SMSAI merges entries into (.claude/settings.local.json in local mode): hidden too. Found by CI
+    // 2026-12-23, where no global git ignore covers settings.local.json as Claude Code's own setup often does.
+    ...desired.entries.filter((e) => !e.file.startsWith(".smsai/")).map((e) => `/${e.file}`),
     // A project file that holds a local-mode block (CLAUDE.local.md) is hidden too, so git sees nothing (R53).
     ...desired.blocks.filter((b) => !b.file.startsWith(GIT_REF)).map((b) => `/${b.file}`),
   ];

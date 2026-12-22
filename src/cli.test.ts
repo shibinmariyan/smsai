@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -45,5 +46,6 @@ test("doctor without settings is not enforced", async () => {
 
 test("unknown commands print usage", async () => {
   assert.equal((await capture(["frobnicate"])).code, 2);
-  assert.equal((await capture(["--version"])).out, "0.0.0");
+  // the installed package's version: 0.0.0 on dev, the release version in a release snapshot
+  assert.equal((await capture(["--version"])).out, (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version);
 });

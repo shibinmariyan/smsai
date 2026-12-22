@@ -144,9 +144,21 @@ const BUGS: Registry = {
   migrations: [{ type: "bugs.json", from: 1, migrate: (d) => ({ ...d, migrated: true }) }],
 };
 
+
+/** Setup writes the installed package's version (0.0.0 on dev, the release version in a release snapshot); these
+ * tests start from a project last written by 0.0.0, whatever the package's own version is. */
+function pinProjectVersion(dir: string, version: string): void {
+  const f = join(dir, ".smsai/smsai.json");
+  const cfg = JSON.parse(readFileSync(f, "utf8")) as Record<string, unknown>;
+  cfg["smsai_version"] = version;
+  cfg["requires"] = `>=${version},<${Number(version.split(".")[0]) + 1}`;
+  writeFileSync(f, JSON.stringify(cfg, null, 2) + "\n");
+}
+
 test("smsai upgrade shows the view first and writes nothing; the hash applies exactly that view, with backups", async () => {
   const fx = fixture(SAMPLE_PROJECT);
   assert.equal((await fx.cli("setup")).code, 0);
+  pinProjectVersion(fx.dir, "0.0.0");
   fx.write(".smsai/bugs.json", JSON.stringify({ schema: 1, bugs: {} }));
   fx.write(".smsai/skills/project/old-skill/SKILL.md", '---json\n{"name":"old-skill","requires_smsai":">=9"}\n---\nbody\n');
   const before = readFileSync(join(fx.dir, ".smsai/smsai.json"), "utf8");
@@ -184,7 +196,7 @@ test("smsai upgrade refuses a downgrade, and a project that is not set up", asyn
   assert.equal(runUpgrade(["--project", fx.dir], none.io, "1.0.0"), 1);
   assert.match(none.err.join("\n"), /not set up/);
   assert.equal((await fx.cli("setup")).code, 0);
-  fx.write(".smsai/smsai.json", readFileSync(join(fx.dir, ".smsai/smsai.json"), "utf8").replace('"smsai_version": "0.0.0"', '"smsai_version": "2.0.0"').replace(/"requires": "[^"]*"/, '"requires": ">=2.0.0,<3"'));
+  pinProjectVersion(fx.dir, "2.0.0");
   const d = io();
   assert.equal(runUpgrade(["--project", fx.dir], d.io, "1.0.0"), 1);
   assert.match(d.out.join("\n"), /REFUSED: .*Install 2\.0\.0 or later/);
@@ -193,6 +205,7 @@ test("smsai upgrade refuses a downgrade, and a project that is not set up", asyn
 test("the view names the run in progress and what a major upgrade does to it", async () => {
   const fx = fixture(SAMPLE_PROJECT);
   assert.equal((await fx.cli("setup")).code, 0);
+  pinProjectVersion(fx.dir, "0.0.0");
   fx.write(".smsai/tasks.json", JSON.stringify({ schema: 1, next: 2, tasks: [{ id: "T-0001", request: "x", status: "running", run: "run-T-0001", created: NOW, updated: NOW }] }));
   fx.write(".smsai/runs/run-T-0001/attempts.json", JSON.stringify({ schema: 1, started_with: { smsai_version: "0.0.0", schemas: {} } }));
   const v = io();

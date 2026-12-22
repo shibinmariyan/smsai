@@ -4,7 +4,14 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
-## 1.0.0-beta.1 (unreleased)
+## 1.0.0-beta.2
+
+- Local mode (`setup --local`) now hides the files SMSAI merges into, such as `.claude/settings.local.json`, through
+  `.git/info/exclude`, so a run's clean-tree check does not depend on your global gitignore.
+- Tests no longer assume the package version is `0.0.0`, so the suite passes on a release snapshot.
+- The README status note says betas can be installed now.
+
+## 1.0.0-beta.1 (2026-12-22)
 
 The first public pre-release. (`v1.0.0-beta.0` was tagged but never published: npm refused the unscoped name `smsai`
 as too similar to an existing package, so SMSAI is published as `@smsai/cli`.) SMSAI takes one software change from request to one reviewed, tested local commit inside
