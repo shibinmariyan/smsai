@@ -28,3 +28,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The package as users get it: build, pack, install globally and run the command through npm's bin symlink
+      # (1.0.0-beta.1 to beta.4 exited silently there while every test passed).
+      - name: Installed package runs
+        run: |
+          npm run build
+          file=$(npm pack --silent | tail -n 1)
+          npm i -g "./$file"
+          out=$(smsai --version)
+          want=$(node -p 'require("./package.json").version')
+          echo "smsai --version: $out"
+          [ "$out" = "$want" ] || { echo "installed smsai printed '$out', expected '$want'"; exit 1; }

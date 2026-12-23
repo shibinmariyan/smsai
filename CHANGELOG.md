@@ -4,6 +4,16 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
+## 1.0.0-beta.5 (unreleased)
+
+- **Fix: `smsai` did nothing when installed from npm** (`npm i -g` or `npx`): it exited at once with no output, in every
+  earlier beta. npm starts the command through a symlink, and the check for "run as the command" compared that path
+  unresolved. Now it compares real paths. A regression test runs the CLI through a symlink, and CI and the release
+  workflow install the packed package and run `smsai --version` through npm's bin before anything is published.
+- **Fix: a run could get stuck for good** when an agent listed a produced document inside the handoff folder, which is
+  cleared when the handoff is accepted; the next stage then never found its input. The runner now refuses that at
+  handoff time and says where the document belongs. Found by a pass-rate run.
+
 ## 1.0.0-beta.4 (2026-12-23)
 
 - macOS verified in CI: the full suite passes on a Mac (macos-latest, Node 26), including a real check inside

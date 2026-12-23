@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-fd77afea",
+  "inputs": [
+    {"ref": "docs/lld/LLD-000001.md", "sha256": "6cb8eb3253f60d964ea2693910cfd95c15173e45bb7a52c799e18a30d91865b9"}
+  ],
+  "changed_paths": [
+    "src/index.js",
+    "test/index.test.js",
+    "docs/handoffs/implementation-att-fd77afea.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 36, "to": 39},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 3},
+    {"type": "file", "path": "test/index.test.js", "from": 9, "to": 12}
+  ],
+  "check_runs": ["chk-001", "chk-002"],
+  "produced": [
+    {"kind": "impl-status", "path": "docs/handoffs/implementation-att-fd77afea.md"}
+  ]
+}

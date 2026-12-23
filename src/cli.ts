@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // smsai command line. Each command group lives in src/commands/; this file only dispatches.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JsonFileError } from "./core/json-file.ts";
@@ -105,5 +105,16 @@ export async function main(argv: string[], out: (s: string) => void = console.lo
   }
 }
 
-const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+/**
+ * True when `script` (process.argv[1]) is this module. npm installs the command as a symlink (node_modules/.bin/smsai,
+ * <prefix>/bin/smsai) while Node reports the module under its real path, so the paths are compared after resolving
+ * symlinks. Comparing them as written made every npm-installed `smsai` exit silently (1.0.0-beta.1 to beta.4).
+ */
+export function isEntryPoint(script: string | undefined, moduleUrl: string): boolean {
+  if (!script) return false;
+  const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } };
+  return real(script) === real(fileURLToPath(moduleUrl));
+}
+
+const invokedDirectly = isEntryPoint(process.argv[1], import.meta.url);
 if (invokedDirectly) process.exitCode = await main(process.argv.slice(2));

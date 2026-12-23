@@ -17,7 +17,7 @@ import { clearanceExclusions, clearanceFor, currentTree, projectLayout } from ".
 import { runDirOf, withRunner, withRunnerUnchecked, type RunnerContext, type Runtime } from "./context.ts";
 import { checkCitations, checkControlShape, type ControlRecord, type InjectionFlag } from "./handoff.ts";
 import { traceProblems } from "./trace.ts";
-import { implRewriteProblems, moveHandoffFiles, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
+import { HANDOFF_SUBDIR, implRewriteProblems, moveHandoffFiles, qaOwnedProblems, snapshotImpl, unreadableProblems } from "./handoff-files.ts";
 import { git, statusPorcelain } from "../git/git.ts";
 import { excluder } from "../gates/tree-hash.ts";
 import { verifyUserSkills } from "../skills/user.ts";
@@ -514,6 +514,10 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
       const n = safeRelative(d.path);
       if (!contract.produces.includes(d.kind)) pathProblems.push({ code: "produced", at: `produced[${i}].kind`, message: `${attempt!.stage} does not produce ${d.kind}` });
       else if (!n || !changed.has(n) || !resolveInside(ctx.projectDir, n)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} must exist and be among the changed paths` });
+      // The handoff folder is emptied into the run folder once the handoff is accepted, so a document there would vanish
+      // and the stage that takes it as input could never start (pass-rate run 2026-12-23-js-060205: impl-status pointed at
+      // the handoff note; the security review was stuck with "missing input impl-status").
+      else if (n.startsWith(projectLayout(ctx.projectDir).docs.replace(/\/*$/, "/") + HANDOFF_SUBDIR)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} is in the handoff folder, which is cleared when the handoff is accepted; write the ${d.kind} document in its own folder (see your card) and list that path` });
     });
     if (pathProblems.length > 0) return reject(msg("handoff.rejected.path-not-writable", { stage: attempt.stage, first: pathProblems[0]!.at ?? "" }), pathProblems);
     // Protected and forbidden paths of the policy layers: a changed file there is refused, whatever the agent may usually write.
