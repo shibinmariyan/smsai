@@ -1,17 +1,83 @@
 # SMSAI
 
-A governed software engineering workflow for the coding agent you already use. One change goes from request to one
-reviewed, tested local commit, through a plan you approve, quality gates run by a program (not by a model's promise)
-and an audit trail of every step. Local-first; nothing is pushed for you.
+A governed software engineering workflow for the coding agent you already use (Claude Code, Codex or OpenCode).
 
-You ask for a change. A Lead agent plans it and asks for your approval. Specialist agents design, implement, review
-security and test it. A runner (`smsai`) records every step, runs the checks and refuses what the rules do not allow.
-You end up with one commit on a task branch and a PR description, which you push and open yourself. Nothing is ever
-pushed, deployed or published for you.
+You ask for a change. SMSAI plans it, waits for your approval, has it designed, implemented, security-reviewed and
+tested by separate agents, and leaves **one commit on a task branch** for you to push. A program, not the model, runs
+the checks and refuses what the rules do not allow. Nothing is ever pushed, deployed or published for you.
 
-> **Status: beta.** Betas of `1.0.0` are on npm as `@smsai/cli` (`npm i -g @smsai/cli@beta`; the command is `smsai`) for Claude Code,
-> Codex and OpenCode; the stable `1.0.0` comes next. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
-> has been verified to do is in [`m0/FINDINGS.md`](https://github.com/shibinmariyan/smsai/blob/dev/m0/FINDINGS.md) (on the `dev` branch); the full plan is in [`plan.md`](https://github.com/shibinmariyan/smsai/blob/dev/plan.md).
+![A recorded SMSAI run in Claude Code: plan, approval, stages, commit](https://raw.githubusercontent.com/shibinmariyan/smsai/main/docs/demo.gif)
+
+<sub>A replay of a real run (Claude Code 2.1.339, Haiku, a small JavaScript project). Every line is the run's own
+output, in order; long replies are cut.</sub>
+
+> **Status: beta.** `npm i -g @smsai/cli@beta`. Claude Code, Codex and OpenCode are supported now; GitHub Copilot
+> comes in `1.1.0`, Cursor, Gemini CLI and Antigravity in later `1.x` releases.
+
+## How it works
+
+1. **You ask** for a change in your coding agent, in plain words.
+2. **The Lead plans it**: the stages, the agent for each, a size tier and a token estimate.
+3. **You approve the plan** with one command in your own terminal. The approval is tied to a hash of the plan you saw,
+   so a "yes" typed in the chat (by the model, or by text hidden in a repository file) does not count.
+4. **Specialist agents do the work**: design, implementation, security review, QA. Each may write only its own paths.
+   The runner (`smsai`) runs your test and lint commands itself and records every step.
+5. **You get one commit** on a task branch, a PR description and a final report. You push and open the PR.
+
+## A tour of one change
+
+This is the run in the demo above, step by step. The quotes are the agents' and the runner's own words, shortened.
+
+**1. Set up the project once.** `smsai setup` writes the agents and the host's rules; `init --scan` proposes the
+project's facts without a model:
+
+```text
+$ smsai init --scan
+  stack: JavaScript (from package.json)
+  lint command: npm run lint (from package.json)
+  test command: npm run test (from package.json)
+  developer write folder: src/** (from src/index.js ...)
+```
+
+You confirm them with `smsai init --confirm`. From then on, agents run only the commands you confirmed.
+
+**2. Ask.** In Claude Code: *"Add a greet(name) function to the project that returns the string 'hello <name>', with a
+unit test."*
+
+**3. The Lead proposes a plan** and shows the runner's approval view, unchanged:
+
+```text
+Work plan for T-0001 (proposed tier: small)
+Stages that run:
+1. lld - owner: Architect - one LLD for the change. Estimate: about 15k tokens, about 0.05 USD.
+2. implementation - owner: Developer 1 - adds greet and its unit test, runs npm test and npm run lint.
+3. security-review - owner: Security Reviewer - reviews the change.
+4. qa - owner: QA Engineer - runs the checks and the new test, then clears or rejects.
+Stages skipped (not in the small tier, and not needed for a one-function change): requirements, tdd, ...
+```
+
+**4. You approve it** in your terminal: `smsai approve plan T-0001 --hash 95eb4387… --tier small`. The Architect then
+writes a short design (LLD), which you approve the same way.
+
+**5. The rules catch a mistake.** In this run the Lead sent the Security Reviewer's report to the wrong folder. The
+write was refused, nothing was written, and the Lead stopped instead of working around it:
+
+> "The security review is blocked, and the mistake is mine. I gave the Security Reviewer the report path
+> `docs/sec/SEC-000001.md`, but its role card puts security reports in `docs/security/`. The write was refused, so
+> nothing was written. … I have not widened anything, and I have not retried."
+
+Told to continue, it reran the review with the right path. The review passed.
+
+**6. QA clears the exact tree, and the runner commits it:**
+
+> "Security review: passed … QA: passed. All four acceptance criteria are met, with `npm run test` (2 of 2) and
+> `npm run lint` passing on the staged tree. … Commit `bfdf4d2` on branch
+> `smsai/T-0001-add-a-greet-name-function-to-src-index`. … nothing has been pushed."
+
+**7. You accept**: `smsai accept T-0001`. The commit holds the code, the test, and the design, security and QA
+documents. `smsai log --verify` checks the run's record (60 entries, each chained to the last): *"chain intact"*.
+
+On this run, Claude Code reported $0.27 for the whole task on Haiku. One run is an example, not a benchmark.
 
 ## What SMSAI adds to your coding agent
 
@@ -25,8 +91,9 @@ pushed, deployed or published for you.
 | Push, deploy, publish | If your rules allow it | Never by an agent |
 | Record | The chat transcript | Every step and decision, hash-chained (`smsai log --verify`) |
 
-The cost is more model calls per change (more stages; not yet measured), and a few minutes of setup. For one-line
-fixes and exploration, use your host alone. How strongly each host holds these rules is in the table below.
+The cost is more model calls per change (more stages) and a few minutes of setup; how much more has not been measured
+yet. **For one-line fixes and exploration, use your host alone.** How strongly each host holds these rules is in the
+table below.
 
 ## Hosts
 
@@ -44,8 +111,9 @@ fixes and exploration, use your host alone. How strongly each host holds these r
 
 - Node.js 22.18 or newer.
 - Git.
-- Linux or macOS. On Linux, `bwrap` (bubblewrap) for the check sandbox. macOS support is written but has not been run
-  on a Mac yet. On Windows, checks run without a sandbox and say so.
+- Linux or macOS. On Linux, `bwrap` (bubblewrap) for the check sandbox; on macOS, the built-in `sandbox-exec`. The
+  test suite, including a real sandboxed check, passes on both in CI. On Windows, checks run without a sandbox and
+  say so.
 - One of the hosts above, signed in with your own account. SMSAI never handles your model provider's credentials.
 
 ## Install

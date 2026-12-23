@@ -21,6 +21,7 @@ export const PRODUCT = [
   /^src\//,
   /^templates\//,
   /^\.github\/(workflows|ISSUE_TEMPLATE)\//,   // issue templates show only from the default branch (main)
+  /^docs\/demo\.gif$/,   // the README demo, served from main (not in the npm package: package.json "files")
   /^(README\.md|LICENSE|CHANGELOG\.md|package\.json|package-lock\.json|tsconfig\.json|tsconfig\.build\.json|\.gitignore)$/,
 ];
 const REPO_URL = "https://github.com/shibinmariyan/smsai";
