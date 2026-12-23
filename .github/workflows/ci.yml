@@ -7,11 +7,13 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Node that package.json "engines" accepts, and the current one.
+        # The oldest Node that package.json "engines" accepts, and the current one. macOS runs in macos.yml (nightly and
+        # on demand), because GitHub's macOS runners are often unavailable and would fail every push.
+        os: [ubuntu-latest]
         node: ["22.18", "26"]
     steps:
       - uses: actions/checkout@v4

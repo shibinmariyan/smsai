@@ -1,0 +1,14 @@
+name: Host or feature request
+description: Ask for a host, a stack or a feature.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What you want to do, description: The problem first; a proposed solution is welcome but optional. }
+    validations: { required: true }
+  - type: input
+    id: host
+    attributes: { label: Host or stack it concerns, placeholder: "Cursor, Gemini CLI, Go, ..." }
+  - type: textarea
+    id: today
+    attributes: { label: How you work around it today }

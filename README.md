@@ -1,7 +1,8 @@
 # SMSAI
 
-A local-first team of AI agents that takes one software change from request to one reviewed, tested local commit,
-inside the agentic coding tool you already use.
+A governed software engineering workflow for the coding agent you already use. One change goes from request to one
+reviewed, tested local commit, through a plan you approve, quality gates run by a program (not by a model's promise)
+and an audit trail of every step. Local-first; nothing is pushed for you.
 
 You ask for a change. A Lead agent plans it and asks for your approval. Specialist agents design, implement, review
 security and test it. A runner (`smsai`) records every step, runs the checks and refuses what the rules do not allow.
@@ -11,6 +12,21 @@ pushed, deployed or published for you.
 > **Status: beta.** Betas of `1.0.0` are on npm as `@smsai/cli` (`npm i -g @smsai/cli@beta`; the command is `smsai`) for Claude Code,
 > Codex and OpenCode; the stable `1.0.0` comes next. GitHub Copilot follows in `1.1.0`; Cursor, Gemini CLI and Antigravity in later `1.x` releases. What each host
 > has been verified to do is in [`m0/FINDINGS.md`](https://github.com/shibinmariyan/smsai/blob/dev/m0/FINDINGS.md) (on the `dev` branch); the full plan is in [`plan.md`](https://github.com/shibinmariyan/smsai/blob/dev/plan.md).
+
+## What SMSAI adds to your coding agent
+
+| | Your host alone | With SMSAI |
+|---|---|---|
+| Plan | When you ask for one | Always first, with a size tier; you approve it in your terminal, tied to a hash of the plan |
+| Roles | One agent, or subagents you define | Lead, Analyst, Architect, Developers, Security Reviewer, QA Engineer and others, each limited to its own paths |
+| Security review | When you ask for one | On every task above the trivial tier |
+| Tests | When the model runs them | Your confirmed check commands, run by the runner in a cleared environment |
+| Commit | Whenever the model commits | One commit on a task branch, after QA clears that exact tree |
+| Push, deploy, publish | If your rules allow it | Never by an agent |
+| Record | The chat transcript | Every step and decision, hash-chained (`smsai log --verify`) |
+
+The cost is more model calls per change (more stages; not yet measured), and a few minutes of setup. For one-line
+fixes and exploration, use your host alone. How strongly each host holds these rules is in the table below.
 
 ## Hosts
 
@@ -88,6 +104,19 @@ Lead proposes a plan and a tier. Then you:
 - **accept**: `smsai accept <task>` once QA has cleared the change, then push the branch yourself.
 
 `smsai help` lists every command.
+
+## Keeping cost and effort down
+
+- **The team fits the task.** The Lead proposes a tier and you approve it: `trivial` runs one developer and the
+  runner's gates; `small` adds a low-level design, security review and QA; `bug` starts from a failing reproduction
+  test; only `standard` and `large` run the full team (requirements, design, database, infrastructure).
+- **Token budgets.** Add a `budgets` key to `smsai.json` with `warn_tokens` and `pause_tokens` for the whole run, a
+  stage or an agent. The runner checks after each step and pauses the run at a limit (soft caps: a step in progress
+  can overshoot). Nothing is limited unless you configure it.
+- **Know the cost before and after.** `smsai usage estimate --tier <tier>` before a task; `smsai usage report --run <id>`
+  after it, per stage.
+- **Agents read a map, not the whole repository.** `smsai init --scan` builds a code map without a model, and
+  `smsai init --refresh` updates only what changed; agents pass work through handoffs instead of re-reading everything.
 
 ## What the rules cover
 

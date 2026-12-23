@@ -1,7 +1,19 @@
 {
   "name": "@smsai/cli",
-  "version": "1.0.0-beta.2",
-  "description": "A local-first team of AI agents: one change from request to one reviewed, tested local commit.",
+  "version": "1.0.0-beta.3",
+  "description": "A governed software engineering workflow for coding agents: one change from request to one reviewed, tested local commit.",
+  "keywords": [
+    "ai",
+    "ai-agents",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "opencode",
+    "code-review",
+    "security-review",
+    "cli",
+    "developer-tools"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
