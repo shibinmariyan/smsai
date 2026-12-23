@@ -4,7 +4,15 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
-## 1.0.0-beta.3 (unreleased)
+## 1.0.0-beta.4 (2026-12-23)
+
+- macOS verified in CI: the full suite passes on a Mac (macos-latest, Node 26), including a real check inside
+  `sandbox-exec`. The README no longer calls macOS unverified.
+- CI installs `pytest`, so the Python sample's end-to-end test runs in CI too (it was skipped there).
+- README: a demo (a replay of a real run), "How it works", and a tour of one change taken from that run; no links to
+  development files.
+
+## 1.0.0-beta.3 (2026-12-23)
 
 - macOS: a `make` check command now records the Makefile under its real name on a case-insensitive disk, so the
   scripts hash matches the one taken on Linux (before, a check approved on one could be refused on the other).
