@@ -18,6 +18,10 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
   itself, and once a Codex Lead proposed trivial, so the security review and QA did not run. In both cases nothing
   unreviewed was committed. It also starts each stage's agent itself: once, a Haiku Lead stopped and asked the user
   to name the Architect before it would start it.
+- README: install with `npm i -g @smsai/cli` (each beta is `latest` until 1.0.0).
+- Repository: CI runs on pull requests only (a release is tested by the release workflow before npm), the macOS suite
+  runs beside each release, CI jobs run with no token permissions, and release branches and `v*` tags cannot be
+  force-pushed, moved or deleted.
 
 ## 1.0.0-beta.6 (2026-12-23)
 
