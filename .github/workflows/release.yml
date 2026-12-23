@@ -68,14 +68,15 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Choose the npm dist-tag
-        # a pre-release: beta; the newest major line: latest; an older major line: v<major>-lts (npm i -g @smsai/cli@v1-lts)
+        # a pre-release: latest until the first stable version exists (nothing to protect yet), then beta;
+        # the newest major line: latest; an older major line: v<major>-lts (npm i -g @smsai/cli@v1-lts)
         run: |
           tag=$(node -e '
             const v = process.env.VERSION, major = Number(v.split(".")[0]);
-            if (v.includes("-")) { console.log("beta"); process.exit(0); }
-            let published = [];
-            try { published = JSON.parse(require("child_process").execSync(`npm view ${require("./package.json").name} versions --json`, { stdio: ["ignore", "pipe", "ignore"] })); } catch {}
+            let published = [], looked = false;
+            try { published = JSON.parse(require("child_process").execSync(`npm view ${require("./package.json").name} versions --json`, { stdio: ["ignore", "pipe", "ignore"] })); looked = true; } catch {}
             const majors = [].concat(published).filter((x) => !x.includes("-")).map((x) => Number(x.split(".")[0]));
+            if (v.includes("-")) { console.log(looked && majors.length === 0 ? "latest" : "beta"); process.exit(0); } // lookup failed: beta, the safe side
             console.log(major >= Math.max(0, ...majors) ? "latest" : `v${major}-lts`);
           ')
           echo "DIST_TAG=$tag" >> "$GITHUB_ENV"

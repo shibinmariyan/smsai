@@ -24,7 +24,29 @@ import { dependency } from "./commands/dependency.ts";
 import { upgrade } from "./commands/upgrade.ts";
 import { mcpCommand } from "./commands/mcp.ts";
 
-const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
+/** `smsai help setup` and `smsai setup --help`: the two commands, and the steps for an agent asked to set SMSAI up from its chat. */
+export const SETUP_HELP = `Set up SMSAI in a project: two commands, run in the project folder.
+
+  smsai setup --hosts <claude-code|codex|opencode>[,...] --consent-instructions
+  smsai init        (in your terminal: scans, shows the facts, asks you to confirm, then syncs and runs doctor)
+
+Add --dry-run to setup to see every file and settings entry first; nothing is written. In scripts and CI, init's steps
+are: smsai init --scan, smsai init --confirm --hash <hash>, smsai sync, smsai doctor.
+
+Asked in a coding agent's chat to "set up SMSAI for this project", an agent follows these steps:
+  1. Run \`smsai setup --dry-run --hosts <this host>\` and show the user what would change. It writes nothing.
+  2. Run \`smsai setup --hosts <this host> --consent-instructions\` only after the user agrees. The host asks the user
+     to approve the command; the user may also run it in a terminal.
+  3. Tell the user to restart the agent session if the host loads agents and instructions only when a session starts.
+  4. Run \`smsai init --scan\` and show the facts: stack, check commands, base branch, folders developers may write.
+  5. The user, never an agent, confirms the facts: \`smsai init\` in their own terminal, or the
+     \`smsai init --confirm --hash <hash>\` line from the scan, approved in the host's dialog. These facts decide which
+     commands count as checks, so an agent must not run bare \`smsai init\` or confirm them itself.
+  6. Run \`smsai sync\` (the host asks the user) and \`smsai doctor\`, and report the enforcement level doctor states.
+  7. Tell the user which files to commit (setup files, then the confirmed facts). Never commit for them.
+`;
+
+const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json; setting up: smsai help setup)
   setup [--hosts claude-code,opencode,codex,copilot] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions] [--consent-user-settings] [--preview-host copilot]
   sync [--dry-run]            uninstall [--dry-run]            doctor [--host <host>]   (hosts: claude-code, opencode, codex; preview: copilot)
   init                        (in a terminal: scan, show the facts, ask you to confirm them, then sync and doctor)
@@ -101,6 +123,10 @@ export async function main(argv: string[], out: (s: string) => void = console.lo
       out(packageVersion());
       return 0;
     }
+    if (cmd === "help" && rest[0] === "setup") {
+      out(SETUP_HELP);
+      return 0;
+    }
     if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help") {
       out(USAGE);
       return cmd ? 0 : 2;
@@ -111,7 +137,7 @@ export async function main(argv: string[], out: (s: string) => void = console.lo
       return 2;
     }
     if (rest.includes("--help") || rest.includes("-h")) {
-      out(USAGE);
+      out(cmd === "setup" || cmd === "init" ? SETUP_HELP : USAGE);
       return 0;
     }
     return await handler(rest, io);

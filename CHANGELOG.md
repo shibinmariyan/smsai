@@ -4,6 +4,16 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
+## 1.0.0-beta.6 (2026-12-23)
+
+- **New: set up SMSAI from your agent's chat.** Type "Set up SMSAI for this project. Start with `smsai help setup`."
+  `smsai help setup` (also `setup --help` and `init --help`) lists the steps an agent takes and the ones only you
+  take. The README has the table. Verified on Claude Code: in a scripted chat the agent explained each step, ran
+  setup, scan, sync and doctor with approval, left confirming the facts to the user, and made no commits.
+  Codex and OpenCode: not yet run from the chat.
+- **`npm i @smsai/cli` now installs the newest beta.** Until the first stable version exists, each pre-release is
+  published as `latest`; from 1.0.0 on, pre-releases go to `beta` and never replace a stable version.
+
 ## 1.0.0-beta.5 (2026-12-23)
 
 - **Fix: `smsai` did nothing when installed from npm** (`npm i -g` or `npx`): it exited at once with no output, in every
