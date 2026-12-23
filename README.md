@@ -11,7 +11,7 @@ the checks and refuses what the rules do not allow. Nothing is ever pushed, depl
 <sub>A replay of a real run (Claude Code 2.1.339, Haiku, a small JavaScript project). Every line is the run's own
 output, in order; long replies are cut.</sub>
 
-> **Status: beta.** `npm i -g @smsai/cli@beta`. Claude Code, Codex and OpenCode are supported now; GitHub Copilot
+> **Status: beta.** `npm i -g @smsai/cli`. Claude Code, Codex and OpenCode are supported now; GitHub Copilot
 > comes in `1.1.0`, Cursor, Gemini CLI and Antigravity in later `1.x` releases.
 
 ## How it works
@@ -121,7 +121,7 @@ table below.
 From npm (the package is `@smsai/cli`; the command it installs is `smsai`):
 
 ```sh
-npm i -g @smsai/cli@beta     # until 1.0.0; then npm i -g @smsai/cli
+npm i -g @smsai/cli         # the newest beta until 1.0.0; from then on the newest stable version
 smsai --version
 ```
 

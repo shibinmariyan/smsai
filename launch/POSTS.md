@@ -17,7 +17,7 @@ or by text planted in a repo file does not count. Specialist agents then design,
 A runner records every step, runs the test commands you confirmed in a cleared environment, and refuses what the
 rules do not allow. You get one commit on a task branch plus a PR description. Agents never push.
 
-- `npm i -g @smsai/cli@beta`, then `smsai setup --hosts claude-code`
+- `npm i -g @smsai/cli`, then `smsai setup --hosts claude-code`
 - Local-first, Apache-2.0, no telemetry, no hooks or plugins; `smsai uninstall` removes exactly what it wrote
 - Honest about limits: each host's enforcement level is stated (Claude Code enforced; Codex and OpenCode partly), and
   it is overkill for one-line fixes
@@ -45,7 +45,7 @@ that SMSAI refuses rather than lets a stage pass unchecked.
 
 Coding agents are good at writing code and bad at stopping to ask. I built SMSAI, a governed workflow for them: in Claude Code, Codex or OpenCode,
 it plans, waits for your approval (by hash, in your terminal), reviews security, runs your tests and leaves one local
-commit. It never pushes. Open source beta: `npm i -g @smsai/cli@beta` https://github.com/shibinmariyan/smsai
+commit. It never pushes. Open source beta: `npm i -g @smsai/cli` https://github.com/shibinmariyan/smsai
 
 ## Show HN (hold for 1.0.0)
 

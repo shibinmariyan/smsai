@@ -2,7 +2,8 @@
 
 SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y.Z` tag on its `release/X.x` branch.
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
-`npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
+`npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
+`npm i -g @smsai/cli@beta`.
 
 ## 1.0.0-beta.6 (2026-12-23)
 
