@@ -9,9 +9,9 @@
 // writable; P1 files in the project hidden; the real home hidden except the tool folders on PATH; network off unless the
 // confirmed command allows it. These are the runner's rules for its own child; the agents' rules stay with each host.
 import { spawnSync } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathGlobToRegExp } from "../core/glob.ts";
 
 export interface SandboxSpec {
@@ -99,9 +99,50 @@ export function sandboxSpec(o: { root: string; home: string; readOnlyGlobs: read
   return { root, home: o.home, readOnly, hidden, network: o.network, ...(incomplete ? { incomplete: true } : {}) };
 }
 
-/** Home folders to re-expose read-only: the tool folders the PATH entries under the real home live in. */
-export function homeToolDirs(realHome: string, pathVar: string): string[] {
+/** Home folders that hold credentials: never re-exposed, not even an install prefix a tool links into. */
+const HOME_CREDENTIALS = new Set([...HOME_SENSITIVE].filter((d) => d !== ".local"));
+
+/**
+ * Install prefixes under the real home that executables in `binDirs` link into: a venv's `bin/python` made by uv is a
+ * link to `~/.local/share/uv/python/<version>/bin/python3`, and without that prefix the interpreter cannot start in the
+ * sandbox (pass-rate 2026-12-23: every Python check failed). A link to `<prefix>/bin/<tool>` exposes `<prefix>`, at least
+ * two levels below the home and never inside a credentials folder.
+ */
+export function linkedPrefixes(realHome: string, binDirs: readonly string[]): string[] {
   const out = new Set<string>();
+  for (const dir of binDirs) {
+    let names: string[];
+    try { names = readdirSync(dir).slice(0, 500); } catch { continue; }
+    for (const name of names) {
+      // Every hop of the link chain counts, not only the end: uv's `cpython-3.13-…` is itself a link to
+      // `cpython-3.13.18-…`, and the process opens the path as linked, so both must exist in the sandbox.
+      const hops: string[] = [];
+      let cur = join(dir, name);
+      try {
+        for (let i = 0; i < 16 && lstatSync(cur).isSymbolicLink(); i++) { cur = resolve(dirname(cur), readlinkSync(cur)); hops.push(cur); }
+        if (hops.length > 0) hops.push(realpathSync(cur));
+      } catch { continue; }
+      for (const target of hops) {
+        const rel = relative(realHome, target);
+        if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
+        if (basename(dirname(target)) !== "bin") continue;
+        const prefix = dirname(dirname(target));
+        const parts = relative(realHome, prefix).split(sep);
+        if (parts.length < 2 || parts[0] === "" || HOME_CREDENTIALS.has(parts[0]!)) continue;
+        out.add(prefix);
+      }
+    }
+  }
+  return [...out].sort();
+}
+
+/** Home folders to re-expose read-only: the tool folders the PATH entries under the real home live in, and the install
+ * prefixes that executables on PATH or in the project's own virtualenv (`.venv/bin`, `venv/bin`) link into. */
+export function homeToolDirs(realHome: string, pathVar: string, projectRoot?: string): string[] {
+  const out = new Set<string>();
+  const binDirs = pathVar.split(":").filter((p) => p && isAbsolute(p));
+  if (projectRoot) binDirs.push(join(projectRoot, ".venv", "bin"), join(projectRoot, "venv", "bin"));
+  for (const d of linkedPrefixes(realHome, binDirs)) out.add(d);
   for (const p of pathVar.split(":")) {
     if (!p || !isAbsolute(p) || !existsSync(p)) continue;
     const rel = relative(realHome, p);
@@ -175,11 +216,16 @@ export function bwrapArgs(spec: SandboxSpec, realHome: string, pathVar: string):
   const a = ["--die-with-parent", "--unshare-all", ...(spec.network ? ["--share-net"] : []), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"];
   if (realHome && realHome !== "/" && existsSync(realHome)) {
     a.push("--tmpfs", realHome);
-    for (const d of homeToolDirs(realHome, pathVar)) a.push("--ro-bind", d, d);
+    for (const d of homeToolDirs(realHome, pathVar, spec.root)) a.push("--ro-bind", d, d);
     for (const s of HOME_TOOL_SECRETS) if (existsSync(join(realHome, s))) a.push("--ro-bind", "/dev/null", join(realHome, s));
   }
-  // Tools on PATH stay runnable: a PATH folder under /tmp (the sandbox's own empty tmpfs) is bound back read-only.
-  for (const d of [...new Set(pathVar.split(":"))]) if (d.startsWith("/tmp/") && existsSync(d)) a.push("--ro-bind", d, d);
+  // Tools on PATH stay runnable: a PATH folder under /tmp (the sandbox's own empty tmpfs) is bound back read-only; for a
+  // `bin` folder, its parent too, as a virtualenv's packages live beside it in `lib`.
+  for (const d of [...new Set(pathVar.split(":"))]) {
+    if (!d.startsWith("/tmp/") || !existsSync(d)) continue;
+    const b = basename(d) === "bin" && dirname(d) !== "/tmp" ? dirname(d) : d;
+    a.push("--ro-bind", b, b);
+  }
   a.push("--bind", spec.root, spec.root, "--bind", spec.home, spec.home);
   for (const p of spec.readOnly) a.push("--ro-bind", p, p);
   for (const p of spec.hidden) a.push(...(isDirSafe(p) ? ["--tmpfs", p] : ["--ro-bind", "/dev/null", p]));
@@ -204,7 +250,7 @@ export function seatbeltProfile(spec: SandboxSpec, realHome: string, pathVar: st
   lines.push(`(allow file-write* (subpath ${q(spec.root)}) (subpath ${q(spec.home)}) (subpath "/private/tmp") (subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/tty"))`);
   if (realHome && realHome !== "/") {
     lines.push(`(deny file-read* (subpath ${q(realHome)}))`);
-    const allow = [spec.root, spec.home, ...homeToolDirs(realHome, pathVar)].filter((d) => d === realHome || d.startsWith(realHome + "/"));
+    const allow = [spec.root, spec.home, ...homeToolDirs(realHome, pathVar, spec.root)].filter((d) => d === realHome || d.startsWith(realHome + "/"));
     if (allow.length > 0) lines.push(`(allow file-read* ${allow.map((d) => `(subpath ${q(d)})`).join(" ")})`);
     // The folders above the project must stay listable for the process to reach its working folder.
     lines.push(`(allow file-read-metadata (subpath ${q(realHome)}))`);

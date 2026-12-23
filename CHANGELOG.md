@@ -7,6 +7,12 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 
 ## Unreleased
 
+- **Fix: Python checks could not start in the check sandbox** when the project's virtualenv uses an interpreter that
+  uv (or another tool) installed under your home folder: `.venv/bin/python` links into `~/.local/share/uv/python/…`,
+  which the sandbox hid, so `smsai check -- pytest` failed before any test ran. The sandbox now exposes, read-only, the
+  install folder an executable on PATH or in the project's `.venv`/`venv` links into, at every hop of the link, and
+  never a credentials folder (`.ssh`, `.aws`, `.config` and the like). A virtualenv on PATH under `/tmp` is exposed
+  whole, not only its `bin` folder. Found by pass-rate runs: every Python run failed. Affects 1.0.0-beta.1 to beta.6.
 - **The Lead keeps to the workflow more firmly.** It never changes project files itself, even for a one-line fix, and
   never proposes the trivial tier (only the user picks it). Found by pass-rate runs: once a Haiku Lead wrote the change
   itself, and once a Codex Lead proposed trivial, so the security review and QA did not run. In both cases nothing

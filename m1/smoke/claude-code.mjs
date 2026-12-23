@@ -222,7 +222,7 @@ try {
     console.log(`turn ${t}: $${(p.result?.total_cost_usd ?? 0).toFixed(3)}  denied ${denied.length}  user ran ${todo.length}${todo.length ? ": " + todo.join(" | ") : ""}`);
     // The host's provider failed (usage limit, rate limit, overload, server error): not a result about SMSAI. Recorded
     // so tools/pass-rate.mjs counts the run void; resuming would not help.
-    const providerFail = /usage limit|rate.?limit|overloaded|API Error: (?:429|5\d\d)|credit balance/i;
+    const providerFail = /usage limit|hit your [^\n]{0,30}limit|rate.?limit|overloaded|API Error: (?:429|5\d\d)|credit balance/i;
     if (p.result?.is_error && providerFail.test(reply + "\n" + r.stderr)) {
       summary.hostError = (reply || r.stderr).trim().split("\n")[0].slice(0, 200);
       console.log(`turn ${t}: the host's provider failed (${summary.hostError}); stopping`);
