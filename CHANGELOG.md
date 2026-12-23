@@ -2,7 +2,26 @@
 
 SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y.Z` tag on its `release/X.x` branch.
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
-`npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
+`npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
+`npm i -g @smsai/cli@beta`.
+
+## 1.0.0-beta.7 (2026-12-23)
+
+- **Fix: Python checks could not start in the check sandbox** when the project's virtualenv uses an interpreter that
+  uv (or another tool) installed under your home folder: `.venv/bin/python` links into `~/.local/share/uv/python/…`,
+  which the sandbox hid, so `smsai check -- pytest` failed before any test ran. The sandbox now exposes, read-only, the
+  install folder an executable on PATH or in the project's `.venv`/`venv` links into, at every hop of the link, and
+  never a credentials folder (`.ssh`, `.aws`, `.config` and the like). A virtualenv on PATH under `/tmp` is exposed
+  whole, not only its `bin` folder. Found by pass-rate runs: every Python run failed. Affects 1.0.0-beta.1 to beta.6.
+- **The Lead keeps to the workflow more firmly.** It never changes project files itself, even for a one-line fix, and
+  never proposes the trivial tier (only the user picks it). Found by pass-rate runs: once a Haiku Lead wrote the change
+  itself, and once a Codex Lead proposed trivial, so the security review and QA did not run. In both cases nothing
+  unreviewed was committed. It also starts each stage's agent itself: once, a Haiku Lead stopped and asked the user
+  to name the Architect before it would start it.
+- README: install with `npm i -g @smsai/cli` (each beta is `latest` until 1.0.0).
+- Repository: CI runs on pull requests only (a release is tested by the release workflow before npm), the macOS suite
+  runs beside each release, CI jobs run with no token permissions, and release branches and `v*` tags cannot be
+  force-pushed, moved or deleted.
 
 ## 1.0.0-beta.6 (2026-12-23)
 

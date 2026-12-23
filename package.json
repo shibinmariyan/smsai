@@ -1,6 +1,6 @@
 {
   "name": "@smsai/cli",
-  "version": "1.0.0-beta.6",
+  "version": "1.0.0-beta.7",
   "description": "A governed software engineering workflow for coding agents: one change from request to one reviewed, tested local commit.",
   "keywords": [
     "ai",
