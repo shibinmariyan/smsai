@@ -4,20 +4,22 @@ name: ci
 on:
   pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
+# No token permissions: fork pull requests run here, and a public repository checks out without one.
+permissions: {}
 jobs:
   check:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Node that package.json "engines" accepts, and the current one. macOS runs in macos.yml (nightly and
-        # on demand), because GitHub's macOS runners are often unavailable and would fail every push.
+        # The oldest Node that package.json "engines" accepts, and the current one. macOS runs in macos.yml (beside each
+        # release and on demand), because GitHub's macOS runners are often unavailable.
         os: [ubuntu-latest]
         node: ["22.18", "26"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # the token is not left in .git/config for the steps that run the PR's code
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
