@@ -11,6 +11,8 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
   take. The README has the table. Verified on Claude Code: in a scripted chat the agent explained each step, ran
   setup, scan, sync and doctor with approval, left confirming the facts to the user, and made no commits.
   Codex and OpenCode: not yet run from the chat.
+- **`npm i @smsai/cli` now installs the newest beta.** Until the first stable version exists, each pre-release is
+  published as `latest`; from 1.0.0 on, pre-releases go to `beta` and never replace a stable version.
 
 ## 1.0.0-beta.5 (2026-12-23)
 
