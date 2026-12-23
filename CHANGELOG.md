@@ -5,7 +5,7 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
-## Unreleased
+## 1.0.0-beta.8 (2026-12-23)
 
 - **Fix: QA could stall on Codex** asking the user to run `git write-tree`. The clearance names the staged tree's
   hash, and the QA instructions never said where it comes from, so the agent tried to compute it with git, which
