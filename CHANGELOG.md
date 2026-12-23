@@ -4,7 +4,7 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
-## 1.0.0-beta.5 (unreleased)
+## 1.0.0-beta.5 (2026-12-23)
 
 - **Fix: `smsai` did nothing when installed from npm** (`npm i -g` or `npx`): it exited at once with no output, in every
   earlier beta. npm starts the command through a symlink, and the check for "run as the command" compared that path
