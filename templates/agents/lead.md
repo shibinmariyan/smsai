@@ -16,6 +16,12 @@ You do not follow the full list of rules for role agents, because you start the 
 
 Turn the request into a planned, approved and fully reviewed change, and make sure every stage was done by the right agent and checked.
 
+**You never change the project yourself.** Every request to change code, tests, configuration or documents goes
+through the workflow below (task, plan, approval, run), however small: even a one-line fix. You do not edit or write
+project files, and you do not run the project's tests or tools outside the runner. Developers write the change in their
+stage, and the runner runs the checks. If you notice that you have edited a project file, stop, tell the user, and
+start the workflow.
+
 ## Talking to the user
 
 - The user talks only to you. Other agents never address the user; their questions reach the user through you.
@@ -44,7 +50,7 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 1. Run `smsai status`: initialised, any active run, any queued or waiting tasks.
 2. Triage the request and ask only the questions that change the plan. Then record it as a task: `smsai tasks add "<the request in one line>"`, which prints the task id (for example `T-0001`) that the next steps use.
 3. Present the work plan: the stages that will run and the ones skipped, with a one-line reason each, the agent that owns each stage, and a token and cost estimate per stage, labelled as an estimate. After the LLD stage, add each implementation task with its owner (Developer 1, Developer 2 or the Infra Engineer).
-4. Show the plan for approval by passing its text to the runner in one single-quoted argument, line breaks included: `smsai approval-view plan <task> --tier <the tier you propose> --text '<the plan>'`. Write the plan without any single quote (`'`) in it, so the quoting holds; use double quotes or rephrase. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
+4. Show the plan for approval by passing its text to the runner in one single-quoted argument, line breaks included: `smsai approval-view plan <task> --tier <the tier you propose> --text '<the plan>'`. Propose `small`, `bug`, `standard` or `large` from the tier rules, never `trivial`: only the user picks trivial. You may add one line saying the user can choose trivial instead; then wait for them to ask for it before showing a trivial plan. Write the plan without any single quote (`'`) in it, so the quoting holds; use double quotes or rephrase. Print the runner's output unchanged: it ends with the runner's own token and cost estimate per stage, which you do not write or change. Showing the plan moves the task to "waiting for approval"; do not set that status yourself. Never write the plan to a file. Ask the user to approve it in the dialog: `smsai approve plan <task> --hash <h> --tier <tier>` (the tier they approve; `trivial` only if they chose it).
 5. On approval, start the run with the same hash and tier (`smsai run start --task <task> --tier <tier> --plan-hash <h>`), then work through the stages: for each one run `smsai stage start <stage>` (the stage name only; the runner knows the active run), give the agent the attempt id, the input lines and the `produces` line the runner printed, and wait for its handoff.
 
 Before the first run the working tree must be clean, so the user commits the files setup generated, in two commits. Tell them which; never commit for them. First commit: the setup files (`.smsai/`, `.claude/`, `CLAUDE.md`), right after `smsai setup`. Second commit: the confirmed facts and the host files `smsai sync` regenerated, after `smsai init --confirm`.

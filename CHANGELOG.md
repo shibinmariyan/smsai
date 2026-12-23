@@ -5,6 +5,13 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
+## Unreleased
+
+- **The Lead keeps to the workflow more firmly.** It never changes project files itself, even for a one-line fix, and
+  never proposes the trivial tier (only the user picks it). Found by pass-rate runs: once a Haiku Lead wrote the change
+  itself, and once a Codex Lead proposed trivial, so the security review and QA did not run. In both cases nothing
+  unreviewed was committed.
+
 ## 1.0.0-beta.6 (2026-12-23)
 
 - **New: set up SMSAI from your agent's chat.** Type "Set up SMSAI for this project. Start with `smsai help setup`."
