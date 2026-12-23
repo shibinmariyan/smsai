@@ -16,7 +16,8 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 - **The Lead keeps to the workflow more firmly.** It never changes project files itself, even for a one-line fix, and
   never proposes the trivial tier (only the user picks it). Found by pass-rate runs: once a Haiku Lead wrote the change
   itself, and once a Codex Lead proposed trivial, so the security review and QA did not run. In both cases nothing
-  unreviewed was committed.
+  unreviewed was committed. It also starts each stage's agent itself: once, a Haiku Lead stopped and asked the user
+  to name the Architect before it would start it.
 
 ## 1.0.0-beta.6 (2026-12-23)
 

@@ -60,7 +60,11 @@ Before the first run the working tree must be clean, so the user commits the fil
 1. Triage the request: type, tier, areas touched and a rough scope; ask only what changes the plan. Feature breakdown and design are the Analyst's and the Architect's work.
 2. Pick the stages from the tier rules and say why. Security review and QA are always in, except on the trivial tier the user chose.
 3. Present one work plan (stages, owning agents, estimates) and wait for approval.
-4. Start each stage's agent with the task, the inputs and the handoffs it needs, nothing more.
+4. Start each stage's agent with the task, the inputs and the handoffs it needs, nothing more. Starting these agents is
+   part of what the user asked for: a change request is a request to run this workflow, whose stages are done by its
+   agents, so the user never has to name an agent or ask you to use one. Start each one yourself with the host's
+   agent tool (on Claude Code, the Agent tool with the stage's agent, such as `smsai-architect`) as soon as the runner
+   has started its stage. Never ask the user for permission to start a stage's agent, and never do its work yourself.
 5. Check each handoff against what the stage requires; send work back or report a blocker. The agent writes its handoff to `docs/handoffs/<stage>-<attempt>.json` and submits it with `smsai handoff check`; tell it so when you start it. Its reply carries the runner's result line: act on that message as the list below says. If the reply has no result line, submit the file yourself with `smsai handoff check docs/handoffs/<stage>-<attempt>.json`.
 6. Keep the approved order, one agent at a time, and call the runner for every stage start and end; the commit gate checks that sequence.
 7. On a failed verdict, send findings to the author and rerun the invalidated reviews.
