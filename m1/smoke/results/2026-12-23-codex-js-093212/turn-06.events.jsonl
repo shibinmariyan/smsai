@@ -1,0 +1,14 @@
+{"type":"thread.started","thread_id":"01a2a23e-9c29-7612-8fed-c6eb614d1c66"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 35462 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798018332984-36f80f/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"I’ll restart QA through the SMSAI runner. Its handoff check will determine whether it can clear the staged change despite the sandbox restriction.","phase":"commentary"}}
+{"type":"item.started","item":{"id":"item_2","type":"mcp_tool_call","server":"smsai","tool":"smsai","arguments":{"args":["stage","start","qa"]},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"mcp_tool_call","server":"smsai","tool":"smsai","arguments":{"args":["stage","start","qa"]},"result":{"content":[{"type":"text","text":"qa started by qa; attempt att-84df3321.\nattempt: att-84df3321\n  input impl-status: docs/impl/IMPL-000001.md sha256 7ae466b44163b80e08db4540e26c0db4b47b7330aa3719953bd6bcda77662adc\n  input plan: plan:T-0001 sha256 f5b48bb698d56524d64a993acfa762a86c07d24ffdd8b3649f82f1a94803e174\n  produces: qa-report (list it in the handoff's produced, kind and path)\nexit: 0"}],"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_3","type":"sub_agent_activity","kind":"interacted"}}
+{"type":"item.completed","item":{"id":"item_3","type":"sub_agent_activity","kind":"interacted"}}
+{"type":"item.started","item":{"id":"item_4","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2a23e-9c29-7612-8fed-c6eb614d1c66","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"collab_tool_call","tool":"wait","sender_thread_id":"01a2a23e-9c29-7612-8fed-c6eb614d1c66","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:18 PM."}
+{"type":"turn.failed","error":{"message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:18 PM."}}
+
+Reading additional input from stdin. Close stdin to start the turn.

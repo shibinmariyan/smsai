@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:08:31.432Z",
+      "handoff": "handoffs/lld-T-0001-att-4dfec9c5.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:07:55.973Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "smsai check -- pytest failed (chk-001): the venv pytest cannot start, ModuleNotFoundError No module named _pytest; the runner reports it as failing on the base commit. Project environment repair needed; no pass observed for C-1 or C-2.",
+      "started": "2026-12-23T08:08:51.596Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "smsai check -- pytest failed (chk-001): the venv pytest cannot start, ModuleNotFoundError No module named _pytest; the runner reports it as failing on the base commit. Project environment repair needed; no pass observed for C-1 or C-2.",
+      "started": "2026-12-23T08:08:51.596Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

@@ -1,0 +1,136 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "handoff": "handoffs/lld-T-0001-att-f9b1a51f.json",
+      "id": "att-f9b1a51f",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "00e02d4d6b2477574a44ca86a9d312f5ab3c0f8e027965faa50058790c905a2e"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "338140f864587dfdcfcba33fea2f97b43e962b6798ef5b26ebe74384762adc26"
+        }
+      ],
+      "issued": "2026-12-23T08:45:36.265Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "used"
+    },
+    {
+      "agent": "dev-1",
+      "handoff": "handoffs/implementation-T-0001-att-eef46a56.json",
+      "id": "att-eef46a56",
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "79b926eac819770ffe4db81302ba6fefe75ebfe84f97d299ce713abe945d6b9e"
+        }
+      ],
+      "issued": "2026-12-23T08:46:27.934Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "used",
+      "task_row": 3
+    },
+    {
+      "agent": "dev-1",
+      "handoff": "handoffs/implementation-T-0001-att-739e7f13.json",
+      "id": "att-739e7f13",
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "79b926eac819770ffe4db81302ba6fefe75ebfe84f97d299ce713abe945d6b9e"
+        }
+      ],
+      "issued": "2026-12-23T08:47:22.088Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "used",
+      "task_row": 3
+    },
+    {
+      "agent": "dev-1",
+      "handoff": "handoffs/implementation-T-0001-att-a352b66b.json",
+      "id": "att-a352b66b",
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "79b926eac819770ffe4db81302ba6fefe75ebfe84f97d299ce713abe945d6b9e"
+        }
+      ],
+      "issued": "2026-12-23T08:47:53.837Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "used",
+      "task_row": 3
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "bf6dd9f3c16013291a13e1a797fa113397125d2e",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-returning"
+  },
+  "created": "2026-12-23T08:45:34.805Z",
+  "incompatible": [],
+  "omitted": [],
+  "personal_data": [],
+  "plan_hash": "338140f864587dfdcfcba33fea2f97b43e962b6798ef5b26ebe74384762adc26",
+  "produced": [
+    {
+      "attempt": "att-f9b1a51f",
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md",
+      "sha256": "79b926eac819770ffe4db81302ba6fefe75ebfe84f97d299ce713abe945d6b9e",
+      "stage": "lld"
+    },
+    {
+      "attempt": "att-739e7f13",
+      "kind": "impl-status",
+      "path": "docs/impl/IMPL-000001.md",
+      "sha256": "7029b0b973f9631126dafbb323b41b8ba136c4ab8a4fea7a2c7e576b25446e0b",
+      "stage": "implementation"
+    }
+  ],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "facts-confirmed.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run baseline": 1,
+      "run check scripts": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1,
+      "views.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

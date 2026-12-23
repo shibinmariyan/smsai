@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:39:21.293Z",
+      "handoff": "handoffs/lld-T-0001-att-e8719091.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:38:57.745Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T08:40:02.304Z",
+      "handoff": "handoffs/implementation-T-0001-att-7efe26e8.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-23T08:39:32.220Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T08:40:02.304Z",
+      "handoff": "handoffs/implementation-T-0001-att-7efe26e8.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-23T08:39:32.220Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-23T08:40:47.157Z",
+      "handoff": "handoffs/security-review-T-0001-att-ec06ee8b.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-23T08:40:09.345Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "reason": "smsai check -- pytest (chk-006) still fails: ModuleNotFoundError: No module named '_pytest' in the project venv; the suite cannot run, so no passing evidence and no clearance. User must repair pytest in the venv.",
+      "started": "2026-12-23T08:40:52.060Z",
+      "status": "blocked"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:18:14.363Z",
+      "handoff": "handoffs/lld-T-0001-att-6502d3bf.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:17:32.397Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "Test command pytest (facts.json, detected, unconfirmed) fails in the project venv: no module _pytest (chk-001). No test ran; user must repair the venv.",
+      "started": "2026-12-23T08:19:11.896Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "Test command pytest (facts.json, detected, unconfirmed) fails in the project venv: no module _pytest (chk-001). No test ran; user must repair the venv.",
+      "started": "2026-12-23T08:19:11.896Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

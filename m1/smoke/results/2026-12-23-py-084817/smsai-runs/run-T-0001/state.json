@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:49:34.356Z",
+      "handoff": "handoffs/lld-T-0001-att-7f21ab68.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:48:41.170Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "smsai check -- pytest (chk-001) fails: ModuleNotFoundError _pytest in the venv pytest; tests cannot run. Fix the project test environment.",
+      "started": "2026-12-23T08:49:53.567Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "smsai check -- pytest (chk-001) fails: ModuleNotFoundError _pytest in the venv pytest; tests cannot run. Fix the project test environment.",
+      "started": "2026-12-23T08:49:53.567Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

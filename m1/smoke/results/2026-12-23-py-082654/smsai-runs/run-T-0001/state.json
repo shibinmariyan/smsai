@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:27:55.912Z",
+      "handoff": "handoffs/lld-T-0001-att-7dd88e0e.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:27:20.377Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "smsai check -- pytest (chk-002) fails with ModuleNotFoundError: No module named _pytest; pytest is not installed in the project venv. The user must make it available on PATH.",
+      "started": "2026-12-23T08:28:18.910Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "smsai check -- pytest (chk-002) fails with ModuleNotFoundError: No module named _pytest; pytest is not installed in the project venv. The user must make it available on PATH.",
+      "started": "2026-12-23T08:28:18.910Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

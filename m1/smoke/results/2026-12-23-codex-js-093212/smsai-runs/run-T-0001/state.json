@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T09:34:56.312Z",
+      "handoff": "handoffs/lld-T-0001-att-cdd1cf22.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T09:34:08.657Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T09:37:02.068Z",
+      "handoff": "handoffs/implementation-T-0001-att-063c56b7.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-23T09:35:33.053Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T09:37:02.068Z",
+      "handoff": "handoffs/implementation-T-0001-att-063c56b7.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-23T09:35:33.053Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-23T09:37:47.074Z",
+      "handoff": "handoffs/security-review-T-0001-att-36171d71.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-23T09:37:07.115Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "started": "2026-12-23T09:37:53.997Z",
+      "status": "in progress"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

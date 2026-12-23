@@ -1,0 +1,241 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "handoff": "handoffs/lld-T-0001-att-e8719091.json",
+      "id": "att-e8719091",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "00e02d4d6b2477574a44ca86a9d312f5ab3c0f8e027965faa50058790c905a2e"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2"
+        }
+      ],
+      "issued": "2026-12-23T08:38:57.745Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "used"
+    },
+    {
+      "agent": "dev-1",
+      "handoff": "handoffs/implementation-T-0001-att-7efe26e8.json",
+      "id": "att-7efe26e8",
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "2f8a2b9abe49b3a4e1831f4a73ecc3619ad1c289754f3ddfb399df8f8848b266"
+        }
+      ],
+      "issued": "2026-12-23T08:39:32.220Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "used",
+      "task_row": 3
+    },
+    {
+      "agent": "security",
+      "handoff": "handoffs/security-review-T-0001-att-ec06ee8b.json",
+      "id": "att-ec06ee8b",
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d"
+        }
+      ],
+      "issued": "2026-12-23T08:40:09.345Z",
+      "item": 4,
+      "stage": "security-review",
+      "status": "used"
+    },
+    {
+      "agent": "qa",
+      "id": "att-7c054f24",
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2"
+        }
+      ],
+      "issued": "2026-12-23T08:40:52.060Z",
+      "item": 5,
+      "stage": "qa",
+      "status": "superseded"
+    },
+    {
+      "agent": "qa",
+      "handoff": "handoffs/qa-T-0001-att-8ec94fb0.json",
+      "id": "att-8ec94fb0",
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2"
+        }
+      ],
+      "issued": "2026-12-23T08:41:03.154Z",
+      "item": 5,
+      "stage": "qa",
+      "status": "used"
+    },
+    {
+      "agent": "qa",
+      "handoff": "handoffs/qa-T-0001-att-a7012cc4.json",
+      "id": "att-a7012cc4",
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2"
+        }
+      ],
+      "issued": "2026-12-23T08:41:37.879Z",
+      "item": 5,
+      "stage": "qa",
+      "status": "used"
+    },
+    {
+      "agent": "qa",
+      "handoff": "handoffs/qa-T-0001-att-5df9156f.json",
+      "id": "att-5df9156f",
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2"
+        }
+      ],
+      "issued": "2026-12-23T08:42:13.059Z",
+      "item": 5,
+      "stage": "qa",
+      "status": "used"
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "07cb59bdbdb6f768c39083c8184c5006fa2996a9",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-returning"
+  },
+  "created": "2026-12-23T08:38:56.187Z",
+  "incompatible": [],
+  "omitted": [],
+  "personal_data": [],
+  "plan_hash": "de9bbcfe89fee0c8d6edf4ae174eb17664df69a46021569abac595f58c31ebb2",
+  "produced": [
+    {
+      "attempt": "att-e8719091",
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md",
+      "sha256": "2f8a2b9abe49b3a4e1831f4a73ecc3619ad1c289754f3ddfb399df8f8848b266",
+      "stage": "lld"
+    },
+    {
+      "attempt": "att-7efe26e8",
+      "kind": "impl-status",
+      "path": "docs/impl/IMPL-000001.md",
+      "sha256": "3a2a0734aafd66b56b1b23fb1052a326e2739d534787e99bb51f8e3ad24ca54d",
+      "stage": "implementation"
+    },
+    {
+      "attempt": "att-ec06ee8b",
+      "kind": "security-report",
+      "path": "docs/security/SEC-000001.md",
+      "sha256": "a3cf4f8b5b13143f780abc5a84935ff01099179fab0ee543ca9e2ef946358914",
+      "stage": "security-review"
+    },
+    {
+      "attempt": "att-8ec94fb0",
+      "kind": "qa-report",
+      "path": "docs/qa/QA-000001.md",
+      "sha256": "19fa885c41af69f29055408e99ad96224bf5431b7740a9233e81ee723ec2eaca",
+      "stage": "qa"
+    },
+    {
+      "attempt": "att-a7012cc4",
+      "kind": "qa-report",
+      "path": "docs/qa/QA-000002.md",
+      "sha256": "cf3ba05cb15a95ee09a912f62227af62e7f78057760356bc048b511f5ed757ca",
+      "stage": "qa"
+    },
+    {
+      "attempt": "att-5df9156f",
+      "kind": "qa-report",
+      "path": "docs/qa/QA-000003.md",
+      "sha256": "0c3a2799309e2e608da4c955d97a7a898af56ac9bb58dc9e17d9b647167759a4",
+      "stage": "qa"
+    }
+  ],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "security_tree": {
+    "at": "2026-12-23T08:40:47.157Z",
+    "attempt": "att-ec06ee8b",
+    "tree_hash": "b31dded84c4515fc28adda5fb148fa1162ff014a715ec45d296f3bdbf4c1e3ca"
+  },
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "facts-confirmed.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run baseline": 1,
+      "run check scripts": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1,
+      "views.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

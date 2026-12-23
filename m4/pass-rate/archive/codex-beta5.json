@@ -1,0 +1,460 @@
+{
+  "host": "codex",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "gpt-reserve",
+      "gpt-6.1-sol"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 1,
+      "started": "2026-12-23T06:41:04.998Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-064105",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-064105"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 2,
+      "started": "2026-12-23T06:53:35.996Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-065336",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-065336"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 3,
+      "started": "2026-12-23T06:58:16.596Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-065816",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-065816"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 4,
+      "started": "2026-12-23T07:18:34.304Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-071834",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-071834"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 5,
+      "started": "2026-12-23T07:29:22.498Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-072922",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-072922"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 6,
+      "started": "2026-12-23T07:33:58.880Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-073359",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-073359"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 7,
+      "started": "2026-12-23T07:45:24.232Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-074524",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-074524"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 8,
+      "started": "2026-12-23T07:58:15.690Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-075815",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-075815"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 9,
+      "started": "2026-12-23T08:10:00.323Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-081000",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-081000"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 10,
+      "started": "2026-12-23T08:14:35.691Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-081435",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-081435"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 1,
+      "started": "2026-12-23T08:29:36.489Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-082936",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-082936"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 2,
+      "started": "2026-12-23T08:36:01.554Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-083601",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-083601"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 3,
+      "started": "2026-12-23T08:42:30.446Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-084230",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-084230"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 4,
+      "started": "2026-12-23T08:48:49.531Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-084849",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-084849"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 5,
+      "started": "2026-12-23T08:54:23.842Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-085423",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-085423"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 6,
+      "started": "2026-12-23T09:00:14.815Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-090014",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-090014"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 7,
+      "started": "2026-12-23T09:06:19.687Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-090619",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-090619"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 8,
+      "started": "2026-12-23T09:13:49.459Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-091349",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-091349"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 9,
+      "started": "2026-12-23T09:22:32.014Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-092232",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-092232"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 10,
+      "started": "2026-12-23T09:32:12.789Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-093212",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-093212"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 1,
+      "started": "2026-12-23T09:39:06.500Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-093906",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-093906"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 2,
+      "started": "2026-12-23T09:39:47.529Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-093947",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-093947"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 3,
+      "started": "2026-12-23T09:40:26.118Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094026",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094026"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 4,
+      "started": "2026-12-23T09:41:01.911Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094102",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094102"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 5,
+      "started": "2026-12-23T09:41:45.075Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094145",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094145"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 6,
+      "started": "2026-12-23T09:42:25.208Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094225",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094225"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 7,
+      "started": "2026-12-23T09:43:00.408Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094300",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094300"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 8,
+      "started": "2026-12-23T09:43:45.079Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094345",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094345"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 9,
+      "started": "2026-12-23T09:44:23.500Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094423",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094423"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-reserve",
+      "i": 10,
+      "started": "2026-12-23T09:45:06.260Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094506",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094506"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 1,
+      "started": "2026-12-23T09:45:51.848Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094552",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094552"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 2,
+      "started": "2026-12-23T09:46:27.841Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094627",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094627"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 3,
+      "started": "2026-12-23T09:47:03.380Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094703",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094703"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 4,
+      "started": "2026-12-23T09:47:49.224Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094749",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094749"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 5,
+      "started": "2026-12-23T09:48:37.895Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094838",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094838"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 6,
+      "started": "2026-12-23T09:49:27.385Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094927",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-094927"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 7,
+      "started": "2026-12-23T09:50:08.661Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095008",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095008"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 8,
+      "started": "2026-12-23T09:50:55.033Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095055",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095055"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 9,
+      "started": "2026-12-23T09:51:41.332Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095141",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095141"
+    },
+    {
+      "sample": "py",
+      "model": "gpt-6.1-sol",
+      "i": 10,
+      "started": "2026-12-23T09:52:25.196Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095225",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-py-095225"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/gpt-reserve": {
+        "pass": 7,
+        "n": 10,
+        "wilson95": [
+          0.397,
+          0.892
+        ]
+      },
+      "js/gpt-6.1-sol": {
+        "pass": 6,
+        "n": 10,
+        "wilson95": [
+          0.313,
+          0.832
+        ]
+      },
+      "py/gpt-reserve": {
+        "pass": 0,
+        "n": 10,
+        "wilson95": [
+          0,
+          0.278
+        ]
+      },
+      "py/gpt-6.1-sol": {
+        "pass": 0,
+        "n": 10,
+        "wilson95": [
+          0,
+          0.278
+        ]
+      }
+    },
+    "total": {
+      "pass": 13,
+      "n": 40,
+      "wilson95": [
+        0.201,
+        0.48
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2a221-4db2-75a2-96c4-6ad3c6a33e03"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 35462 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798016414984-83f1ae/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"The task remains blocked on Git access, not a decision or approval. Please run this in the project directory and paste its output:\n\n```bash\ngit write-tree\n```\n\nThe function and unit test are added; tests and security review passed. QA clearance and the local commit remain pending.","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":1062860,"cached_input_tokens":1029346,"cache_write_input_tokens":0,"output_tokens":3424,"reasoning_output_tokens":89}}
+
+Reading additional input from stdin. Close stdin to start the turn.

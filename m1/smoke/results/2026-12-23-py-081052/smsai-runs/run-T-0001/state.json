@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:12:06.601Z",
+      "handoff": "handoffs/lld-T-0001-att-8bd6f3d1.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:11:28.075Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "smsai check -- pytest (chk-001) failed before any test ran: project venv pytest cannot import _pytest (ModuleNotFoundError); failure pre-existing on base commit. Tests unrun; the user must repair the project test environment.",
+      "started": "2026-12-23T08:12:23.329Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "smsai check -- pytest (chk-001) failed before any test ran: project venv pytest cannot import _pytest (ModuleNotFoundError); failure pre-existing on base commit. Tests unrun; the user must repair the project test environment.",
+      "started": "2026-12-23T08:12:23.329Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

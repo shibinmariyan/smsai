@@ -1,0 +1,1 @@
+Designed one task owned by Developer 1, with exact string-output criteria and planned unit tests. Observed existing named export and test conventions at src/index.js:1 and test/index.test.js:1-7. No application files changed and no checks claimed. Next: user approval of LLD-000001, then Developer 1 implementation.

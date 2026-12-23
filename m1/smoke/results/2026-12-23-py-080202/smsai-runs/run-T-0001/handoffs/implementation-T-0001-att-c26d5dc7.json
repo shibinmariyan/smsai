@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "attempt": "att-c26d5dc7",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000001.md",
+      "sha256": "444d95b1db6b80a91dd47963c68242f2336ca7ffde73327f300025dbe023521a"
+    }
+  ],
+  "changed_paths": [
+    "src/sample_app/__init__.py",
+    "tests/test_hello.py"
+  ],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {
+      "summary": "smsai check chk-001 (pytest) failed before any test ran: /tmp/smsai-smoke-py-1798012922235-b748f9/venv/bin/pytest raises ModuleNotFoundError for _pytest. The project test tool is not usable from the project environment, so C-2, the regression test and the test run are unverified."
+    },
+    {
+      "summary": "The confirmed command list (facts.json commands) holds only pytest. A python -m pytest form was refused by smsai check as not a confirmed command, so no other route to a passing run was taken."
+    },
+    {
+      "summary": "The impl-status document id and path were not given to this stage and only the runner allocates ids, so no IMPL file was written and none is listed in produced. The Lead must allocate the IMPL id and give it to the developer."
+    }
+  ],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 5, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 10},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 35, "to": 36}
+  ],
+  "check_runs": ["chk-001"]
+}

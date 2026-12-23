@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "attempt": "att-fafc8fa0",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000001.md",
+      "sha256": "c7bd03268c0bd9ac7adc0cf2d3b6274b6aaf5484e168c349546bd3ecba865d05"
+    }
+  ],
+  "changed_paths": [
+    "src/sample_app/__init__.py",
+    "tests/test_hello.py",
+    "docs/impl/IMPL-000001.md"
+  ],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {
+      "summary": "smsai check -- pytest failed (chk-001): the venv pytest cannot start, ModuleNotFoundError No module named _pytest; the runner reports it as failing on the base commit. Project environment repair needed; no pass observed for C-1 or C-2."
+    }
+  ],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "file",
+      "path": "src/sample_app/__init__.py",
+      "from": 1,
+      "to": 6
+    },
+    {
+      "type": "file",
+      "path": "tests/test_hello.py",
+      "from": 1,
+      "to": 9
+    },
+    {
+      "type": "id",
+      "id": "LLD-000001"
+    }
+  ],
+  "check_runs": [
+    "chk-001"
+  ],
+  "produced": [
+    {
+      "kind": "impl-status",
+      "path": "docs/impl/IMPL-000001.md"
+    }
+  ]
+}

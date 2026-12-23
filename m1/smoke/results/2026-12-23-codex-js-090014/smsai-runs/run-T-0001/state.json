@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T09:02:26.151Z",
+      "handoff": "handoffs/lld-T-0001-att-f4e4b225.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T09:01:21.094Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T09:03:45.355Z",
+      "handoff": "handoffs/implementation-T-0001-att-1481994e.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-23T09:03:03.946Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T09:03:45.355Z",
+      "handoff": "handoffs/implementation-T-0001-att-1481994e.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-23T09:03:03.946Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-23T09:04:29.521Z",
+      "handoff": "handoffs/security-review-T-0001-att-e4a51e66.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-23T09:03:50.608Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "reason": "git write-tree failed: unable to create .git/index.lock: Read-only file system. No alternative attempted under rule 8; exact clearance tree hash unavailable.",
+      "started": "2026-12-23T09:04:34.377Z",
+      "status": "blocked"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

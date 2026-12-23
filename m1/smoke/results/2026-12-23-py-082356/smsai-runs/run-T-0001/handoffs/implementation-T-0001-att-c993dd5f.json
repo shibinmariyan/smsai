@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "attempt": "att-c993dd5f",
+  "inputs": [{"ref": "docs/lld/LLD-000001.md", "sha256": "be554a18ac7a7a757fe38fa40b97d961f203600668b7f5743a3f641515e07c6c"}],
+  "changed_paths": ["src/sample_app/__init__.py", "tests/test_greet.py", "docs/impl/IMPL-000001.md"],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [{"summary": "Confirmed check 'pytest' fails before any test runs (chk-001): venv pytest raises ModuleNotFoundError for _pytest. Acceptance of AC-1, AC-2, AC-3 is not observed. Needs the user to repair the project pytest environment on PATH."}],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 1, "to": 6},
+    {"type": "file", "path": "tests/test_greet.py", "from": 1, "to": 14},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 33, "to": 35},
+    {"type": "file", "path": "tests/test_hello.py", "from": 4, "to": 5}
+  ],
+  "check_runs": ["chk-001"],
+  "produced": [{"kind": "impl-status", "path": "docs/impl/IMPL-000001.md"}]
+}

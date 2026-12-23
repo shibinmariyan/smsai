@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/tmp/smsai-smoke-py-1798015515391-0d3583/venv/bin/pytest", line 4, in <module>
+    from _pytest.config import _console_main
+ModuleNotFoundError: No module named '_pytest'

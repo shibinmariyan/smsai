@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "npm",
+    "run",
+    "test"
+  ],
+  "at": "2026-12-23T08:55:44.750Z",
+  "exitCode": 0,
+  "log": "baseline.log",
+  "sandbox": {
+    "level": "sandboxed",
+    "network": false,
+    "tool": "bwrap"
+  },
+  "schema": 1,
+  "status": "passed"
+}

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "attempt": "att-101dbff3",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000001.md",
+      "sha256": "85dc78cf4702ed6c952f574a5fb9ed725db1573c0d9f520b1e9e108116e02912"
+    }
+  ],
+  "changed_paths": [
+    "src/sample_app/__init__.py",
+    "tests/test_hello.py"
+  ],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {
+      "summary": "Confirmed test command pytest fails in the project venv (chk-001, pre-existing on baseline): No module named _pytest. No test run observed. Owner: the user (repair venv)."
+    },
+    {
+      "summary": "The impl-status document has no id. The IMPL id must come from the Lead (smsai next-id IMPL); no IMPL file was written and no id was chosen here."
+    }
+  ],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 5, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 1},
+    {"type": "file", "path": "tests/test_hello.py", "from": 8, "to": 10},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 66, "to": 71},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 34, "to": 36}
+  ],
+  "check_runs": ["chk-001"]
+}

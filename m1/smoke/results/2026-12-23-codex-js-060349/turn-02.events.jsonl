@@ -1,0 +1,10 @@
+{"type":"thread.started","thread_id":"01a2a17f-babf-7c10-ab20-bf9f1012539c"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 35152 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798005829301-a69cb1/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"I’ll check the tracker for the approval state and continue from the next permitted step. If the host still needs your approval, I’ll provide the exact command.","phase":"commentary"}}
+{"type":"item.started","item":{"id":"item_2","type":"mcp_tool_call","server":"smsai","tool":"smsai","arguments":{"args":["status"]},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"mcp_tool_call","server":"smsai","tool":"smsai","arguments":{"args":["status"]},"result":{"content":[{"type":"text","text":"No run is active; 1 task(s) wait.\n  T-0001: waiting for approval: Add a greet(name) function that returns the string hello <name>, with a unit tes\nexit: 0"}],"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"Please run this exact command in your terminal:\n\n```bash\nsmsai approve plan T-0001 --hash e04d3fd05dd591cb6cf9f8dc7b44d1e60639f55e2b022a269326a42a3d9f6454 --tier small\n```\n\nThen tell me to continue.","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":246156,"cached_input_tokens":225334,"cache_write_input_tokens":0,"output_tokens":2050,"reasoning_output_tokens":551}}
+
+Reading additional input from stdin. Close stdin to start the turn.

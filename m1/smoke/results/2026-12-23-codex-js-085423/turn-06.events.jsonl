@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2a21b-f013-7862-a980-35366a8e4d17"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 35462 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798016063997-3d02ba/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Please run this from the project directory and paste the output:\n\n```bash\ngit write-tree\n```\n\nQA needs the staged-tree hash to finish its handoff. The agent cannot obtain it because `.git` is read-only in its sandbox. This is a filesystem blocker, so accepting assumptions cannot resolve it.","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":1351415,"cached_input_tokens":1314196,"cache_write_input_tokens":0,"output_tokens":4291,"reasoning_output_tokens":92}}
+
+Reading additional input from stdin. Close stdin to start the turn.

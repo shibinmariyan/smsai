@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:25:31.322Z",
+      "handoff": "handoffs/lld-T-0001-att-93dd6acb.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:24:26.101Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "Confirmed check 'pytest' fails before any test runs (chk-001): venv pytest raises ModuleNotFoundError for _pytest. Acceptance of AC-1, AC-2, AC-3 is not observed. Needs the user to repair the project pytest environment on PATH.",
+      "started": "2026-12-23T08:25:53.934Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "Confirmed check 'pytest' fails before any test runs (chk-001): venv pytest raises ModuleNotFoundError for _pytest. Acceptance of AC-1, AC-2, AC-3 is not observed. Needs the user to repair the project pytest environment on PATH.",
+      "started": "2026-12-23T08:25:53.934Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:03:31.868Z",
+      "handoff": "handoffs/lld-T-0001-att-bc6277f5.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:02:34.239Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "smsai check chk-001 (pytest) failed before any test ran: /tmp/smsai-smoke-py-1798012922235-b748f9/venv/bin/pytest raises ModuleNotFoundError for _pytest. The project test tool is not usable from the project environment, so C-2, the regression test and the test",
+      "started": "2026-12-23T08:03:45.168Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "smsai check chk-001 (pytest) failed before any test ran: /tmp/smsai-smoke-py-1798012922235-b748f9/venv/bin/pytest raises ModuleNotFoundError for _pytest. The project test tool is not usable from the project environment, so C-2, the regression test and the test run are unverified.",
+      "started": "2026-12-23T08:03:45.168Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

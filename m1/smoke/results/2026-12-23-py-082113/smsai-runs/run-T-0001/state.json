@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T08:22:22.510Z",
+      "handoff": "handoffs/lld-T-0001-att-03ccea07.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T08:21:35.623Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "chk-001 (smsai check -- pytest) failed before any test ran: project venv pytest cannot import _pytest. User must repair the test environment, then rerun the check.; Test command not confirmed: .smsai/facts-confirmed.json lists no test command; pytest is only d",
+      "started": "2026-12-23T08:22:38.318Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "chk-001 (smsai check -- pytest) failed before any test ran: project venv pytest cannot import _pytest. User must repair the test environment, then rerun the check.; Test command not confirmed: .smsai/facts-confirmed.json lists no test command; pytest is only detected in .smsai/fa",
+      "started": "2026-12-23T08:22:38.318Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

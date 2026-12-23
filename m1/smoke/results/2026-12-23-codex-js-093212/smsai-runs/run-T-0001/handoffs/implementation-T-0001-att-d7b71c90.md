@@ -1,0 +1,1 @@
+Implemented greeting and unit test per approved LLD. Observed lint passed in chk-001. Tests remain unverified: exact call smsai check -- npm test was refused because facts confirm npm run test. Stopped per rule 8; Lead must relay refusal. No security or QA verdict.

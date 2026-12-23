@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "smsai",
+    "check",
+    "--secret-scan"
+  ],
+  "checkKind": "secret-scan",
+  "exitCode": 0,
+  "finishedAt": "2026-12-23T09:37:23.671Z",
+  "id": "chk-004",
+  "omittedBytes": 0,
+  "origin": {
+    "agent": "security",
+    "attempt": "att-36171d71",
+    "stage": "security-review",
+    "stageKind": "review"
+  },
+  "outputPath": "/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798018332984-36f80f/repo/.smsai/runs/run-T-0001/checks/chk-004.log",
+  "signal": null,
+  "spawnError": null,
+  "startedAt": "2026-12-23T09:37:23.362Z",
+  "timedOut": false,
+  "totalBytes": 83,
+  "treeHash": "1a1137c41710b7932363962548b82c37e6f60e5258dac730208a4b28ba3180ed",
+  "truncated": false
+}

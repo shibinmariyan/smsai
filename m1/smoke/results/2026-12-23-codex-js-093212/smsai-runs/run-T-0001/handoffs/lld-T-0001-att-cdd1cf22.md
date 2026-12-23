@@ -1,0 +1,1 @@
+Designed the greeting function and unit test in LLD-000001. Observed existing exports at src/index.js:1 and testing conventions at test/index.test.js:1-7. No checks run; this is design only. User document approval is required before Developer 1 implements T-0001.
