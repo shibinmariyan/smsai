@@ -4,6 +4,21 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
+## 1.0.0-beta.5 (2026-12-23)
+
+- **Fix: `smsai` did nothing when installed from npm** (`npm i -g` or `npx`): it exited at once with no output, in every
+  earlier beta. npm starts the command through a symlink, and the check for "run as the command" compared that path
+  unresolved. Now it compares real paths. A regression test runs the CLI through a symlink, and CI and the release
+  workflow install the packed package and run `smsai --version` through npm's bin before anything is published.
+- **Fix: a run could get stuck for good** when an agent listed a produced document inside the handoff folder, which is
+  cleared when the handoff is accepted; the next stage then never found its input. The runner now refuses that at
+  handoff time and says where the document belongs. Found by a pass-rate run.
+- **New: `smsai init` in one step.** In a terminal, bare `smsai init` scans the project, shows the facts, asks
+  "Are they right? Confirm them [y/N]", then confirms exactly what it showed, syncs and runs doctor. Setup is now two
+  commands: `smsai setup …` and `smsai init`. Without a terminal it only scans, as `init --scan` does. Bare `smsai init`
+  is a user decision on every host (an exact ask rule on Claude Code and OpenCode; refused by the MCP tool on Codex and
+  Copilot); agents keep `init --scan` and `--refresh`. The separate steps stay for scripts and CI.
+
 ## 1.0.0-beta.4 (2026-12-23)
 
 - macOS verified in CI: the full suite passes on a Mac (macos-latest, Node 26), including a real check inside

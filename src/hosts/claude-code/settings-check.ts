@@ -55,7 +55,7 @@ interface RawSettings {
  */
 export const RUNNER_EXCLUSIONS = ["smsai:*", "smsai *"] as const;
 
-export const DECISION_COMMANDS = PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.sample);
+export const DECISION_COMMANDS = [...PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.sample), "smsai init"];
 
 export function settingsFiles(opts: SettingsCheckOptions): SettingsFile[] {
   const home = opts.homeDir ?? homedir();

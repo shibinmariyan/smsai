@@ -28,8 +28,8 @@ output, in order; long replies are cut.</sub>
 
 This is the run in the demo above, step by step. The quotes are the agents' and the runner's own words, shortened.
 
-**1. Set up the project once.** `smsai setup` writes the agents and the host's rules; `init --scan` proposes the
-project's facts without a model:
+**1. Set up the project once.** `smsai setup` writes the agents and the host's rules; `smsai init` proposes the
+project's facts without a model (the run in the demo used the separate scan and confirm steps):
 
 ```text
 $ smsai init --scan
@@ -39,7 +39,7 @@ $ smsai init --scan
   developer write folder: src/** (from src/index.js ...)
 ```
 
-You confirm them with `smsai init --confirm`. From then on, agents run only the commands you confirmed.
+You confirm them at `smsai init`'s prompt. From then on, agents run only the commands you confirmed.
 
 **2. Ask.** In Claude Code: *"Add a greet(name) function to the project that returns the string 'hello <name>', with a
 unit test."*
@@ -137,12 +137,14 @@ npm link          # puts `smsai` on your PATH
 
 ```sh
 cd your-project
-smsai setup --hosts claude-code --consent-instructions   # or opencode, codex, copilot; several with commas
-smsai init --scan                                         # proposes the project's facts (stack, commands, folders)
-smsai init --confirm --hash <the hash init --scan printed>
-smsai sync
-smsai doctor
+smsai setup --hosts claude-code --consent-instructions   # or opencode, codex; several with commas
+smsai init                                                # scans, shows the facts, asks you to confirm, then finishes setup
 ```
+
+`smsai init` shows what it found (stack, test and lint commands, the folders developer agents may write) and asks
+"Are they right? Confirm them [y/N]". These facts decide what counts as your checks, so only you confirm them: the
+question appears only in a real terminal, and the host rules SMSAI writes treat bare `smsai init` as your decision. In scripts and CI use
+the steps it combines: `smsai init --scan`, `smsai init --confirm --hash <hash>`, `smsai sync`, `smsai doctor`.
 
 - `--consent-instructions` lets setup wire the Lead into your host's instruction file (`CLAUDE.md`, `AGENTS.md`, or
   OpenCode's default agent). Without it, setup writes nothing there and tells you so.

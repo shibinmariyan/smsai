@@ -8,9 +8,14 @@ import { runInitScan, FACTS_PATH } from "../init/facts.ts";
 import { invalidSourceFolders, sourceFolderPatterns } from "../init/source-folders.ts";
 import { loadTasks, taskEventCommand, withRunner } from "../run/index.ts";
 import { refreshInit, rebuildInit, RefreshError, type RefreshReport } from "../init/refresh.ts";
+import { doctor, sync } from "./setup.ts";
 import { CONFIRMED_PATH, cliMessage, factsConfirmed, type Outcome, factsHash, FULL_HASH, parse, print, projectDirOf, refusal, requireArg, runnerContext, UsageError, userName, type Handler } from "./common.ts";
 
 export const init: Handler = (args, io) => {
+  // Bare `smsai init` at a terminal: scan, show the facts, ask the person to confirm them, then sync and doctor. Only with
+  // no arguments at all, so the host rules can match it exactly (it is on every host's user-decision list), and only
+  // with a real terminal (io.ask). Without one it behaves like `init --scan` and names the confirm command.
+  if (args.length === 0 && io.ask) return interactiveInit(io);
   const { values } = parse(args, { scan: { type: "boolean" }, confirm: { type: "boolean" }, hash: { type: "string" }, refresh: { type: "boolean" }, rebuild: { type: "boolean" } });
   const project = projectDirOf(values);
   if (values.refresh && values.rebuild) throw new UsageError("--refresh and --rebuild cannot be combined");
@@ -115,4 +120,35 @@ function headline(mode: "refresh" | "rebuild", rep: RefreshReport, h: string): s
   const n = rep.changes.length;
   if (!rep.factsChanged) return `${mode} done: facts unchanged (sha256 ${h})`;
   return `${mode} done: facts changed, ${n} fact change(s) (sha256 ${h})`;
+}
+
+function interactiveInit(io: Parameters<Handler>[1]): number | Promise<number> {
+  const project = projectDirOf({});
+  if (factsConfirmed(project)) {
+    io.out("The project facts are already confirmed. To pick up changes run `smsai init --refresh`; to start over, `smsai init --rebuild`.");
+    return 0;
+  }
+  const scanned = init(["--scan"], { ...io, ask: undefined });
+  if (scanned !== 0) return scanned;
+  const h = factsHash(project);
+  if (!h) return 1;
+  io.out("");
+  io.out("These facts decide which commands count as your checks (tests, lint) and which folders developer agents may write.");
+  const answer = (io.ask?.("Are they right? Confirm them [y/N]: ") ?? "").trim().toLowerCase();
+  if (answer !== "y" && answer !== "yes") {
+    io.out(`Not confirmed. Edit ${FACTS_PATH} if something is wrong and run \`smsai init\` again, or confirm these later with \`smsai init --confirm --hash ${h}\`.`);
+    return 0;
+  }
+  // The hash of exactly what was shown: the file is read again by confirm, which refuses if it changed in between.
+  const c = confirm(project, h, false, io);
+  if (c !== 0) return c;
+  io.out("");
+  return Promise.resolve(sync([], io)).then((r) => {
+    if (r !== 0) return r;
+    io.out("");
+    return Promise.resolve(doctor([], io)).then((d) => {
+      if (d === 0) io.out("\nReady. Open your coding agent in this project and ask for a change.");
+      return d;
+    });
+  });
 }

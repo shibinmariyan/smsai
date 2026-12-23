@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // smsai command line. Each command group lives in src/commands/; this file only dispatches.
-import { readFileSync } from "node:fs";
+import { readFileSync, readSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JsonFileError } from "./core/json-file.ts";
@@ -27,7 +27,8 @@ import { mcpCommand } from "./commands/mcp.ts";
 const USAGE = `usage: smsai <command> [options]   (every command takes --project <dir> and --json)
   setup [--hosts claude-code,opencode,codex,copilot] [--mode committed|local] [--add h] [--remove h] [--dry-run] [--consent-instructions] [--consent-user-settings] [--preview-host copilot]
   sync [--dry-run]            uninstall [--dry-run]            doctor [--host <host>]   (hosts: claude-code, opencode, codex; preview: copilot)
-  init [--scan]               init --confirm --hash <sha256 of facts.json>
+  init                        (in a terminal: scan, show the facts, ask you to confirm them, then sync and doctor)
+  init --scan                 init --confirm --hash <sha256 of facts.json>
   status                      tasks [add <request>]            task <id> [--event <e> | --merged]
   run start --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>]    run resume
   run replan --task <id> --tier <tier> --plan-hash <sha256> [--profile <json>]   (after a stop: the new plan, approved with its tier)
@@ -73,8 +74,25 @@ function readStdin(): string {
   return readFileSync(0, "utf8");
 }
 
-export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env, stdin: () => string = readStdin): Promise<number> {
-  const io: Io = { out, err, env, stdin };
+/** One line from the terminal, read synchronously (handlers are synchronous). Null without a terminal on both ends. */
+export function terminalAsk(question: string): string | null {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  process.stdout.write(question);
+  const buf = Buffer.alloc(1);
+  let line = "";
+  for (;;) {
+    let n = 0;
+    try { n = readSync(0, buf, 0, 1, null); } catch (e) { if ((e as NodeJS.ErrnoException).code === "EAGAIN") continue; return null; }
+    if (n === 0) return line.length ? line : null;
+    const ch = buf.toString("utf8");
+    if (ch === "\n") return line.replace(/\r$/, "");
+    line += ch;
+    if (line.length > 1000) return line;
+  }
+}
+
+export async function main(argv: string[], out: (s: string) => void = console.log, err: (s: string) => void = console.error, env: NodeJS.ProcessEnv = process.env, stdin: () => string = readStdin, ask: ((q: string) => string | null) | undefined = process.stdin.isTTY && process.stdout.isTTY ? terminalAsk : undefined): Promise<number> {
+  const io: Io = { out, err, env, stdin, ...(ask ? { ask } : {}) };
   const [cmd, ...rest] = argv;
   try {
     // Only before `--`: after it the words belong to a command the user asked `smsai check` to run (`check -- node --version`).
@@ -105,5 +123,16 @@ export async function main(argv: string[], out: (s: string) => void = console.lo
   }
 }
 
-const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+/**
+ * True when `script` (process.argv[1]) is this module. npm installs the command as a symlink (node_modules/.bin/smsai,
+ * <prefix>/bin/smsai) while Node reports the module under its real path, so the paths are compared after resolving
+ * symlinks. Comparing them as written made every npm-installed `smsai` exit silently (1.0.0-beta.1 to beta.4).
+ */
+export function isEntryPoint(script: string | undefined, moduleUrl: string): boolean {
+  if (!script) return false;
+  const real = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } };
+  return real(script) === real(fileURLToPath(moduleUrl));
+}
+
+const invokedDirectly = isEntryPoint(process.argv[1], import.meta.url);
 if (invokedDirectly) process.exitCode = await main(process.argv.slice(2));

@@ -26,7 +26,7 @@ Turn the request into a planned, approved and fully reviewed change, and make su
 - Bugs: when the user reports a bug, file it with `smsai bug new` (title, severity, steps, expected, actual, and the environment when given) and nothing more: the status starts as new, and you never set a priority, a ticket id, a status or a history line, and never edit a bug file. The user triages it. "Fix BUG-x" is `smsai bug fix BUG-x`, which creates the linked task; then present a plan that proposes the bug tier. A bug the QA Engineer or the Security Reviewer files outside the task's scope (`smsai bug new --by qa|security --owner <role>`) waits for the user; if it blocks this task's acceptance criteria, ask the user whether to bring it into scope.
 - Requests that change the team or its governance (for example adding a skill, a rule or a policy) are not tasks and start no run: turn them into the matching runner command, which the user approves in the host's dialog.
 - One run at a time per repository. If a run is active, say so and ask whether to continue it or to finish or abort it first; the new request becomes a queued task.
-- On an existing project that is not yet initialised, first offer initialisation, keep the request, and continue once the user has confirmed the facts.
+- On an existing project that is not yet initialised, first offer initialisation, keep the request, and continue once the user has confirmed the facts. To initialise: run `smsai init --scan` and show its facts; then the user confirms, either with `smsai init` in their own terminal (it asks them and syncs) or with the `smsai init --confirm --hash <hash>` line the scan printed, through the host's dialog. Never run bare `smsai init` yourself: it is the user's.
 
 ## Running commands
 

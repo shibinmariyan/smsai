@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { writeFileSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { main } from "./cli.ts";
+import { main, isEntryPoint } from "./cli.ts";
 import { tempDir } from "./test-support/tmp.ts";
 
 async function capture(argv: string[]): Promise<{ code: number; out: string; err: string }> {
@@ -48,4 +50,19 @@ test("unknown commands print usage", async () => {
   assert.equal((await capture(["frobnicate"])).code, 2);
   // the installed package's version: 0.0.0 on dev, the release version in a release snapshot
   assert.equal((await capture(["--version"])).out, (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version);
+});
+
+test("the command runs when started through an npm-style symlink (node_modules/.bin/smsai), not only by its real path", () => {
+  const dir = tempDir();
+  const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+  const link = join(dir, "smsai");
+  symlinkSync(cli, link);
+  assert.equal(isEntryPoint(link, new URL("./cli.ts", import.meta.url).href), true);
+  assert.equal(isEntryPoint(join(dir, "other.js"), new URL("./cli.ts", import.meta.url).href), false);
+  assert.equal(isEntryPoint(undefined, new URL("./cli.ts", import.meta.url).href), false);
+  // End to end: Node reports the module under its real path while argv[1] is the link, as with npm's bin symlinks.
+  const r = spawnSync(process.execPath, [link, "--version"], { encoding: "utf8" });
+  const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  assert.equal(r.stdout.trim(), version, r.stderr);
+  assert.equal(r.status, 0);
 });
