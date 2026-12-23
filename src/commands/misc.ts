@@ -96,13 +96,15 @@ function nextCheckId(runDir: string): string {
   return `chk-${String(n).padStart(3, "0")}`;
 }
 
-function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult, runDir: string): number {
+/** Prints a check run; the staged tree it ran on is shown so a reviewer can name it in a clearance without running git. */
+export function printCheck(io: Io, json: boolean | undefined, id: string, r: CheckResult, runDir: string): number {
   const rec = r.record;
   const preExisting = rec.exitCode !== 0 && !rec.timedOut && !rec.spawnError && isPreExisting(runDir, rec.argv);
-  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, ...(preExisting ? { preExisting: true } : {}), id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath, ...(rec.sandbox ? { sandbox: rec.sandbox } : {}) };
+  const result = { ok: rec.exitCode === 0 && !rec.timedOut && !rec.spawnError, ...(preExisting ? { preExisting: true } : {}), id, exitCode: rec.exitCode, timedOut: rec.timedOut, truncated: rec.truncated, output: rec.outputPath, ...(rec.treeHash ? { treeHash: rec.treeHash } : {}), ...(rec.sandbox ? { sandbox: rec.sandbox } : {}) };
   if (json) io.out(JSON.stringify({ ...result, tail: r.tail }, null, 2));
   else {
     io.out(`check ${id}: ${result.ok ? "passed" : rec.spawnError ? `could not start (${rec.spawnError})` : rec.timedOut ? "timed out" : `failed, exit code ${rec.exitCode}${preExisting ? ` (${PRE_EXISTING_NOTE})` : ""}`}`);
+    if (rec.treeHash) io.out(`  staged tree: ${rec.treeHash}`);
     if (rec.sandbox?.level === "not sandboxed") io.out(`  not sandboxed: ${rec.sandbox.reason ?? "unknown reason"}`);
     if (r.tail) io.out(r.tail);
   }

@@ -5,6 +5,14 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
+## Unreleased
+
+- **Fix: QA could stall on Codex** asking the user to run `git write-tree`. The clearance names the staged tree's
+  hash, and the QA instructions never said where it comes from, so the agent tried to compute it with git, which
+  writes to `.git`, read-only in Codex's sandbox. `smsai check` now prints the tree it ran on (`staged tree: <hash>`,
+  and `treeHash` in `--json`), and the QA and Security instructions say to copy it from there and never run git
+  commands that write. Found by pass-rate runs: 4 of 10 Codex js runs with gpt-6.1-sol.
+
 ## 1.0.0-beta.7 (2026-12-23)
 
 - **Fix: Python checks could not start in the check sandbox** when the project's virtualenv uses an interpreter that
