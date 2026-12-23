@@ -224,7 +224,8 @@ test("linked install prefixes: every hop of a link chain, never a credentials fo
   }
 });
 
-test("a PATH bin folder under /tmp is bound back with its parent, the virtualenv's packages beside it", () => {
+// bwrap is Linux-only: on macOS /tmp resolves to /private/tmp, and the seatbelt profile leaves temp folders readable.
+test("a PATH bin folder under /tmp is bound back with its parent, the virtualenv's packages beside it", { skip: process.platform !== "linux" && "bwrap runs only on Linux" }, () => {
   const a = bwrapArgs({ root: "/home/u/proj", home: "/home/u/h", readOnly: [], hidden: [], network: false }, "", "/tmp/smoke-1/venv/bin:/usr/bin");
   if (existsSync("/tmp/smoke-1/venv/bin")) return; // the folder must not exist for the next line's expectation
   assert.ok(!a.includes("/tmp/smoke-1/venv")); // a missing folder is not bound

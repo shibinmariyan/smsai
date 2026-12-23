@@ -53,7 +53,8 @@ export function fixture(files: Record<string, string> = {}): Fx {
       let err = "";
       p.stdout.on("data", (d) => (out += d));
       p.stderr.on("data", (d) => (err += d));
-      p.on("close", (code) => resolve({ code: code ?? -1, out, err }));
+      // A child killed by a signal has no exit code: name the signal, so a runner hiccup is told apart from a crash.
+      p.on("close", (code, signal) => resolve({ code: code ?? -1, out, err: signal ? `${err}[killed by ${signal}]` : err }));
     });
   const cli = (...args: string[]): Promise<{ code: number; out: string; err: string }> => run("", args);
   const cliIn = (stdin: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> => run(stdin, args);
