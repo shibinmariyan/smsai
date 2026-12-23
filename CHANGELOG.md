@@ -5,7 +5,7 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
-## Unreleased
+## 1.0.0-beta.7 (2026-12-23)
 
 - **Fix: Python checks could not start in the check sandbox** when the project's virtualenv uses an interpreter that
   uv (or another tool) installed under your home folder: `.venv/bin/python` links into `~/.local/share/uv/python/…`,
