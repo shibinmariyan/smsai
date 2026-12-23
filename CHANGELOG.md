@@ -13,6 +13,11 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 - **Fix: a run could get stuck for good** when an agent listed a produced document inside the handoff folder, which is
   cleared when the handoff is accepted; the next stage then never found its input. The runner now refuses that at
   handoff time and says where the document belongs. Found by a pass-rate run.
+- **New: `smsai init` in one step.** In a terminal, bare `smsai init` scans the project, shows the facts, asks
+  "Are they right? Confirm them [y/N]", then confirms exactly what it showed, syncs and runs doctor. Setup is now two
+  commands: `smsai setup …` and `smsai init`. Without a terminal it only scans, as `init --scan` does. Bare `smsai init`
+  is a user decision on every host (an exact ask rule on Claude Code and OpenCode; refused by the MCP tool on Codex and
+  Copilot); agents keep `init --scan` and `--refresh`. The separate steps stay for scripts and CI.
 
 ## 1.0.0-beta.4 (2026-12-23)
 

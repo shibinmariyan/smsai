@@ -19,6 +19,7 @@ export const USER_DECISIONS: readonly string[] = [...new Set([...PROTECTED_COMMA
  */
 export function userDecision(args: readonly string[]): string | null {
   const [command, ...rest] = args;
+  if (command === "init" && rest.length === 0) return "smsai init"; // bare init confirms the facts at a terminal prompt
   for (const p of USER_DECISIONS) {
     const [, word, ...more] = p.split(/\s+/); // drop "smsai"
     if (word !== command) continue;

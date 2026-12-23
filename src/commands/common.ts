@@ -35,6 +35,11 @@ export interface Io {
   env: NodeJS.ProcessEnv;
   /** The whole of standard input (the plan text for `approval-view plan`). Absent when the host gives none. */
   stdin?: () => string;
+  /**
+   * Ask the person at the terminal one question and return their answer, or null when there is no terminal (an agent's
+   * shell, a pipe, CI). Only a real terminal on both standard input and output gets the question.
+   */
+  ask?: (question: string) => string | null;
 }
 
 export type Handler = (args: string[], io: Io) => number | Promise<number>;

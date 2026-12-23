@@ -1,0 +1,56 @@
+{
+  "host": "codex",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "gpt-reserve",
+      "gpt-6.1-sol"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 1,
+      "started": "2026-12-23T06:03:49.182Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-060349",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-060349"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 2,
+      "started": "2026-12-23T06:15:35.496Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-061535",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-23-codex-js-061535"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/gpt-reserve": {
+        "pass": 2,
+        "n": 2,
+        "wilson95": [
+          0.342,
+          1
+        ]
+      }
+    },
+    "total": {
+      "pass": 2,
+      "n": 2,
+      "wilson95": [
+        0.342,
+        1
+      ]
+    }
+  }
+}

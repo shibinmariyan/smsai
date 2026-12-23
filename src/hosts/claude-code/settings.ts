@@ -21,7 +21,7 @@ export const RUNNER_ALLOW = [
   "Bash(smsai commit:*)", "Bash(smsai db-request:*)", "Bash(smsai add:*)",
   "Bash(smsai bug new:*)", "Bash(smsai bug show:*)", "Bash(smsai bug list)", "Bash(smsai bug list:*)", "Bash(smsai bug check)", "Bash(smsai bug check:*)", "Bash(smsai bug fix:*)",
   "Bash(smsai skill suggest:*)", "Bash(smsai skill check:*)", "Bash(smsai skill list:*)", "Bash(smsai skill release-check:*)",
-  "Bash(smsai init)", "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
+  "Bash(smsai init --scan:*)", "Bash(smsai init --refresh:*)", "Bash(smsai init --rebuild:*)",
 ];
 
 /** Plan section 3 (merge conflicts are led by the user) and core protection P4; R37. The user runs these, never an agent. */
@@ -40,9 +40,15 @@ export const GIT_ALLOWED = ["git status", "git diff", "git log", "git show"] as 
  * `smsai abort`, which ends the user's task and so is the user's call (plan section 8 item 17: other actions go
  * through the host's dialog).
  */
+/**
+ * Bare `smsai init` asks the person at a terminal to confirm the project facts, so it is a user decision too. Matched
+ * exactly: `smsai init --scan` and `--refresh` stay open to agents (the Lead offers to scan a project).
+ */
+export const INTERACTIVE_INIT = "smsai init";
+
 export const ASK = [
   ...new Set([...PROTECTED_COMMANDS.filter((c) => c.protection === "P6").map((c) => c.prefix), "smsai allow", "smsai abort"]),
-].map((p) => `Bash(${p}:*)`);
+].map((p) => `Bash(${p}:*)`).concat(`Bash(${INTERACTIVE_INIT})`);
 
 export interface SettingsInput {
   /** Union of the agents' `writable_paths`; patterns that fail the policy check (`**`, `.smsai/**`, workflows) are skipped. */
