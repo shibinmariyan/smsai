@@ -1,8 +1,9 @@
 name: ci
+# Pull requests only (and on demand). Pushes start nothing: release.yml runs the full suite on the release snapshot
+# before anything reaches npm, and the suite runs locally before each cut.
 on:
-  push:
-    branches: ["**"]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

@@ -1,12 +1,11 @@
 name: macos
 # Release gate 1 for macOS: the suite on a Mac, including a real check in sandbox-exec. Separate from ci.yml because
-# GitHub's macOS runners are often not available ("not acquired ... capacity constraints"); a nightly run retries.
+# GitHub's macOS runners are often not available ("not acquired ... capacity constraints"), so it runs beside the
+# release, not as a step of it: a published release starts it on the release tag; re-run it, or start it by hand.
 on:
-  schedule:
-    - cron: "17 3 * * *"
+  release:
+    types: [published]
   workflow_dispatch:
-  push:
-    branches: ["ci/macos"]   # on demand before the file is on main: git push -f origin dev:ci/macos
 permissions:
   contents: read
 jobs:
@@ -14,10 +13,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # the nightly run tests dev; a push or a dispatch tests the ref it was started on
-          ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
+      - uses: actions/checkout@v4   # the release tag, or the ref a manual run was started on
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
