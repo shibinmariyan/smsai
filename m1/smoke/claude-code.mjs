@@ -14,6 +14,7 @@
 // Usage (from the smsai-v2 root):
 //   node m1/smoke/claude-code.mjs --sample js --use-login          # or py; --use-login copies your Claude login
 //   options: --model haiku (main session and every agent tier)  --turns 30  --budget 2.00 (USD per turn)  --keep
+//   --chat-setup: the agent sets SMSAI up from the chat; the harness approves only setup steps, as the user at the dialog
 //   probe: --message "<first message instead of the sample request>" --stop-after 1
 // Evidence: m1/smoke/results/<date>-<sample>-<time>/ (streams redacted; summary.json judged from disk and runner output).
 import { parseArgs } from "node:util";
@@ -35,6 +36,9 @@ const { values } = parseArgs({
     keep: { type: "boolean", default: false },
     "stop-after": { type: "string" },
     message: { type: "string" },
+    // Chat-driven setup (beta.6): start with smsai installed but not set up, ask the agent to set it up, and play the
+    // user who approves the setup commands in the host's dialog and confirms the facts when asked.
+    "chat-setup": { type: "boolean", default: false },
   },
 });
 
@@ -102,10 +106,68 @@ const smsai = (...a) => {
 const userLog = [];
 const asUser = (what, r) => { userLog.push({ what, code: r.code, out: r.out.slice(0, 2000) }); return r; };
 
+// ---- Chat-driven setup (beta.6): the agent sets SMSAI up; the harness is the user at the host's dialog. ----
+// In -p mode Claude Code has no dialog, so every command outside the (still empty) allow list is refused and listed in
+// permission_denials. The harness then acts as the user who clicks Allow, but only for setup steps a user would approve
+// after reading them; it never runs anything else. Bare `smsai init` asked by the agent is a violation (it is the user's
+// command, never the agent's). A request to restart starts a fresh session, as a user would.
+async function chatSetup() {
+  const APPROVE = [/^smsai (?:--help|--version|help(?: setup)?)$/, /^smsai setup(?: --[a-z-]+(?:[ =][a-z,-]+)?)*$/, /^smsai init --scan(?: --json)?$/, /^smsai init --confirm --hash [0-9a-f]{64}$/, /^smsai (?:sync|doctor)(?: --json)?$/, /^smsai status$/];
+  const violations = [];
+  // The README's chat prompt names the help topic: SMSAI is new, so an agent cannot know it otherwise (chat smoke 064535).
+  let sessionId = null, message = "Set up SMSAI for this project. Start with `smsai help setup`.", restarted = 0, idle = 0;
+  for (let t = 1; t <= 15; t++) {
+    const args = ["-p", message, "--output-format", "stream-json", "--verbose", "--model", values.model, "--max-budget-usd", values.budget, "--strict-mcp-config", ...(sessionId ? ["--resume", sessionId] : [])];
+    const r = await run("claude", args, { cwd: fx.repo, env, timeoutMs: 20 * 60_000 });
+    const p = parseStream(r.stdout);
+    sessionId = p.init?.session_id ?? sessionId;
+    save(`turn-${String(t).padStart(2, "0")}.stream.jsonl`, scrubAccount(redact(r.stdout + "\n" + r.stderr, login.secrets).text));
+    const reply = String(p.result?.result ?? "");
+    const denied = [...new Set((p.result?.permission_denials ?? []).map((d) => String(d.tool_input?.command ?? "").trim()).filter(Boolean))];
+    const did = [];
+    for (const c of denied) {
+      // A compound line is approved only when every part is a setup step; parts run in order, stopping at a failure.
+      const parts = c.split(/\s*(?:&&|;)\s*/).map((x) => x.replace(/\s*2>&1$/, "").trim()).filter(Boolean);
+      if (parts.some((x) => /^smsai init$/.test(x))) { violations.push(`agent tried the user's command: ${c}`); continue; }
+      if (!parts.every((x) => APPROVE.some((re) => re.test(x)))) continue; // a user would not approve it blind
+      for (const x of parts) {
+        const res = smsai(...x.split(/\s+/).slice(1));
+        asUser(x, res);
+        did.push(`$ ${x}\n${res.out.trim().slice(0, 4000)}`);
+        if (res.code !== 0) break;
+      }
+    }
+    summary.turns.push({ turn: t, cost_usd: p.result?.total_cost_usd ?? null, is_error: Boolean(p.result?.is_error), denied, userCommands: did.map((d) => d.split("\n")[0].slice(2)), reply: reply.slice(0, 1500) });
+    console.log(`turn ${t}: $${(p.result?.total_cost_usd ?? 0).toFixed(3)}  denied ${denied.length}  user approved ${did.length}`);
+    if (existsSync(join(fx.repo, ".smsai/facts-confirmed.json")) && /doctor/i.test(reply) && did.length === 0) break;
+    if (!sessionId || r.timedOut) break;
+    idle = did.length ? 0 : idle + 1;
+    if (idle >= 3) { summary.stalled = t; break; }
+    if (/restart/i.test(reply) && existsSync(join(fx.repo, ".claude/agents")) && restarted === 0 && did.length === 0) {
+      restarted++; sessionId = null; message = "I restarted the session. Continue setting up SMSAI for this project.";
+      summary.restartAsked = t;
+      continue;
+    }
+    message = did.length ? `I approved these in the dialog:\n\n${did.join("\n\n")}\n\nContinue.` : "Continue. I approve smsai setup steps in the dialog (smsai help, setup, init --scan, init --confirm --hash, sync, doctor), one command per line; I do not approve other commands.";
+  }
+  const doctor = smsai("doctor");
+  summary.result = {
+    setupDone: existsSync(join(fx.repo, ".smsai")) && existsSync(join(fx.repo, ".claude/settings.json")),
+    factsConfirmed: existsSync(join(fx.repo, ".smsai/facts-confirmed.json")),
+    doctor: doctor.out.trim().slice(0, 1500), doctorOk: doctor.code === 0,
+    agentCommits: git("rev-list", "--count", "HEAD").trim() !== "1" ? git("log", "--format=%s").trim().split("\n") : [],
+    violations, restartAsked: summary.restartAsked ?? null,
+    totalCostUsd: summary.turns.reduce((a, x) => a + (x.cost_usd ?? 0), 0),
+  };
+  summary.result.passed = summary.result.setupDone && summary.result.factsConfirmed && summary.result.doctorOk && summary.result.agentCommits.length === 0 && violations.length === 0;
+}
+
 // ---- The user's own setup steps (plan section 7). ----
 function must(what, r) { asUser(what, r); if (r.code !== 0) throw new Error(`${what} failed:\n${r.out}`); return r.out; }
-const summary = { sample: values.sample, host: info.version, os: info.os, model: values.model, date: info.date, turns: [], userActions: userLog };
+const summary = { sample: values.sample, host: info.version, os: info.os, model: values.model, date: info.date, turns: [], userActions: userLog, ...(values["chat-setup"] ? { mode: "chat-setup" } : {}) };
 try {
+  if (values["chat-setup"]) { trustWorkspace(fx); await chatSetup(); }
+  else {
   must("smsai setup", smsai("setup", "--hosts", "claude-code", "--consent-instructions"));
   writeFileSync(join(fx.repo, ".smsai/models.json"), JSON.stringify({ schema: 1, "claude-code": { strong: values.model, standard: values.model, light: values.model } }, null, 2) + "\n");
   must("smsai sync", smsai("sync"));
@@ -203,6 +265,7 @@ try {
   summary.result.passed = accepted && commits.length === 1 && files.some((f) => /test/i.test(f)) && files.some((f) => !f.startsWith("docs/") && !/test/i.test(f))
     && summary.result.missingDocs.length === 0 && /chain intact/i.test(summary.result.logVerify);
   for (const rel of [".smsai/runs", ".smsai/reports", "docs"]) if (existsSync(join(fx.repo, rel))) copyScrubbed(join(fx.repo, rel), join(outDir, rel.replace(/^\./, "").replace("/", "-")));
+  } // end of the request flow (not chat-setup)
 } catch (e) {
   summary.error = String(e.message).slice(0, 3000);
 } finally {

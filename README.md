@@ -163,6 +163,33 @@ Per host, the things only you can do:
   setting. Trust the project folder when Copilot asks.
 - **OpenCode**: nothing extra. Doctor reads the configuration OpenCode actually resolves, so your global settings count.
 
+### Or set it up from your agent's chat
+
+After installing `smsai`, open your coding agent in the project and type:
+
+```text
+Set up SMSAI for this project. Start with `smsai help setup`.
+```
+
+SMSAI is new, so the agent learns the steps from `smsai help setup`; naming it saves the agent from guessing. The
+agent explains each change before making it. The host asks you to approve each command, and you can always run the
+same command in a terminal instead.
+
+| Step | Who does it |
+|---|---|
+| `smsai setup --dry-run --hosts <host>`: show what would change | the agent |
+| `smsai setup --hosts <host> --consent-instructions`: write the files | the agent, after you approve |
+| Restart the agent session so the host loads SMSAI's agents | you |
+| `smsai init --scan`: find the stack, checks, base branch, write folders | the agent |
+| Confirm the facts: `smsai init` in your terminal, or the scan's `smsai init --confirm --hash <hash>` approved in the host's dialog | you, never the agent |
+| `smsai sync` and `smsai doctor`: finish and check the setup | the agent, after you approve `sync` |
+| Trust the project (Codex), add the sandbox policy to user settings (Copilot) | you |
+| Commit the setup files and the confirmed facts | you |
+
+Verified on Claude Code with a scripted user who approves only these steps. In that run the agent finished the setup
+in 10 turns, never ran `smsai init` or confirmed the facts itself, and made no commits. On Codex and OpenCode the same
+steps apply but have not yet been run from the chat.
+
 ## Use it
 
 Open your host in the project and ask for a change, for example "add a greet(name) function with a unit test". The

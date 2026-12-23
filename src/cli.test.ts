@@ -66,3 +66,17 @@ test("the command runs when started through an npm-style symlink (node_modules/.
   assert.equal(r.stdout.trim(), version, r.stderr);
   assert.equal(r.status, 0);
 });
+
+test("smsai help setup (and setup --help) prints the two commands and the chat-setup steps, with the user's step marked", async () => {
+  for (const argv of [["help", "setup"], ["setup", "--help"], ["init", "--help"]]) {
+    const lines: string[] = [];
+    assert.equal(await main(argv, (s) => lines.push(s)), 0);
+    const text = lines.join("\n");
+    assert.match(text, /smsai setup --hosts/);
+    assert.match(text, /smsai init/);
+    assert.match(text, /setup --dry-run/);
+    assert.match(text, /The user, never an agent, confirms the facts/);
+    assert.match(text, /must not run bare `smsai init`/);
+    assert.match(text, /Never commit for them/);
+  }
+});
