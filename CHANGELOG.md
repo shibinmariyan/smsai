@@ -4,7 +4,19 @@ SMSAI follows [semantic versioning](https://semver.org). Each version is a `vX.Y
 The npm package is `@smsai/cli` and the command it installs is `smsai`. Install the newest stable version with
 `npm i -g @smsai/cli`, a beta with `npm i -g @smsai/cli@beta`.
 
-## 1.0.0-beta.2
+## 1.0.0-beta.3 (unreleased)
+
+- macOS: a `make` check command now records the Makefile under its real name on a case-insensitive disk, so the
+  scripts hash matches the one taken on Linux (before, a check approved on one could be refused on the other).
+- macOS: a new test runs a real check inside `sandbox-exec` (before, only the generated sandbox profile was tested).
+  The first CI run on a Mac (beta.2 code) passed 844 of 848 tests; its 2 failures are fixed here. The fixed suite has
+  not yet run on a Mac: GitHub had no macOS runner available. macOS stays "written, not yet verified".
+- README: positioned as a governed software engineering workflow; what SMSAI adds to your host; how it keeps cost down
+  (tiers, token budgets, usage estimate and report, code map).
+- npm: keywords, so the package can be found by search.
+- GitHub: issue templates; the release workflow attaches the tarball under its real name (`smsai-cli-<version>.tgz`).
+
+## 1.0.0-beta.2 (2026-12-22)
 
 - Local mode (`setup --local`) now hides the files SMSAI merges into, such as `.claude/settings.local.json`, through
   `.git/info/exclude`, so a run's clean-tree check does not depend on your global gitignore.
