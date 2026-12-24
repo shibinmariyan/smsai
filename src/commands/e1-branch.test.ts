@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tempDir } from "../test-support/tmp.ts";
 import { fixture, git, SAMPLE_PROJECT, type Fx, approvePlan } from "./fixture.ts";
@@ -104,6 +104,22 @@ test("a dirty tree is refused with the files named; nothing is created", async (
   git(fx.dir, "add", "notes.txt");
   git(fx.dir, "commit", "-q", "-m", "notes");
   assert.equal(must(await fx.cli(...START)).includes("started"), true);
+});
+
+test("empty files a sandbox left at protected paths do not make the tree dirty; content, or another path, still does", async () => {
+  const fx = await ready();
+  // Codex mounts each missing protected path over an empty file (smoke 2026-12-23-codex-js-165825)
+  for (const p of [".circleci", ".buildkite", ".cursor", ".gemini", ".github"]) writeFileSync(join(fx.dir, p), "");
+  fx.write("Jenkinsfile", "pipeline {}\n"); // a protected path with content is real work
+  writeFileSync(join(fx.dir, "empty.txt"), ""); // an empty file elsewhere is too
+  const r = await fx.cli(...START);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /not clean \(2 file\(s\): untracked: Jenkinsfile, empty\.txt\)/);
+  noRun(fx);
+  rmSync(join(fx.dir, "Jenkinsfile"));
+  rmSync(join(fx.dir, "empty.txt"));
+  assert.equal(must(await fx.cli(...START)).includes("started"), true);
+  for (const p of [".circleci", ".github"]) assert.ok(existsSync(join(fx.dir, p)), `${p} is left alone`);
 });
 
 test("a local base behind its remote-tracking branch is refused with a request to fetch; the runner never fetches", async () => {
