@@ -3,7 +3,7 @@
 // (lock, detective check, new copy), every status change through the tracker, and every call returns
 // data plus one catalog message.
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts";
 import { pathGlobToRegExp } from "../core/glob.ts";
@@ -31,6 +31,8 @@ import { removeRunFolder, reportRel, writeFinalReport } from "./report.ts";
 import { collectReportExtras } from "./report-extras.ts";
 import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, worktreeChanges } from "./gating.ts";
 import { lldTasks } from "./lld-tasks.ts";
+import { allocateId } from "../documents/ids.ts";
+import { docRelPath, type DocType } from "../documents/types.ts";
 import { checkRunBudgets } from "./budget.ts";
 import { policyHash } from "../policy/layers.ts";
 import { approvedCheckCommands, patternCovers, protectedPathProblems, requiredStages } from "../policy/kinds.ts";
@@ -277,7 +279,21 @@ export interface StageStartOptions {
   task?: string;
 }
 
-export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem; rules: Array<{ id: string; path: string; sha256: string }>; produces: string[]; budgetNote?: RunnerMessage }> | Refusal {
+/**
+ * Produced kinds that are one document per attempt: the runner reserves the id at stage start and prints it, so the
+ * author never waits for the Lead to run `smsai next-id` (smoke 2026-12-23: developers blocked on a missing IMPL id,
+ * and weaker models stalled there). An LLD stage can write one LLD per task, so its ids still come from the Lead.
+ */
+export const RESERVED_ID_KINDS: Readonly<Record<string, DocType>> = { "impl-status": "IMPL", "security-report": "SEC", "qa-report": "QA" };
+
+export interface ReservedDoc {
+  kind: string;
+  id: string;
+  /** Project-relative path the document goes to. */
+  path: string;
+}
+
+export function stageStart(ctx: RunnerContext, run: string, stage: string, opts: StageStartOptions = {}): Ok<{ attempt: string; stage: string; agent: string; inputs: PinnedInput[]; item: WorkItem; rules: Array<{ id: string; path: string; sha256: string }>; produces: string[]; reserved: ReservedDoc[]; budgetNote?: RunnerMessage }> | Refusal {
   return withRunner(ctx, (rt) => {
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
@@ -351,7 +367,17 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     // A new attempt supersedes any open one of this stage (resume after a kill, or a retry): the old id is now stale.
     const superseded = ledger.attempts.filter((a) => a.item === item.n && a.status === "open");
     for (const a of superseded) a.status = "superseded";
-    const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins, ...(taskRow ? { task_row: taskRow.n } : {}) };
+    // A retry of the same row keeps the id an earlier attempt reserved, so a document is never split over two ids.
+    const docs0 = join(ctx.projectDir, projectLayout(ctx.projectDir).docs);
+    const earlier = ledger.attempts.filter((a) => a.item === item.n && a.task_row === taskRow?.n).reverse();
+    const ids: Record<string, string> = {};
+    for (const kind of contract.produces) {
+      const type = RESERVED_ID_KINDS[kind];
+      if (!type) continue;
+      ids[kind] = earlier.find((a) => a.ids?.[kind])?.ids?.[kind] ?? allocateId(docs0, rt.smsaiDir, type, { alreadyLocked: true, command: "smsai stage start" });
+    }
+    const reserved: ReservedDoc[] = Object.entries(ids).map(([kind, id]) => ({ kind, id, path: relative(ctx.projectDir, join(docs0, docRelPath(id))).split(sep).join("/") }));
+    const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins, ...(taskRow ? { task_row: taskRow.n } : {}), ...(reserved.length > 0 ? { ids } : {}) };
     ledger.attempts.push(attempt);
     saveLedger(runDir, ledger);
     const t = transition(rt, runDir, { type: "start", n: item.n, agent });
@@ -360,7 +386,7 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     appendEvent(rt.smsaiDir, rt.lock, { event: "attempt.issue", run, stage, agent, task: task.id, detail: { attempt: attempt.id, inputs: pins.length, ...(rules.length > 0 ? { rules: rules.map((r) => r.id).join(",") } : {}) } }, rt.now);
     if (task.status === "waiting for user") taskEvent(rt, task.id, "user-answered");
     const started = t.state.items.find((i) => i.n === item.n)!;
-    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started, rules, produces: [...contract.produces], ...(budget ? { budgetNote: budget.message } : {}) };
+    return { ok: true, message: superseded.length > 0 ? msg("stage.restarted", { stage, agent, attempt: attempt.id }) : msg("stage.started", { stage, agent, attempt: attempt.id }), attempt: attempt.id, stage, agent, inputs: pins, item: started, rules, produces: [...contract.produces], reserved, ...(budget ? { budgetNote: budget.message } : {}) };
   });
 }
 
@@ -493,8 +519,10 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const claimed = new Map(rec.inputs.map((x) => [x.ref, x.sha256]));
     for (const pin of attempt.inputs) {
       const got = claimed.get(pin.ref);
-      if (got === undefined) inputProblems.push({ code: "inputs", at: pin.ref, message: "the record does not list this pinned input" });
-      else if (got !== pin.sha256) inputProblems.push({ code: "inputs", at: pin.ref, message: "the record's hash differs from the pinned hash" });
+      // The pinned hash is named (stage start printed it already), so a mistyped copy can be corrected (smoke
+      // 2026-12-23-codex-py-170612: one wrong character in 64, and the agent could not tell which hash was wanted).
+      if (got === undefined) inputProblems.push({ code: "inputs", at: pin.ref, message: `the record does not list this pinned input; add it with sha256 ${pin.sha256}` });
+      else if (got !== pin.sha256) inputProblems.push({ code: "inputs", at: pin.ref, message: `the record's hash ${got} differs from the pinned hash ${pin.sha256}; copy the pinned one exactly` });
       if (!pin.ref.includes(":") && hashPinnedFile(ctx.projectDir, pin.ref) !== pin.sha256) inputProblems.push({ code: "inputs", at: pin.ref, message: "the input changed on disk since the attempt started" });
     }
     for (const r of claimed.keys()) if (!attempt.inputs.some((p) => p.ref === r)) inputProblems.push({ code: "inputs", at: r, message: "not an input of this attempt" });

@@ -390,11 +390,32 @@ test("a handoff that leaves out a document a later stage needs as its only input
   must(submit(fx, run, record(s.attempt, pins, IMPL)));
 });
 
+test("stage start reserves the id of a one-document stage and prints it; a retry keeps it; an LLD stage reserves none", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  const l = must(stageStart(fx.ctx, run, "lld"));
+  assert.deepEqual(l.reserved, [], "an LLD stage can write one LLD per task, so the Lead allocates those ids");
+  must(runStage(fx, run, "lld", {}));
+  const s = must(stageStart(fx.ctx, run, "implementation"));
+  assert.deepEqual(s.reserved, [{ kind: "impl-status", id: "IMPL-000001", path: "docs/impl/IMPL-000001.md" }]);
+  const again = must(stageStart(fx.ctx, run, "implementation"));
+  assert.notEqual(again.attempt, s.attempt);
+  assert.deepEqual(again.reserved, s.reserved, "a retry of the same row keeps the reserved id");
+  const ledger = JSON.parse(readFileSync(join(runDirOf(fx.ctx, run), "attempts.json"), "utf8"));
+  assert.equal(ledger.attempts.at(-1).ids["impl-status"], "IMPL-000001");
+});
+
 test("R26: a rejected handoff changes nothing in the tracker, and the rejection is logged", () => {
   const fx = fixture();
   const { run } = startRun(fx);
   const s = must(stageStart(fx.ctx, run, "lld"));
-  refused(submit(fx, run, record(s.attempt, [], {})), "handoff.rejected.inputs-changed");
+  const missing = submit(fx, run, record(s.attempt, [], {}));
+  refused(missing, "handoff.rejected.inputs-changed");
+  // the rejection names the pinned hash, so a mistyped or missing copy can be corrected
+  const pin = s.inputs[0]!;
+  assert.ok(!missing.ok && missing.problems.some((p) => p.message.includes(pin.sha256)));
+  const typo = submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.ref === pin.ref ? i.sha256.slice(0, -1) + (i.sha256.endsWith("0") ? "1" : "0") : i.sha256 })), {}));
+  assert.ok(!typo.ok && typo.problems.some((p) => p.message.includes(`differs from the pinned hash ${pin.sha256}`)));
   assert.equal(JSON.parse(readFileSync(join(runDirOf(fx.ctx, run), "state.json"), "utf8")).items[0].status, "in progress");
   assert.match(readdirSync(join(fx.smsai, "logs")).map((f) => readFileSync(join(fx.smsai, "logs", f), "utf8")).join(""), /handoff\.reject/);
 });

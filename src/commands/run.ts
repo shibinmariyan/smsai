@@ -10,7 +10,15 @@ import {
   type PlanProfile, type TaskEvent,
 } from "../run/index.ts";
 import { runStartRefusal } from "./prerun.ts";
-import { approvedPlanRecord, approvedPlanTier, FULL_HASH, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
+import { readJson } from "../core/json-file.ts";
+import type { InitFacts } from "../init/scan.ts";
+
+/** The project's confirmed check commands (facts.json), as `smsai check -- <command>` accepts them. */
+function confirmedCommands(project: string): Array<{ kind: string; command: string }> {
+  const facts = readJson(join(project, ".smsai", "facts.json")) as InitFacts;
+  return (facts.commands ?? []).map((c) => ({ kind: c.value.kind, command: c.value.command }));
+}
+import { approvedPlanRecord, approvedPlanTier, factsConfirmed, FULL_HASH, type Outcome, parse, planPath, print, projectDirOf, refusal, requireArg, runnerContext, sha256, UsageError, type Handler } from "./common.ts";
 
 const NO_PROFILE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
 /** Events a model may report through `smsai task`; accept, abort and the commit's own events are not among them. */
@@ -142,7 +150,11 @@ export const stage: Handler = (args, io) => {
   const ctx = runnerContext(io, project, `smsai stage ${sub}`);
   if (sub === "start") {
     const r = stageStart(ctx, activeRun(project, values.run), name, values.agent ? { agent: values.agent } : {});
-    return print(io, values.json, r, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`), ...(r.produces.length > 0 ? [`  produces: ${r.produces.join(", ")} (list it in the handoff's produced, kind and path)`] : []), ...r.rules.map((x) => `  rule ${x.id}: ${x.path} sha256 ${x.sha256}`), ...(r.budgetNote ? [r.budgetNote.text] : [])] : []);
+    // The confirmed commands, exactly as `smsai check` accepts them: agents name and run these and no others (smoke
+    // 2026-12-23: an LLD named an unconfirmed test command, and a developer looked for the commands in the wrong file).
+    const checks = r.ok && factsConfirmed(project) ? confirmedCommands(project) : [];
+    const out: Outcome = r.ok ? ({ ...r, checks } as Outcome) : r;
+    return print(io, values.json, out, r.ok ? [`attempt: ${r.attempt}`, ...r.inputs.map((i) => `  input ${i.name}: ${i.ref} sha256 ${i.sha256}`), ...(r.produces.length > 0 ? [`  produces: ${r.produces.join(", ")} (list it in the handoff's produced, kind and path)`] : []), ...r.reserved.map((d) => `  document id: ${d.id} for ${d.kind}, at ${d.path} (reserved by the runner: give it to the author; never run next-id for it)`), ...checks.map((c) => `  check (${c.kind}): smsai check -- ${c.command}`), ...r.rules.map((x) => `  rule ${x.id}: ${x.path} sha256 ${x.sha256}`), ...(r.budgetNote ? [r.budgetNote.text] : [])] : []);
   }
   if (sub === "block") {
     return print(io, values.json, reportBlocker(ctx, activeRun(project, values.run), name, requireArg(values.reason, "--reason")));

@@ -32,6 +32,8 @@ export interface Attempt {
   flags_logged?: boolean;
   /** Implementation attempt for one task row of the tracker (number of the row); absent for a whole-stage attempt. */
   task_row?: number;
+  /** Document ids the runner reserved at stage start, by produced kind (one document per attempt: IMPL, SEC, QA). */
+  ids?: Record<string, string>;
 }
 
 export interface ProducedDoc {
