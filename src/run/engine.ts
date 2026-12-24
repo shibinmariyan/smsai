@@ -540,7 +540,7 @@ export function acceptHandoff(ctx: RunnerContext, run: string, controlRecordPath
     const changed = new Set(rec.changed_paths.map((p) => safeRelative(p)));
     (rec.produced ?? []).forEach((d, i) => {
       const n = safeRelative(d.path);
-      if (!contract.produces.includes(d.kind)) pathProblems.push({ code: "produced", at: `produced[${i}].kind`, message: `${attempt!.stage} does not produce ${d.kind}` });
+      if (!contract.produces.includes(d.kind)) pathProblems.push({ code: "produced", at: `produced[${i}].kind`, message: `${attempt!.stage} does not produce ${d.kind}; it produces ${contract.produces.join(", ") || "no documents"} (the exact kind name)` });
       else if (!n || !changed.has(n) || !resolveInside(ctx.projectDir, n)) pathProblems.push({ code: "produced", at: `produced[${i}].path`, message: `${d.path} must exist and be among the changed paths` });
       // The handoff folder is emptied into the run folder once the handoff is accepted, so a document there would vanish
       // and the stage that takes it as input could never start (pass-rate run 2026-12-23-js-060205: impl-status pointed at

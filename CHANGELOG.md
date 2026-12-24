@@ -28,6 +28,11 @@ Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
 - **Fix: `smsai approval-view` showed an accepted assumption as still open**, with its accept line, so an agent asked
   the user to accept it again and stopped. It now shows `[accepted by the user]` and no accept line.
 - **A rejected handoff names the pinned input hash**, so an agent that mistyped one of its 64 characters can copy it.
+  A produced document of the wrong kind is refused with the kind the stage produces (agents wrote `impl` for
+  `impl-status`).
+- **Citations may use the ids a document declares**: the criteria an LLD `covers` (such as `AC-1` on the small tier)
+  and its assumption ids. The handoff skill's own example cited `AC-1`, which the runner then refused.
+  (45 of 71 gate runs had such a rejection.)
 - **Lead:** the plan text uses plain characters only (no quotes, `;`, `<`, `>`, `|`, `&`, `$`, backticks or
   backslashes): Claude Code refused some plan lines that held them, even inside the quotes, and a weaker model then
   stopped.

@@ -405,6 +405,17 @@ test("stage start reserves the id of a one-document stage and prints it; a retry
   assert.equal(ledger.attempts.at(-1).ids["impl-status"], "IMPL-000001");
 });
 
+test("a produced document of the wrong kind is refused with the kind the stage produces", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  must(runStage(fx, run, "lld", {}));
+  const s = must(stageStart(fx.ctx, run, "implementation"));
+  fx.write("src/a.ts", "export const a = 1;\n");
+  fx.write("docs/impl/IMPL-1.md", "---json\n{\"id\":\"IMPL-1\"}\n---\n# impl\n");
+  const r = submit(fx, run, record(s.attempt, s.inputs.map((i) => ({ ref: i.ref, sha256: i.sha256 })), { ...IMPL, produced: [{ kind: "impl", path: "docs/impl/IMPL-1.md" }] }));
+  assert.ok(!r.ok && r.problems.some((p) => p.message.includes("does not produce impl; it produces impl-status")));
+});
+
 test("R26: a rejected handoff changes nothing in the tracker, and the rejection is logged", () => {
   const fx = fixture();
   const { run } = startRun(fx);
