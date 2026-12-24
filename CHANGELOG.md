@@ -20,6 +20,9 @@ Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
 - **`smsai stage start` reserves the document id** for the stages that write one document (implementation: IMPL,
   security review: SEC, QA: QA) and prints it as a `document id` line; a retry keeps the same id. Developers no longer
   stop to wait for the Lead to run `smsai next-id`.
+- **Document templates are installed** in `.smsai/templates/` (BRD, TDD, LLD, TS, IMPL, QA, SEC, BUG), and every agent
+  starts its documents from them. Agents had guessed the format: 61 of 71 gate runs had a document rejected for a
+  missing `---json` front matter line, costing a retry each time.
 - **`smsai stage start` prints the confirmed check commands** as `check (<kind>): smsai check -- <command>` lines, so
   designs and checks name exactly the commands `smsai check` accepts.
 - **Fix: `smsai approval-view` showed an accepted assumption as still open**, with its accept line, so an agent asked

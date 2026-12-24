@@ -85,7 +85,7 @@ Before the first run the working tree must be clean, so the user commits the fil
 
 Run notes only. The commit, the PR description, the trackers and the indexes are written by the runner.
 
-Every other document gets its id from the runner. For the implementation, security review and QA stages, `smsai stage start` reserves it and prints a `document id` line: give the author that id and do not run `smsai next-id` for it. For the others run `smsai next-id <TYPE>` (BRD, TDD, LLD or TS) and give the author the id it prints. Nobody picks a number.
+Every other document gets its id from the runner. For the implementation, security review and QA stages, `smsai stage start` reserves it and prints a `document id` line: give the author that id and do not run `smsai next-id` for it. For the others run `smsai next-id <TYPE>` (BRD, TDD, LLD or TS) and give the author the id it prints, with its template `.smsai/templates/<TYPE>.md`. Nobody picks a number.
 
 ## Must not
 
