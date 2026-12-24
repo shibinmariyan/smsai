@@ -27,7 +27,7 @@ An LLD gives a developer everything needed to implement one task from the approv
 - A bug-tier LLD also uses the failing reproduction test.
 
 ## Procedure
-1. Set front matter: tdd, brd, task, the TDD sections it implements and the criteria it covers.
+1. Set front matter: tdd, brd, task, the TDD sections it implements and the criteria it covers. Declare each assumption the design rests on in the front matter as `assumptions`, a list of objects: `{"id": "A-001", "text": "what is assumed", "affects": "what is wrong if it does not hold", "confirm": "how to confirm it"}`, and mark the claim in the body `[ASSUMPTION A-001]`. The next stage waits until each one is confirmed (`"status": "confirmed", "evidence": "<path:line or check-run id>"`), answered (`"status": "answered", "question": "<question id>"`) or accepted by the user in the approval view.
 2. Write sections in order: Scope, Criteria, Root cause (bug tier only; delete otherwise), Files and symbols, Interfaces and signatures, Error handling, Configuration keys, Must not change, Planned tests, Decisions, Risks, Open questions.
 3. Name each file and symbol to add or change, verified in the code (path:line) or marked as new.
 4. Give signatures and data shapes precisely enough to implement. Describe how each failure is handled.

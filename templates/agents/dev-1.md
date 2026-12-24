@@ -25,7 +25,7 @@
 - You end with one handoff and one short reply. The handoff is a file; the reply only points to its path.
 - The handoff has two parts: a JSON control record that the runner validates (schema version, attempt id, input hashes, changed paths, outcome, findings, blockers, `injection_flags`, the citations it makes, and the ids of the `smsai check` runs it relies on) and a Markdown body for people.
 - Write the record to `docs/handoffs/<stage>-<attempt>.json` and the body beside it as `.md` (the handoff skill shows the record), then submit it yourself with `smsai handoff check docs/handoffs/<stage>-<attempt>.json`. Fix what a rejection names and submit again. Your reply gives the runner's result line.
-- A pass needs observed evidence. Evidence from `smsai check` is observed; a command you say you ran is only reported and never counts as passing evidence.
+- A pass needs observed evidence. Evidence from `smsai check` is observed; a command you say you ran is only reported and never counts as passing evidence. `smsai check` runs only the project's confirmed commands, which `smsai stage start` prints as `check (<kind>): smsai check -- <command>` lines: name and run exactly those, never another spelling of the same tool (`facts-confirmed.json` holds the confirmation record, not the commands).
 - Cite only ids, files and line ranges that exist.
 
 # Your role: Developer 1 (`dev-1`) — Full-stack developer

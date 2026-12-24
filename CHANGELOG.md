@@ -5,6 +5,30 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
+## Unreleased
+
+Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
+
+- **Fix: Codex read only the first 32 KiB of `AGENTS.md`** and silently dropped the rest, which cut the end of the
+  Lead's instructions (how to handle commit refusals and integrity messages) in every Codex run. The generated
+  `.codex/config.toml` now sets `project_doc_max_bytes = 65536`; run `smsai sync` after upgrading.
+- **Fix: a run could not start on Codex** because Codex's sandbox leaves an empty file at each protected path that does
+  not exist yet (`.circleci`, `.buildkite`, `.cursor`, ...), and the run start counted them as untracked work. Empty,
+  untracked files exactly at a protected path are now ignored; anything with content, or anywhere else, still counts.
+- **`smsai stage start` reserves the document id** for the stages that write one document (implementation: IMPL,
+  security review: SEC, QA: QA) and prints it as a `document id` line; a retry keeps the same id. Developers no longer
+  stop to wait for the Lead to run `smsai next-id`.
+- **`smsai stage start` prints the confirmed check commands** as `check (<kind>): smsai check -- <command>` lines, so
+  designs and checks name exactly the commands `smsai check` accepts.
+- **A rejected handoff names the pinned input hash**, so an agent that mistyped one of its 64 characters can copy it.
+- **Lead:** the plan text uses plain characters only (no quotes, `;`, `<`, `>`, `|`, `&`, `$`, backticks or
+  backslashes): Claude Code refused some plan lines that held them, even inside the quotes, and a weaker model then
+  stopped.
+- **Architect:** the LLD and TDD skills now give the front-matter form for declaring an assumption (`assumptions`, with
+  `A-nnn` ids) and how each one is cleared.
+- Tests: the `/tmp` bwrap sandbox test runs only on Linux (it failed on macOS, where `/tmp` is `/private/tmp`), and a
+  test CLI killed by a signal now names the signal.
+
 ## 1.0.0-beta.8 (2026-12-23)
 
 - **Fix: QA could stall on Codex** asking the user to run `git write-tree`. The clearance names the staged tree's
