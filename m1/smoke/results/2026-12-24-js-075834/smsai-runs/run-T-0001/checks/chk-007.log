@@ -1,0 +1,14 @@
+
+> sample-js-app@1.0.0 test
+> node --test test/*.test.js
+
+✔ hello (0.849966ms)
+✔ greet (0.133549ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61.310123

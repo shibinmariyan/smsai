@@ -1,0 +1,127 @@
+{
+  "host": "claude-code",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "haiku",
+      "sonnet"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-24T07:58:34.670Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.42; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-075834",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-075834"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-24T08:03:45.946Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.20; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-080346",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-080346"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 3,
+      "started": "2026-12-24T08:08:27.977Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.28; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-080828",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-080828"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 4,
+      "started": "2026-12-24T08:12:44.967Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.13; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-081245",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-081245"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 5,
+      "started": "2026-12-24T08:17:33.578Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-081733",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-081733"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 6,
+      "started": "2026-12-24T08:21:50.495Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.23; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-082150",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-082150"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 7,
+      "started": "2026-12-24T08:30:14.496Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083014",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083014"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 8,
+      "started": "2026-12-24T08:34:43.278Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.14; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083443",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083443"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 9,
+      "started": "2026-12-24T08:39:54.518Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.36; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083954",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2-beta6/m1/smoke/results/2026-12-24-js-083954"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/haiku": {
+        "pass": 8,
+        "n": 9,
+        "wilson95": [
+          0.565,
+          0.98
+        ]
+      }
+    },
+    "total": {
+      "pass": 8,
+      "n": 9,
+      "wilson95": [
+        0.565,
+        0.98
+      ]
+    }
+  },
+  "note": "Stopped 2026-12-24 by the agent after 9 js/haiku runs on 4b3e674 (8 pass): run #1 found the approval-view bug (accepted assumption shown open), fixed on dev with further fixes; the gate restarts on the fixed commit. Not a gate result."
+}

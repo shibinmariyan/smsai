@@ -1,0 +1,29 @@
+{
+  "argv": [
+    "npm",
+    "run",
+    "test"
+  ],
+  "exitCode": 0,
+  "finishedAt": "2026-12-24T08:00:22.889Z",
+  "id": "chk-002",
+  "omittedBytes": 0,
+  "origin": {
+    "agent": "dev-1",
+    "attempt": "att-bec61507",
+    "stage": "implementation",
+    "stageKind": "stage"
+  },
+  "outputPath": "/tmp/smsai-smoke-js-1798099114761-509533/repo/.smsai/runs/run-T-0001/checks/chk-002.log",
+  "sandbox": {
+    "level": "sandboxed",
+    "network": false,
+    "tool": "bwrap"
+  },
+  "signal": null,
+  "spawnError": null,
+  "startedAt": "2026-12-24T08:00:22.554Z",
+  "timedOut": false,
+  "totalBytes": 216,
+  "truncated": false
+}

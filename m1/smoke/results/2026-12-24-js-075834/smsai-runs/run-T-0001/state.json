@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-24T07:59:44.070Z",
+      "handoff": "handoffs/lld-T-0001-att-1cc30254.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-24T07:59:00.414Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-24T08:00:56.296Z",
+      "handoff": "handoffs/implementation-T-0001-att-bec61507.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-24T08:00:12.680Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-24T08:00:56.296Z",
+      "handoff": "handoffs/implementation-T-0001-att-bec61507.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-24T08:00:12.680Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-24T08:02:31.807Z",
+      "handoff": "handoffs/security-review-T-0001-att-224b00f7.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-24T08:01:02.796Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "reason": "A-001 (LLD-000001) is declared open in the approval view with no approval recorded; the QA clearance depends on it. The user approves it with: smsai approve assumption docs/lld/LLD-000001.md#A-001 --hash dab7ee28a66e3a1448951b9fe4866147d4760251cec914fd7287af3b",
+      "started": "2026-12-24T08:02:36.751Z",
+      "status": "blocked"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

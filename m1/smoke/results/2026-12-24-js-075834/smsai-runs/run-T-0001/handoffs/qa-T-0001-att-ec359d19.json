@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "attempt": "att-ec359d19",
+  "inputs": [
+    {
+      "ref": "docs/impl/IMPL-000001.md",
+      "sha256": "52001e64f616296a4b1ee02183d1dee6e3808a3571a77a0323eb134579711c2f"
+    },
+    {
+      "ref": "plan:T-0001",
+      "sha256": "551dfae955b1541fd641cf7b3ad822798cf54ea346133298bb07b05ec97557ba"
+    }
+  ],
+  "changed_paths": [
+    "docs/qa/QA-000001.md"
+  ],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {
+      "summary": "A-001 (LLD-000001) is declared open in the approval view with no approval recorded; the QA clearance depends on it. The user approves it with: smsai approve assumption docs/lld/LLD-000001.md#A-001 --hash dab7ee28a66e3a1448951b9fe4866147d4760251cec914fd7287af3bcec1c048"
+    }
+  ],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 12},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 63, "to": 63},
+    {"type": "file", "path": "docs/security/SEC-000001.md", "from": 61, "to": 61},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 38, "to": 39},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 10, "to": 13}
+  ],
+  "check_runs": ["chk-006", "chk-007"],
+  "produced": [
+    {"kind": "qa-report", "path": "docs/qa/QA-000001.md"}
+  ]
+}

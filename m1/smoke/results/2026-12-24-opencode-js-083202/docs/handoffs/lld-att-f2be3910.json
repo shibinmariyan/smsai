@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "attempt": "att-f2be3910",
+  "inputs": [
+    {"ref": "request:T-0001", "sha256": "c049dc357eafc2cc0d18c411e6f5546b0975e294ea12de1b7a6df65cccb520a1"},
+    {"ref": "plan:T-0001", "sha256": "29706ad6777c4d0eefeb3fc395d6962c07bef36d3b2c4fa914278de742fb60d4"}
+  ],
+  "changed_paths": ["docs/lld/LLD-000001.md"],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "T-0001"},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "AC-1"},
+    {"type": "id", "id": "AC-2"},
+    {"type": "id", "id": "AC-3"},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 1},
+    {"type": "file", "path": "test/index.test.js", "from": 1, "to": 7},
+    {"type": "file", "path": "package.json", "from": 4, "to": 8},
+    {"type": "file", "path": ".smsai/tasks.json", "from": 28, "to": 28},
+    {"type": "file", "path": ".smsai/plans/29706ad6777c4d0eefeb3fc395d6962c07bef36d3b2c4fa914278de742fb60d4.md", "from": 1, "to": 15}
+  ],
+  "check_runs": ["chk-001"],
+  "produced": [{"kind": "lld", "path": "docs/lld/LLD-000001.md"}]
+}

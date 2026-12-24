@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "attempt": "att-224b00f7",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "52001e64f616296a4b1ee02183d1dee6e3808a3571a77a0323eb134579711c2f"}
+  ],
+  "changed_paths": ["docs/security/SEC-000001.md"],
+  "outcome": "pass",
+  "findings": [
+    {"id": "F-1", "summary": "Non-string input to greet is not validated (info; A-001). No exposure in this change; the output is only a string.", "owner": "dev-1", "path": "src/index.js", "line": 2}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 1, "to": 12},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 38, "to": 39},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 10, "to": 13},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 83, "to": 83}
+  ],
+  "check_runs": ["chk-003", "chk-004", "chk-005"],
+  "produced": [{"kind": "security-report", "path": "docs/security/SEC-000001.md"}]
+}
