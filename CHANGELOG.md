@@ -20,6 +20,8 @@ Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
   stop to wait for the Lead to run `smsai next-id`.
 - **`smsai stage start` prints the confirmed check commands** as `check (<kind>): smsai check -- <command>` lines, so
   designs and checks name exactly the commands `smsai check` accepts.
+- **Fix: `smsai approval-view` showed an accepted assumption as still open**, with its accept line, so an agent asked
+  the user to accept it again and stopped. It now shows `[accepted by the user]` and no accept line.
 - **A rejected handoff names the pinned input hash**, so an agent that mistyped one of its 64 characters can copy it.
 - **Lead:** the plan text uses plain characters only (no quotes, `;`, `<`, `>`, `|`, `&`, `$`, backticks or
   backslashes): Claude Code refused some plan lines that held them, even inside the quotes, and a weaker model then

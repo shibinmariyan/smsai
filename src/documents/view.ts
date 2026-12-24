@@ -29,6 +29,8 @@ export interface AssumptionView {
   question?: string;
   ref?: string;
   hash?: string;
+  /** The user accepted this assumption at its current hash (`smsai approve assumption`); the stages built on it may start. */
+  accepted?: boolean;
 }
 
 /** How a caller names and hashes assumptions (the runner owns the hash, `assumptionHash` in src/run/gating.ts). */
@@ -36,6 +38,8 @@ export interface AssumptionNaming {
   /** Project-relative path of the document. */
   relPath: string;
   hash(a: { id: string; text?: string; affects?: string; confirm?: string }): string;
+  /** Whether the user already accepted the assumption at this hash, so the view does not show it as still waiting. */
+  accepted?(ref: string, hash: string): boolean;
 }
 
 /** R61: a "<Name> <version>" claim in the body that no lockfile, manifest or linked documentation backs. Shown as an assumption; not accept-able, the author must source it or declare it. */
@@ -197,6 +201,7 @@ export function approvalView(docPath: string, lastShownBody?: string, naming?: A
           ...raw, status: str("status") || "open",
           ...(str("evidence") ? { evidence: str("evidence") } : {}), ...(str("question") ? { question: str("question") } : {}),
           ...(naming ? { ref: `${naming.relPath}#${raw.id}`, hash: naming.hash(raw) } : {}),
+          ...(naming?.accepted?.(`${naming.relPath}#${raw.id}`, naming.hash(raw)) ? { accepted: true } : {}),
         };
       })
     : [];
@@ -238,10 +243,12 @@ export function renderApprovalView(v: ApprovalView): string {
   if (v.assumptions.length === 0) out.push("  (none declared)");
   for (const c of v.versionClaims) out.push(`  - [undeclared] line ${c.line}: version claim "${c.name} ${c.version}" has no lockfile or documentation source, so it is an assumption: ${c.text}`);
   for (const a of v.assumptions) {
-    out.push(`  - ${a.id} [declared ${a.status}${a.evidence ? `: ${a.evidence}` : ""}${a.question ? `: ${a.question}` : ""}]: ${a.text}`);
+    // An accepted assumption says so and offers no accept line (smoke 2026-12-24-js-075834: QA read "declared open" after
+    // the user had accepted it, and blocked the run asking for the same acceptance again).
+    out.push(`  - ${a.id} [${a.accepted ? "accepted by the user" : `declared ${a.status}`}${a.evidence ? `: ${a.evidence}` : ""}${a.question ? `: ${a.question}` : ""}]: ${a.text}`);
     if (a.affects) out.push(`      affects: ${a.affects}`);
     if (a.confirm) out.push(`      to confirm: ${a.confirm}`);
-    if (a.ref && a.hash) out.push(`      accept: smsai approve assumption ${a.ref} --hash ${a.hash}`);
+    if (a.ref && a.hash && !a.accepted) out.push(`      accept: smsai approve assumption ${a.ref} --hash ${a.hash}`);
   }
   out.push("");
   if (v.diff === null) out.push("Changes since the last version shown: none shown before.");
