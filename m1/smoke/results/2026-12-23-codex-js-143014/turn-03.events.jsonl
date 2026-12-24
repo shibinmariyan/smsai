@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2a34f-5ce6-7983-a3e0-67034eb7c9d5"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 36681 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798036214260-9fbcf7/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"The runner requires the document ID rather than its path. Please run:\n\n```text\nsmsai approve LLD-000001 --hash 29c7af93b62f4111dd338eca7e6a4fea84915fc4893fdc0a437df7c9fde8659e\n```","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":1457411,"cached_input_tokens":1418015,"cache_write_input_tokens":0,"output_tokens":4328,"reasoning_output_tokens":1076}}
+
+Reading additional input from stdin. Close stdin to start the turn.

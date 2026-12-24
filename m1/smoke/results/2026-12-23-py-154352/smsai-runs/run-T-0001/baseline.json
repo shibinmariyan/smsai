@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "pytest"
+  ],
+  "at": "2026-12-23T15:44:20.250Z",
+  "exitCode": 0,
+  "log": "baseline.log",
+  "sandbox": {
+    "level": "sandboxed",
+    "network": false,
+    "tool": "bwrap"
+  },
+  "schema": 1,
+  "status": "passed"
+}

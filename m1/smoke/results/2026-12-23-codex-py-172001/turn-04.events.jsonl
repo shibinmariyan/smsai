@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"01a2a3ea-e3e7-75c0-a3eb-ad1f6addd45c"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 36681 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-py-1798046401963-8bf763/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"The runner requires the document ID rather than its path for approval. I’m correcting the command to use `LLD-000001`.","phase":"commentary"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Please run:\n\n```text\nsmsai approve LLD-000001 --hash 586ae678d4f288c7e15728d8258af9d655531e15a28e15e5f0e2bd09a6a789fe\n```","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":753002,"cached_input_tokens":723926,"cache_write_input_tokens":0,"output_tokens":3556,"reasoning_output_tokens":1085}}
+
+Reading additional input from stdin. Close stdin to start the turn.

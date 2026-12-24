@@ -456,5 +456,6 @@
         0.48
       ]
     }
-  }
+  },
+  "note": "Corrected 2026-12-24: every py run and js/gpt-6.1-sol #10 hit the user's Codex usage limit (the harness did not yet detect it); under the counting rule they are void, not sandbox failures as first reported."
 }

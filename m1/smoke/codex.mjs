@@ -48,7 +48,11 @@ function parse(stdout, stderr) {
   }
   // A command an execpolicy rule forbids leaves only a stderr line (M0); kept for the record.
   for (const l of stderr.split("\n")) if (/rejected|forbidden|blocked/i.test(l)) denied.push(l.trim().slice(0, 300));
-  return { sessionId: events.find((e) => e.type === "thread.started")?.thread_id ?? null, reply: texts.join("\n"), denied, cost: null, isError: events.some((e) => e.type === "error" || e.type === "turn.failed") };
+  // A provider failure (the user's usage limit, a rate limit, an outage) makes the run void, never a failure (counting
+  // rule in tools/pass-rate.mjs). Batch 2026-12-23: 18 Python runs failed on "You've hit your usage limit" and counted.
+  const providerFail = /usage limit|hit your [^\n]{0,30}limit|rate.?limit|overloaded|too many requests|\b(?:429|5\d\d)\b[^\n]{0,40}(?:error|status)|purchase more credits/i;
+  const failure = events.map((e) => (e.type === "turn.failed" ? e.error?.message : e.type === "error" ? e.message : null)).find((m) => m && providerFail.test(m));
+  return { sessionId: events.find((e) => e.type === "thread.started")?.thread_id ?? null, reply: texts.join("\n"), denied, cost: null, isError: events.some((e) => e.type === "error" || e.type === "turn.failed"), hostError: failure ? failure.split("\n")[0].slice(0, 200) : null };
 }
 
 /** The newest step Codex recorded for the fixture (its session files' modification time), for the idle watchdog. */

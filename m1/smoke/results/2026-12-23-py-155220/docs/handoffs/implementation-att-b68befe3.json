@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "attempt": "att-b68befe3",
+  "inputs": [
+    {"ref": "docs/lld/LLD-000001.md", "sha256": "f84157f38437e7596b0200b9b78709071da25d92195ec59fc03c543157b7d384"}
+  ],
+  "changed_paths": [
+    "src/sample_app/__init__.py",
+    "tests/test_hello.py",
+    "docs/impl/IMPL-000001.md",
+    "docs/handoffs/implementation-att-b68befe3.json",
+    "docs/handoffs/implementation-att-b68befe3.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 5, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 1},
+    {"type": "file", "path": "tests/test_hello.py", "from": 8, "to": 12},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000001"}
+  ],
+  "check_runs": ["chk-001"],
+  "produced": [{"kind": "impl-status", "path": "docs/impl/IMPL-000001.md"}]
+}

@@ -1,0 +1,4 @@
+
+Reading additional input from stdin. Close stdin to start the turn.
+2026-12-23T16:58:51.039240Z ERROR codex_core::session: Failed to create session: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: error building bubblewrap command: No such file or directory (os error 2)
+Error: thread/resume: thread/resume failed: error resuming thread: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: error building bubblewrap command: No such file or directory (os error 2) (code -32603)

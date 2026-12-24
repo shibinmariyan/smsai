@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "attempt": "att-ef689317",
+  "inputs": [
+    {
+      "ref": "docs/impl/IMPL-000001.md",
+      "sha256": "bbf0e66eb56c1abd2808fe9a9a297c3839f0a5199b936ebefcecd1d270e37a52"
+    }
+  ],
+  "changed_paths": [
+    "docs/security/SEC-000001.md",
+    "docs/handoffs/security-review-att-ef689317.json",
+    "docs/handoffs/security-review-att-ef689317.md"
+  ],
+  "outcome": "pass",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "file",
+      "path": "docs/impl/IMPL-000001.md",
+      "from": 1,
+      "to": 40
+    },
+    {
+      "type": "file",
+      "path": "docs/lld/LLD-000001.md",
+      "from": 1,
+      "to": 103
+    },
+    {
+      "type": "file",
+      "path": "src/sample_app/__init__.py",
+      "from": 1,
+      "to": 7
+    },
+    {
+      "type": "file",
+      "path": "tests/test_hello.py",
+      "from": 1,
+      "to": 10
+    },
+    {
+      "type": "file",
+      "path": "docs/security/SEC-000001.md",
+      "from": 1,
+      "to": 38
+    }
+  ],
+  "check_runs": [
+    "chk-003",
+    "chk-004"
+  ],
+  "produced": [
+    {
+      "kind": "security-report",
+      "path": "docs/security/SEC-000001.md"
+    }
+  ]
+}

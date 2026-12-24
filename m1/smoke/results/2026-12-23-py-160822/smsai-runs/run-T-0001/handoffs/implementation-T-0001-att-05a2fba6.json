@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-05a2fba6",
+  "inputs": [
+    {"ref": "docs/lld/LLD-000001.md", "sha256": "ac9b6e049f05018d50cf45545e9fbb0ad89b0456e180048b94d1b03c0d359cf4"}
+  ],
+  "changed_paths": [
+    "src/sample_app/__init__.py",
+    "tests/test_hello.py"
+  ],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {"summary": "The produced impl-status needs an IMPL document id allocated by the Lead (smsai next-id IMPL); the developer may not run next-id, so no docs/impl/IMPL-nnnnnn.md exists. The code, tests and check chk-001 are complete."}
+  ],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 28, "to": 32},
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 1, "to": 2},
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 5, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 4, "to": 5},
+    {"type": "file", "path": "tests/test_hello.py", "from": 9, "to": 10}
+  ],
+  "check_runs": ["chk-001"]
+}

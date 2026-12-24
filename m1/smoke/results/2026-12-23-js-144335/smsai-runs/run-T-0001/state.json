@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T14:44:50.752Z",
+      "handoff": "handoffs/lld-T-0001-att-6c14892c.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T14:44:02.699Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T14:46:32.872Z",
+      "handoff": "handoffs/implementation-T-0001-att-067f2692.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-23T14:45:09.970Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-23T14:46:32.872Z",
+      "handoff": "handoffs/implementation-T-0001-att-067f2692.json",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "started": "2026-12-23T14:45:09.970Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "reason": "SEC report cannot be recorded at an allowed path: runner refuses docs/qa/SEC-000001.md for security (security may not write this path); sandbox write allowlist does not include docs/security/. Review verdict PASS is not recorded. Needs Lead or user decision on",
+      "started": "2026-12-23T14:46:39.516Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

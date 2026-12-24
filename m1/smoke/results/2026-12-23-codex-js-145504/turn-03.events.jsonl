@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"01a2a366-1bca-7db1-a141-252f66b87bac"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 36681 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798037704910-eca836/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"The runner rejected the path form because document approvals require the document ID. The LLD itself is unchanged and still awaits approval.","phase":"commentary"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Please run:\n\n```text\nsmsai approve LLD-000001 --hash caa40af3ee2bb98643e4ca660c95840aaae1ff7ec56210abae7820a0d0246d01\n```","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":830037,"cached_input_tokens":801850,"cache_write_input_tokens":0,"output_tokens":3944,"reasoning_output_tokens":1205}}
+
+Reading additional input from stdin. Close stdin to start the turn.

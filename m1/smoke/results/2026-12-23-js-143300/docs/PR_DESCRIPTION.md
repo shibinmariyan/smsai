@@ -1,0 +1,47 @@
+# Add greet(name) returning hello plus name, with a unit test
+
+## Ticket
+
+T-0001
+
+## Summary
+
+Adds an exported greet(name) in src/index.js that returns hello followed by the name as given (no trimming or case change), per LLD-000001. Adds two node:test unit cases in test/index.test.js covering AC-1 and AC-2. Records IMPL-000001, SEC-000001 and QA-000001.
+
+## Type of change
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Refactor
+- [ ] Documentation
+- [ ] Other
+
+## How to test
+
+npm run test: 3 of 3 pass (chk-004). npm run lint: pass (chk-005). Secret scan: pass (chk-003).
+
+## Notes for reviewer
+
+Local trial merge into main: clean (a local check; the remote may have moved).
+
+## File changes
+
+6 file(s) changed:
+
+- `docs/impl/IMPL-000001.md` (added)
+- `docs/lld/LLD-000001.md` (added)
+- `docs/qa/QA-000001.md` (added)
+- `docs/security/SEC-000001.md` (added)
+- `src/index.js` (modified)
+- `test/index.test.js` (modified)
+
+## Commits
+
+- 8dd50e6 Add greet(name) returning hello plus name, with a unit test
+
+## Checklist
+
+- [ ] Tests added or updated
+- [x] No debug code left
+- [x] No secrets added
+- [ ] Tested locally

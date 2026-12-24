@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "attempt": "att-5f992b8c",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "3eeec10a10d60882009563eb9f83442553091ff780eb58642ae20a38f050495c"}
+  ],
+  "changed_paths": [
+    "docs/security/SEC-000001.md",
+    "docs/handoffs/security-review-att-5f992b8c.json",
+    "docs/handoffs/security-review-att-5f992b8c.md"
+  ],
+  "outcome": "pass",
+  "findings": [
+    {"id": "F-1", "summary": "info: IMPL-000001 front matter is not restaged; no secret or personal data in it", "owner": "dev-1", "path": "docs/impl/IMPL-000001.md", "line": 1},
+    {"id": "F-2", "summary": "note, not security: LLD-000001 shows an undeclared assumption marker on line 6 and '(none declared)' while A-001 and A-002 are cited", "owner": "architect", "path": "docs/lld/LLD-000001.md", "line": 6}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 1, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 10},
+    {"type": "file", "path": "docs/impl/IMPL-000001.md", "from": 1, "to": 7},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 63, "to": 67},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 30, "to": 32}
+  ],
+  "check_runs": ["chk-003"],
+  "produced": [{"kind": "security-report", "path": "docs/security/SEC-000001.md"}]
+}

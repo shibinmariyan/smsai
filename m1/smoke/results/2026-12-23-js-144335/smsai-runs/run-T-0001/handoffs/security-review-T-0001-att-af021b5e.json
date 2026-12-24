@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "attempt": "att-af021b5e",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "d15534945da18acf1188e75a9cc7a3657b6e51852df08ca071576c4de210dca3"}
+  ],
+  "changed_paths": [],
+  "outcome": "blocked",
+  "findings": [],
+  "blockers": [
+    {"summary": "SEC report cannot be recorded at an allowed path: runner refuses docs/qa/SEC-000001.md for security (security may not write this path); sandbox write allowlist does not include docs/security/. Review verdict PASS is not recorded. Needs Lead or user decision on the report path."}
+  ],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 3},
+    {"type": "file", "path": "test/index.test.js", "from": 1, "to": 12},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 25, "to": 28},
+    {"type": "file", "path": "docs/impl/IMPL-000001.md", "from": 12, "to": 17}
+  ],
+  "check_runs": ["chk-003"]
+}

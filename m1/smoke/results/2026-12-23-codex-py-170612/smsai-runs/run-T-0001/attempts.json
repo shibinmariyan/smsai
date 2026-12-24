@@ -1,0 +1,131 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "id": "att-7a39c823",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "5aa97b6f56b4763e573446e08051ea23a33e35b25fed208af05dd1834f664ac9"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "4b4a4e858fe754c9eb8cea8afdd9868d84d11ea14e9db643820b344bece052f5"
+        }
+      ],
+      "issued": "2026-12-23T17:07:16.231Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "superseded"
+    },
+    {
+      "agent": "architect",
+      "id": "att-7bfb2afe",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "5aa97b6f56b4763e573446e08051ea23a33e35b25fed208af05dd1834f664ac9"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "4b4a4e858fe754c9eb8cea8afdd9868d84d11ea14e9db643820b344bece052f5"
+        }
+      ],
+      "issued": "2026-12-23T17:11:43.166Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "superseded"
+    },
+    {
+      "agent": "architect",
+      "id": "att-9b35cfaa",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "5aa97b6f56b4763e573446e08051ea23a33e35b25fed208af05dd1834f664ac9"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "4b4a4e858fe754c9eb8cea8afdd9868d84d11ea14e9db643820b344bece052f5"
+        }
+      ],
+      "issued": "2026-12-23T17:14:26.718Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "superseded"
+    },
+    {
+      "agent": "architect",
+      "id": "att-2afefd2f",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "5aa97b6f56b4763e573446e08051ea23a33e35b25fed208af05dd1834f664ac9"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "4b4a4e858fe754c9eb8cea8afdd9868d84d11ea14e9db643820b344bece052f5"
+        }
+      ],
+      "issued": "2026-12-23T17:18:20.606Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "open"
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "283429e01325e2b8ac30d8dec7879900b9771fb5",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-that-returns"
+  },
+  "created": "2026-12-23T17:07:12.557Z",
+  "incompatible": [],
+  "omitted": [],
+  "plan_hash": "4b4a4e858fe754c9eb8cea8afdd9868d84d11ea14e9db643820b344bece052f5",
+  "produced": [],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "facts-confirmed.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run baseline": 1,
+      "run check scripts": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1,
+      "views.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

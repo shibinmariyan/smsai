@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2a3d7-082e-7cd0-b500-1ada7c4d322c"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Loaded only 32768 of 36681 bytes from `/home/<user>/.cache/smsai-probes/smsai-smoke-codex-js-1798045105373-871aec/repo/AGENTS.md` in environment `local` under the 32768-byte project instruction budget. Trim your project instructions to fit the budget. If you need to keep them all, increase `project_doc_max_bytes`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"The task remains blocked until you resolve the four untracked paths. Your AGENTS.md reserves that action for you.\n\nRun:\n\n```sh\ngit stash push --include-untracked -- .buildkite .circleci .claude .cursor\n```\n\nSend me the command’s output so I can continue. No code has changed.","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":306652,"cached_input_tokens":278507,"cache_write_input_tokens":0,"output_tokens":1590,"reasoning_output_tokens":39}}
+
+Reading additional input from stdin. Close stdin to start the turn.

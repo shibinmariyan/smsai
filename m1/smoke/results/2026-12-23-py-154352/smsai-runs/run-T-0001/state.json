@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-23T15:44:57.894Z",
+      "handoff": "handoffs/lld-T-0001-att-7ec3451b.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-23T15:44:22.494Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "No confirmed test, lint or type-check command in .smsai/facts-confirmed.json; smsai check was not run, so no check-run id exists and C1 and C2 have no observed evidence. Lead to confirm the test command (smsai init --confirm) before re-running the stage.",
+      "started": "2026-12-23T15:45:18.907Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001",
+      "reason": "No confirmed test, lint or type-check command in .smsai/facts-confirmed.json; smsai check was not run, so no check-run id exists and C1 and C2 have no observed evidence. Lead to confirm the test command (smsai init --confirm) before re-running the stage.",
+      "started": "2026-12-23T15:45:18.907Z",
+      "status": "blocked"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}
