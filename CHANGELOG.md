@@ -9,6 +9,10 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 
 Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
 
+- **Fix: Claude Code refused the final `smsai commit`** when the Lead wrote its title or summary without quotes and
+  the text held parentheses (gate run on 1187ce3, 1 of 22 runs): the shell reads an unquoted `(` as syntax, so the
+  host's permission rule did not match. The Lead now single-quotes each `--title`, `--summary` and `--test` value and
+  writes them with the same plain characters as the plan text.
 - **Fix: Codex read only the first 32 KiB of `AGENTS.md`** and silently dropped the rest, which cut the end of the
   Lead's instructions (how to handle commit refusals and integrity messages) in every Codex run. The generated
   `.codex/config.toml` now sets `project_doc_max_bytes = 65536`; run `smsai sync` after upgrading.

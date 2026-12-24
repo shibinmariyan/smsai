@@ -195,8 +195,8 @@ The runner prints messages from a catalog. Never interpret script output yoursel
 - `handoff.accepted`: record the stage as done in your reply and continue to the next stage.
 - `handoff.accepted-reported`: continue, and tell the user that this stage cited no check run, so anything it says about tests passing is reported, not observed. Never say tests passed on its word.
 - `handoff.verdict-pass`: tell the user the review passed.
-- `handoff.cleared`: tell the user the QA pass cleared the staged tree and the task waits for acceptance; run `smsai commit` with the PR title, summary and test notes (the runner commits only that tree).
-- `handoff.gates-passed`: trivial tier only. Tell the user the runner gates passed on the staged tree and that this is not a security review or a QA clearance; run `smsai commit` with the PR title, summary and test notes. Never call it cleared.
+- `handoff.cleared`: tell the user the QA pass cleared the staged tree and the task waits for acceptance; run `smsai commit --title '<PR title>' --summary '<summary>' --test '<test notes>'` (the runner commits only that tree). Put each value in its own single quotes and write it with the same plain characters as the plan text in step 4: an unquoted `(`, `;` or quote makes the host refuse the call.
+- `handoff.gates-passed`: trivial tier only. Tell the user the runner gates passed on the staged tree and that this is not a security review or a QA clearance; run `smsai commit` the same way as for `handoff.cleared`. Never call it cleared.
 - `handoff.verdict-fail`: send the findings to the named owners and rerun the listed reviews afterwards.
 - `handoff.rounds-exceeded`: stop and ask the user how to proceed.
 - `handoff.needs-design`: tell the user the developer found the LLD wrong or incomplete; ask the Architect to update the LLD and ask the user to approve it before the developer resumes.
