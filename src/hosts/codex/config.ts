@@ -16,7 +16,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { PROTECTED_AREAS } from "../../policy/core-protections.ts";
+import { isSandboxPlaceholder, PROTECTED_AREAS } from "../../policy/core-protections.ts";
 import { HOME_SECRETS, SECRET_FILES, type PathPolicy } from "../claude-code/settings.ts";
 import { MACHINE_TOKENS } from "../../setup/machine.ts";
 
@@ -42,7 +42,9 @@ export function codexAuthPath(env: NodeJS.ProcessEnv = process.env): string {
 
 /** `Exists` on this machine for a project folder. */
 export function existsOn(projectDir: string, home: string = homedir()): Exists {
-  return (r) => existsSync(r === "~" ? home : r.startsWith("~/") ? join(home, r.slice(2)) : join(projectDir, r));
+  // An empty file Codex left as a mount point is not the path: counting it would move the profile below it (`.github`
+  // becomes `.github/workflows` under a file) and make every later render differ from the written config.
+  return (r) => (r === "~" || r.startsWith("~/") ? existsSync(r === "~" ? home : join(home, r.slice(2))) : existsSync(join(projectDir, r)) && !isSandboxPlaceholder(projectDir, r));
 }
 
 const parentOf = (p: string): string => p.split("/").slice(0, -1).join("/");

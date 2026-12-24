@@ -15,6 +15,8 @@ Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
 - **Fix: a run could not start on Codex** because Codex's sandbox leaves an empty file at each protected path that does
   not exist yet (`.circleci`, `.buildkite`, `.cursor`, ...), and the run start counted them as untracked work. Empty,
   untracked files exactly at a protected path are now ignored; anything with content, or anywhere else, still counts.
+  The same placeholders no longer change the generated Codex config, which had made the up-to-date check stop runs
+  (`.github` turned into `.github/workflows` under a file).
 - **`smsai stage start` reserves the document id** for the stages that write one document (implementation: IMPL,
   security review: SEC, QA: QA) and prints it as a `document id` line; a retry keeps the same id. Developers no longer
   stop to wait for the Lead to run `smsai next-id`.

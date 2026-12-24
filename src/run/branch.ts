@@ -3,13 +3,13 @@
 // working tree. It never fetches (that needs the user's credentials): a local base behind its remote-tracking
 // branch stops the start and asks the user to fetch. A run that starts with HEAD already on its branch does nothing.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { appendEvent } from "../core/audit-log.ts";
 import { createBranch, currentBranch, GitError, remoteAhead, statusPorcelain, tryRevParse } from "../git/git.ts";
 import type { RunBranch } from "./attempts.ts";
 import type { Runtime } from "./context.ts";
-import { PROTECTED_AREAS } from "../policy/core-protections.ts";
+import { isSandboxPlaceholder } from "../policy/core-protections.ts";
 import { branchProblems } from "../policy/kinds.ts";
 import { msg } from "./messages.ts";
 import type { Task } from "./tasks.ts";
@@ -79,24 +79,6 @@ export function branchNameFor(pattern: string, task: string, request: string): {
 }
 
 const first = (list: string[], n = 3): string => (list.length > n ? `${list.slice(0, n).join(", ")} and ${list.length - n} more` : list.join(", "));
-
-/**
- * An empty file a host's sandbox left as a mount point: Codex mounts every protected path read-only, and for a path
- * that does not exist yet (`.circleci`, `.claude`, or `.github` above `.github/workflows`) it creates an empty file
- * to mount over (smoke 2026-12-23-codex-js-165825: run start refused `.buildkite`, `.circleci`, `.claude`, `.cursor`).
- * Only an untracked, empty, regular file exactly at a protected path or a folder above one is ignored, so anything
- * with content, a link, or any other path still makes the tree dirty.
- */
-export function isSandboxPlaceholder(repo: string, path: string): boolean {
-  const at = path.replace(/\/+$/, "");
-  if (!PROTECTED_AREAS.some((a) => a.path === at || a.path.startsWith(`${at}/`))) return false;
-  try {
-    const st = lstatSync(join(repo, at));
-    return st.isFile() && st.size === 0;
-  } catch {
-    return false;
-  }
-}
 
 /** Create the task branch, or find HEAD already on it. A refusal starts nothing. */
 export function ensureTaskBranch(rt: Runtime, task: Task, run: string): { ok: true; branch: RunBranch } | Refusal {
