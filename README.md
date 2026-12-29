@@ -235,6 +235,11 @@ Lead proposes a plan and a tier. Then you:
   to agents until you replace the value or mark it a false positive. You see the file and line, never the value.
 - A run does not start while production credentials or database URLs are in the environment.
 
+## Support and security
+
+The 1.x line gets security fixes for one year from the day 1.0.0 is released. Report a vulnerability privately
+through the repository's Security tab; [SECURITY.md](SECURITY.md) has the terms and what counts.
+
 ## Licence
 
 [Apache-2.0](LICENSE).
