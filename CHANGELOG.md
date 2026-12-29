@@ -5,7 +5,7 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
-## Unreleased
+## 1.0.0-beta.9 (2026-12-29)
 
 Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).
 
