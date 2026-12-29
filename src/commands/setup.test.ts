@@ -11,6 +11,8 @@ test("setup, doctor clean, uninstall leaves the tree byte-identical (R23, R53)",
   assert.equal(s.code, 0, s.out + s.err);
   assert.ok(existsSync(join(fx.dir, ".smsai", "generated.lock")));
   assert.match(readFileSync(join(fx.dir, "CLAUDE.md"), "utf8"), /@\.smsai\/agents\/lead\.md/);
+  // the document templates agents copy, each starting with its front matter
+  for (const t of ["BRD", "TDD", "LLD", "TS", "IMPL", "QA", "SEC", "BUG"]) assert.match(readFileSync(join(fx.dir, ".smsai", "templates", `${t}.md`), "utf8"), /^---json\n\{/, t);
   const d = await fx.cli("doctor");
   assert.equal(d.code, 0, d.out + d.err);
   assert.match(d.out, /doctor: ok/);

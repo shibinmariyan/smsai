@@ -31,7 +31,7 @@ import { activeRun } from "./run.ts";
 import { renderEstimateLines } from "../usage/index.ts";
 import { tierEstimates } from "./usage.ts";
 import {
-  checkSandboxOf, docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
+  approvalStore, checkSandboxOf, docsDirOf, factsConfirmed, parse, planPath, PLANS_DIR, print, projectDirOf, recordShown, refusal, requireArg, runnerContext, secretSupport, sha256, smsaiHome, UsageError,
   type Handler, type Io,
   packageVersion,
 } from "./common.ts";
@@ -197,7 +197,7 @@ export const approvalViewCmd: Handler = (args, io) => {
   if (!existsSync(path)) return print(io, values.json, refusal("view.unknown", `There is no document ${first}.`));
   const out = withLock(smsaiDir, { command: "smsai approval-view" }, () => {
     const relPath = relative(project, path).split("\\").join("/");
-    const view = approvalView(path, doc ? lastShownBody(smsaiDir, doc.id) : undefined, { relPath, hash: assumptionHash }, project);
+    const view = approvalView(path, doc ? lastShownBody(smsaiDir, doc.id) : undefined, { relPath, hash: assumptionHash, accepted: (ref, sha256) => approvalStore(io, project).isApproved({ subject: "assumption", ref, sha256, task: "" }) }, project); // the store matches subject, ref and hash
     recordView(smsaiDir, view, now.toISOString());
     // Each assumption shown is recorded at its hash, so the user's acceptance counts only for what was on screen (R45).
     for (const a of view.assumptions) if (a.ref && a.hash) recordShown(io, project, { subject: "assumption", ref: a.ref, sha256: a.hash }, now);

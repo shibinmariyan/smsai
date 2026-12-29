@@ -29,7 +29,7 @@ The TDD is the approved design of a request: components, feature mapping, decisi
 ## Procedure
 1. Read the BRD requirements and criteria; every one must be mapped by the end.
 2. Write sections in order: Scope, Components data flow and integration points, Feature mapping, Cross-cutting areas, Decisions, New settings, Implementation tasks, Risks, Open questions.
-3. Ground every claim about code or a library in a source (path:line or a document id). Otherwise mark it [ASSUMPTION] or [UNKNOWN]; do not guess.
+3. Ground every claim about code or a library in a source (path:line or a document id). Otherwise mark it [ASSUMPTION] or [UNKNOWN]; do not guess. Declare each assumption the design rests on in the front matter as `assumptions`, a list of objects: `{"id": "A-001", "text": "what is assumed", "affects": "what is wrong if it does not hold", "confirm": "how to confirm it"}`, and mark the claim in the body `[ASSUMPTION A-001]`. The next stage waits until each one is confirmed (`"status": "confirmed", "evidence": "<path:line or check-run id>"`), answered (`"status": "answered", "question": "<question id>"`) or accepted by the user in the approval view.
 4. Record each decision in the table: options, choice, rationale, the requirement it serves. State the trade-off, not only the choice.
 5. List new settings by name and purpose only; never a value.
 6. Split work into tasks with an owner (Developer 1, Developer 2 or the Infra Engineer), files or areas, and whether it is independent of the others.

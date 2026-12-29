@@ -346,7 +346,10 @@ test("smsai add: an agent stages its own files through the runner, inside its st
   const none = await fx.cli("add", "docs/lld/LLD-000001.md");
   assert.equal(none.code, 1);
   assert.match(none.out, /none is open/);
-  must(await fx.cli("stage", "start", "lld"));
+  // stage start names the confirmed check commands exactly as smsai check accepts them; an LLD stage reserves no id
+  const started = must(await fx.cli("stage", "start", "lld"));
+  assert.match(started, /\n {2}check \(test\): smsai check -- \S/);
+  assert.doesNotMatch(started, /document id:/);
   fx.write("docs/lld/LLD-000001.md", LLD("LLD-000001"));
   fx.write("src/index.js", GOOD);
   fx.write("docs/handoffs/lld-x.json", "{}\n");

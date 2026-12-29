@@ -234,8 +234,13 @@ export function approvalStore(io: Io, projectDir: string): ApprovalStore {
 
 const KNOWN_ID = /\b(?:BR-[A-Z][A-Z0-9]*-\d{3,}(?:\.AC\d+)?|FEAT-\d+|Q-\d{3,}|(?:BRD|TDD|LLD|TS|IMPL|QA|SEC|BUG)-\d{6})\b/g;
 
-/** An id is known when a document carries it (as its own id or in its text) or the open-questions register lists it. Read once, on first use. */
-function knownIdFn(projectDir: string): (id: string) => boolean {
+/**
+ * An id is known when a document carries it (as its own id or in its text), a document declares it in its front matter
+ * (a criterion it `covers`, such as `AC-1` on the small tier, or an assumption id `A-001`), or the open-questions
+ * register lists it. Read once, on first use. (Gate runs 2026-12-23/24: 45 of 71 had a handoff rejected for citing a
+ * criterion or assumption id the LLD itself declared.)
+ */
+export function knownIdFn(projectDir: string): (id: string) => boolean {
   let ids: Set<string> | null = null;
   return (id) => {
     if (!ids) {
@@ -243,6 +248,10 @@ function knownIdFn(projectDir: string): (id: string) => boolean {
       const docsDir = docsDirOf(projectDir);
       for (const d of loadDocuments(docsDir).docs) {
         ids.add(d.id);
+        const covers = d.meta["covers"];
+        if (Array.isArray(covers)) for (const c of covers) if (typeof c === "string" && /^[A-Za-z][\w.-]{0,40}$/.test(c)) ids.add(c);
+        const assumptions = d.meta["assumptions"];
+        if (Array.isArray(assumptions)) for (const a of assumptions) if (a && typeof a === "object" && typeof (a as { id?: unknown }).id === "string" && /^A-\d{3,}$/.test((a as { id: string }).id)) ids.add((a as { id: string }).id);
         for (const m of d.body.matchAll(KNOWN_ID)) {
           ids.add(m[0]);
           ids.add(m[0].replace(/\.AC\d+$/, ""));

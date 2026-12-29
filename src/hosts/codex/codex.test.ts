@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { fixture, SAMPLE_PROJECT } from "../../commands/fixture.ts";
 import { must } from "../../commands/g2-support.ts";
 import { MACHINE_TOKENS, unrenderMachine, machineVars } from "../../setup/machine.ts";
-import { profileEntries } from "./config.ts";
+import { codexConfigToml, CODEX_PROJECT_DOC_MAX_BYTES, existsOn, profileEntries } from "./config.ts";
 import { runStartRefusal } from "../../commands/prerun.ts";
 import { projectTrusted } from "./settings-check.ts";
 import { readCodexUsage } from "./usage.ts";
@@ -137,5 +138,31 @@ test("usage: sessions of this project only, sub-agents grouped under their root,
   } finally {
     rmSync(home, { recursive: true, force: true });
     rmSync(proj, { recursive: true, force: true });
+  }
+});
+
+test("the AGENTS.md budget in Codex's config leaves room for the Lead's card and the project's own instructions", () => {
+  const toml = codexConfigToml({ pathPolicy: { protected: [], forbidden: [] } as never });
+  assert.match(toml, new RegExp(`^project_doc_max_bytes = ${CODEX_PROJECT_DOC_MAX_BYTES}$`, "m"));
+  const lead = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../templates/agents/lead.md"), "utf8");
+  // the card must stay well inside the budget: at most three quarters of it, so a project's own AGENTS.md fits too
+  assert.ok(Buffer.byteLength(lead) <= CODEX_PROJECT_DOC_MAX_BYTES * 0.75, `lead.md is ${Buffer.byteLength(lead)} bytes`);
+});
+
+test("an empty file Codex left at a protected path counts as missing, so the profile and the up-to-date check do not move", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "smsai-codex-ph-")));
+  try {
+    const pp = { protected: [], forbidden: [], readDenied: [] } as never;
+    const reads = (): string[] => profileEntries(pp, existsOn(dir)).filter(([, a]) => a === "read").map(([p]) => p.replace(/^[^/]*\//, "")).filter((p) => p.startsWith(".github") || p.startsWith(".circleci"));
+    const before = reads();
+    assert.deepEqual(before, [".github", ".circleci"]);
+    writeFileSync(join(dir, ".github"), ""); // the placeholders a sandboxed command leaves behind
+    writeFileSync(join(dir, ".circleci"), "");
+    assert.deepEqual(reads(), before);
+    rmSync(join(dir, ".github"));
+    mkdirSync(join(dir, ".github")); // a real folder: its protected children are named, as before
+    assert.ok(reads().includes(".github/workflows"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

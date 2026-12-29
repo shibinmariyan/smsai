@@ -88,3 +88,11 @@ test("S6: cardSkillNames reads only the Skills section", () => {
 test("S6: PLANNED_SKILLS lists no skill that already ships", () => {
   for (const n of PLANNED_SKILLS) assert.equal(existsSync(join(ROOT, "templates", "skills", n)), false, `${n} ships now; remove it from PLANNED_SKILLS`);
 });
+
+test("the Lead single-quotes every smsai commit value (gate 2026-12-24-js-092729: unquoted parentheses were refused)", () => {
+  const lead = readFileSync(join(ROOT, "templates", "agents", "lead.md"), "utf8");
+  assert.match(lead, /smsai commit --title '<PR title>' --summary '<summary>' --test '<test notes>'/);
+  for (const line of lead.split("\n").filter((l) => l.includes("run `smsai commit"))) {
+    assert.match(line, /--title '|the same way as for `handoff\.cleared`/, line);
+  }
+});

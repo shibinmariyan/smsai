@@ -3,6 +3,9 @@
 // Each list holds sample commands or paths: an allow entry is refused when its glob
 // could match any sample, so `git *` is caught by the sample `git push origin main`.
 
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+
 export type Protection = "P1" | "P2" | "P3" | "P4" | "P5" | "P6";
 
 export interface ProtectedCommand {
@@ -116,3 +119,21 @@ export const SECRET_EXTENSIONS = new Set(["pem", "key", "crt", "p12", "pfx", "jk
 
 /** P1 templates agents may write: placeholders only, checked by the secret scan. */
 export const TEMPLATE_PATH = /(^|\/)(\.env\.(example|sample|template|dist)|[^/]+\.(example|sample)(\.[^/]+)?)$/;
+
+/**
+ * An empty file a host's sandbox left as a mount point: Codex mounts every protected path read-only, and for a path
+ * that does not exist yet (`.circleci`, `.claude`, or `.github` above `.github/workflows`) it creates an empty file
+ * to mount over (smoke 2026-12-23-codex-js-165825: run start refused `.buildkite`, `.circleci`, `.claude`, `.cursor`).
+ * Only an untracked, empty, regular file exactly at a protected path or a folder above one is ignored, so anything
+ * with content, a link, or any other path still makes the tree dirty.
+ */
+export function isSandboxPlaceholder(repo: string, path: string): boolean {
+  const at = path.replace(/\/+$/, "");
+  if (!PROTECTED_AREAS.some((a) => a.path === at || a.path.startsWith(`${at}/`))) return false;
+  try {
+    const st = lstatSync(join(repo, at));
+    return st.isFile() && st.size === 0;
+  } catch {
+    return false;
+  }
+}

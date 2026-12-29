@@ -9,6 +9,7 @@ import { appendEvent } from "../core/audit-log.ts";
 import { createBranch, currentBranch, GitError, remoteAhead, statusPorcelain, tryRevParse } from "../git/git.ts";
 import type { RunBranch } from "./attempts.ts";
 import type { Runtime } from "./context.ts";
+import { isSandboxPlaceholder } from "../policy/core-protections.ts";
 import { branchProblems } from "../policy/kinds.ts";
 import { msg } from "./messages.ts";
 import type { Task } from "./tasks.ts";
@@ -99,7 +100,7 @@ export function ensureTaskBranch(rt: Runtime, task: Task, run: string): { ok: tr
     }
     if (!baseSha) return refuse(msg("run.refused.branch", { detail: `the base branch ${base} does not exist locally` }));
 
-    const dirty = statusPorcelain(repo).filter((e) => !e.path.startsWith(".smsai/"));
+    const dirty = statusPorcelain(repo).filter((e) => !e.path.startsWith(".smsai/") && !(e.untracked && isSandboxPlaceholder(repo, e.path)));
     if (dirty.length > 0) {
       const tracked = dirty.filter((e) => !e.untracked).map((e) => e.path);
       const untracked = dirty.filter((e) => e.untracked).map((e) => e.path);
@@ -113,7 +114,7 @@ export function ensureTaskBranch(rt: Runtime, task: Task, run: string): { ok: tr
 
     const hooks = mkdtempSync(join(rt.smsaiDir, "hooks-"));
     try {
-      const sha0 = createBranch(repo, name, base, hooks, { ignoreDirty: (p) => p.startsWith(".smsai/") });
+      const sha0 = createBranch(repo, name, base, hooks, { ignoreDirty: (p) => p.startsWith(".smsai/") || isSandboxPlaceholder(repo, p) });
       appendEvent(rt.smsaiDir, rt.lock, { event: "branch.create", run, task: task.id, outcome: "created", detail: { branch: name, base, sha: sha0.slice(0, 12) } }, rt.now);
       return { ok: true, branch: { name, base, base_sha: sha0, created: true } };
     } finally {

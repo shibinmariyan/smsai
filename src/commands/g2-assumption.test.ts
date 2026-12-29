@@ -42,6 +42,11 @@ test("an open assumption blocks the next stage; the view lists it with its hash;
   assert.equal((await fx.cli("approve", "assumption", `../x.md#A-001`, "--hash", h(A1))).code, 2);
 
   assert.match(must(await fx.cli("approve", "assumption", `${PATH}#A-001`, "--hash", h(A1))), /Accepted assumption A-001 of docs\/lld\/LLD-000001\.md/);
+  // the view shows an accepted assumption as accepted, with no accept line; the other one still waits
+  const after = must(await fx.cli("approval-view", "LLD-000001"));
+  assert.match(after, /A-001 \[accepted by the user\]: the greeting table already has a lang column/);
+  assert.doesNotMatch(after, new RegExp(`accept: smsai approve assumption ${PATH}#A-001 `));
+  assert.match(after, new RegExp(`accept: smsai approve assumption ${PATH}#A-002 --hash ${h(A2)}`));
   const one = await fx.cli("stage", "start", "implementation");
   assert.equal(one.code, 1);
   assert.match(one.out, /1 assumption\(s\) in its inputs are still open/);

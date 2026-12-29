@@ -43,10 +43,14 @@ export interface SetupResult { plan: Plan; applied: boolean; lock: GeneratedLock
 
 const TEMPLATES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "templates");
 
-/** Default `.smsai/` files from `templates/config/*.json` and (when present) `templates/agents/*.md`. */
+/**
+ * Default `.smsai/` files from `templates/config/*.json` and (when present) `templates/agents/*.md` and the document
+ * templates `templates/docs/*.md`, which agents copy so every document starts with valid front matter (smoke
+ * 2026-12-23/24: 61 of 71 runs had a document rejected for a missing `---json` line).
+ */
 export function defaultSeed(templates: string = TEMPLATES): Record<string, string> {
   const seed: Record<string, string> = {};
-  for (const [dir, dest] of [["config", ".smsai"], ["agents", ".smsai/agents"]] as const) {
+  for (const [dir, dest] of [["config", ".smsai"], ["agents", ".smsai/agents"], ["docs", ".smsai/templates"]] as const) {
     const d = join(templates, dir);
     if (!existsSync(d)) continue;
     for (const f of readdirSync(d).sort()) {
