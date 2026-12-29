@@ -100,7 +100,7 @@ table below.
 | Host | Enforcement | Verified so far |
 |---|---|---|
 | Claude Code | enforced: permission rules, sandbox, the runner outside the sandbox | probes and real-model smoke runs |
-| OpenCode | partly enforced: per-agent rules, but no sandbox for what an allowed command does | probes; real-model smoke passed on the JS sample (Python pending) |
+| OpenCode | partly enforced: per-agent rules, but no sandbox for what an allowed command does | probes; real-model smoke runs on 2026-12-22 and 2026-12-24 (OpenCode 1.18.34, its free model `big-pickle`): 3 of 4 passed (JS 2 of 2, Python 1 of 2). Not part of the 1.0.0 pass-rate gate |
 | Codex | partly enforced: a sandbox profile for the whole session (a role cannot narrow it); per-agent write paths checked by the runner | probes; real-model smoke passed on the JS and Python samples (Codex 0.179) |
 | GitHub Copilot CLI (preview, planned for 1.1) | enforced once your user settings hold SMSAI's sandbox policy: hook rules per agent, sandbox | probes; adapter loads in Copilot 1.0.124; not yet run end to end with a model. `setup` adds it only with `--preview-host copilot` |
 | Cursor, Gemini CLI, Antigravity | planned for later 1.x releases | — |
@@ -220,7 +220,7 @@ Lead proposes a plan and a tier. Then you:
 - Agents write only the paths their stage allows. `.smsai/`, git internals, CI files and host settings are never
   writable.
 - Check commands (tests, linters) are the ones you confirmed at `init --confirm`. They run with a cleared environment,
-  and on Linux inside the runner's own sandbox, with no network unless you allowed it for that command.
+  and on Linux and macOS inside the runner's own sandbox, with no network unless you allowed it for that command.
 - Every decision is recorded with a hash of what you saw. `smsai log --verify` checks the record chain.
 
 ## Secrets and templates
