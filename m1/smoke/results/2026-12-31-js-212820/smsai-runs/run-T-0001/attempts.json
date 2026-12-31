@@ -1,0 +1,168 @@
+{
+  "attempts": [
+    {
+      "agent": "architect",
+      "handoff": "handoffs/lld-T-0001-att-5e2ec4ff.json",
+      "id": "att-5e2ec4ff",
+      "inputs": [
+        {
+          "kind": "request",
+          "name": "tdd|request",
+          "ref": "request:T-0001",
+          "sha256": "113aa59d0e40cd621cc95cfc38b6673bed8e8879261b54ac8fb696803935fb7e"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "dddf36ab7f9530f865ad38e95469ad3c153956a59c5d5c140a63ba0eb27d2971"
+        }
+      ],
+      "issued": "2026-12-31T21:28:55.411Z",
+      "item": 1,
+      "stage": "lld",
+      "status": "used"
+    },
+    {
+      "agent": "dev-1",
+      "handoff": "handoffs/implementation-T-0001-att-b62849da.json",
+      "id": "att-b62849da",
+      "ids": {
+        "impl-status": "IMPL-000001"
+      },
+      "inputs": [
+        {
+          "kind": "lld",
+          "name": "lld|request",
+          "ref": "docs/lld/LLD-000001.md",
+          "sha256": "dcc01958146e78514327a0b125d05aff1aa96459528a332476c88cf68603108b"
+        }
+      ],
+      "issued": "2026-12-31T21:30:08.896Z",
+      "item": 2,
+      "stage": "implementation",
+      "status": "used",
+      "task_row": 3
+    },
+    {
+      "agent": "security",
+      "handoff": "handoffs/security-review-T-0001-att-b1ac06bf.json",
+      "id": "att-b1ac06bf",
+      "ids": {
+        "security-report": "SEC-000001"
+      },
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "43f10069fdfd40d7bf9fce97cc2384159d95e1dd4e36863f01a2c7e848325a2b"
+        }
+      ],
+      "issued": "2026-12-31T21:30:59.918Z",
+      "item": 4,
+      "stage": "security-review",
+      "status": "used"
+    },
+    {
+      "agent": "qa",
+      "handoff": "handoffs/qa-T-0001-att-bdec88e2.json",
+      "id": "att-bdec88e2",
+      "ids": {
+        "qa-report": "QA-000001"
+      },
+      "inputs": [
+        {
+          "kind": "impl-status",
+          "name": "impl-status",
+          "ref": "docs/impl/IMPL-000001.md",
+          "sha256": "43f10069fdfd40d7bf9fce97cc2384159d95e1dd4e36863f01a2c7e848325a2b"
+        },
+        {
+          "kind": "plan",
+          "name": "plan",
+          "ref": "plan:T-0001",
+          "sha256": "dddf36ab7f9530f865ad38e95469ad3c153956a59c5d5c140a63ba0eb27d2971"
+        }
+      ],
+      "issued": "2026-12-31T21:32:03.748Z",
+      "item": 5,
+      "stage": "qa",
+      "status": "used"
+    }
+  ],
+  "branch": {
+    "base": "main",
+    "base_sha": "2db4a9d64a365bc38802a73093560049cd8ff62e",
+    "created": true,
+    "name": "smsai/T-0001-add-a-greet-name-function-that-returns"
+  },
+  "created": "2026-12-31T21:28:52.817Z",
+  "incompatible": [],
+  "omitted": [],
+  "personal_data": [],
+  "plan_hash": "dddf36ab7f9530f865ad38e95469ad3c153956a59c5d5c140a63ba0eb27d2971",
+  "produced": [
+    {
+      "attempt": "att-5e2ec4ff",
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md",
+      "sha256": "dcc01958146e78514327a0b125d05aff1aa96459528a332476c88cf68603108b",
+      "stage": "lld"
+    },
+    {
+      "attempt": "att-b62849da",
+      "kind": "impl-status",
+      "path": "docs/impl/IMPL-000001.md",
+      "sha256": "43f10069fdfd40d7bf9fce97cc2384159d95e1dd4e36863f01a2c7e848325a2b",
+      "stage": "implementation"
+    },
+    {
+      "attempt": "att-b1ac06bf",
+      "kind": "security-report",
+      "path": "docs/security/SEC-000001.md",
+      "sha256": "1730f49883f4413bbb4287b77ab9d5f3e736edafb608c527f45060f3151393a3",
+      "stage": "security-review"
+    },
+    {
+      "attempt": "att-bdec88e2",
+      "kind": "qa-report",
+      "path": "docs/qa/QA-000001.md",
+      "sha256": "de998a25d15de4b1f4fceb5a0f8afee956dd0852c3d26258bbf5c8c5ece1c3cc",
+      "stage": "qa"
+    }
+  ],
+  "profile": {
+    "areas": [],
+    "database": false,
+    "facts_stale": false,
+    "schema_changes": false
+  },
+  "routes": [],
+  "run": "run-T-0001",
+  "schema": 1,
+  "security_tree": {
+    "at": "2026-12-31T21:31:56.878Z",
+    "attempt": "att-b1ac06bf",
+    "tree_hash": "218c7cf5cb8229cf7081f284ff935afac839c9afdd4ce2dd5df8a6f7a3a7044c"
+  },
+  "started_with": {
+    "schemas": {
+      "bugs.json": 1,
+      "facts-confirmed.json": 1,
+      "generated.lock": 1,
+      "governance.json": 1,
+      "run baseline": 1,
+      "run check scripts": 1,
+      "run ledger": 1,
+      "run state": 1,
+      "smsai.json": 1,
+      "tasks.json": 1,
+      "views.json": 1
+    },
+    "smsai_version": "0.0.0"
+  },
+  "task": "T-0001",
+  "tier": "small",
+  "user_skills": []
+}

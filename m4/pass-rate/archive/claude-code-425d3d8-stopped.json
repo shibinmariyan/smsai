@@ -1,0 +1,56 @@
+{
+  "host": "claude-code",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "haiku",
+      "sonnet"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-31T21:23:50.764Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.16; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-212351",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-212351"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-31T21:28:20.041Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.75; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-212820",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-212820"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/haiku": {
+        "pass": 1,
+        "n": 2,
+        "wilson95": [
+          0.095,
+          0.905
+        ]
+      }
+    },
+    "total": {
+      "pass": 1,
+      "n": 2,
+      "wilson95": [
+        0.095,
+        0.905
+      ]
+    }
+  }
+}

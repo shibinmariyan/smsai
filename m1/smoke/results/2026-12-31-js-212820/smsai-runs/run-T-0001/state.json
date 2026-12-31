@@ -1,0 +1,57 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2026-12-31T21:29:49.083Z",
+      "handoff": "handoffs/lld-T-0001-att-5e2ec4ff.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2026-12-31T21:28:55.411Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-31T21:30:55.047Z",
+      "handoff": "handoffs/implementation-T-0001-att-b62849da.json",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2026-12-31T21:30:08.896Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "finished": "2026-12-31T21:30:55.047Z",
+      "handoff": "handoffs/implementation-T-0001-att-b62849da.json",
+      "kind": "task",
+      "n": 3,
+      "name": "Add greet(name) with a unit test",
+      "started": "2026-12-31T21:30:08.896Z",
+      "status": "done"
+    },
+    {
+      "agent": "security",
+      "finished": "2026-12-31T21:31:56.878Z",
+      "handoff": "handoffs/security-review-T-0001-att-b1ac06bf.json",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "started": "2026-12-31T21:30:59.918Z",
+      "status": "done",
+      "verdict": "pass"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "reason": "Criterion id for the request is open (Q-001); the traceability gate cannot pass, so the QA clearance is withheld",
+      "started": "2026-12-31T21:32:03.748Z",
+      "status": "blocked"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

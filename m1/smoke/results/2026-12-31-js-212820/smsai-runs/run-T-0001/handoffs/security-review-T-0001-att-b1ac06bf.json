@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "attempt": "att-b1ac06bf",
+  "inputs": [
+    {
+      "ref": "docs/impl/IMPL-000001.md",
+      "sha256": "43f10069fdfd40d7bf9fce97cc2384159d95e1dd4e36863f01a2c7e848325a2b"
+    }
+  ],
+  "changed_paths": [
+    "docs/security/SEC-000001.md"
+  ],
+  "outcome": "pass",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/greet.js", "from": 1, "to": 1},
+    {"type": "file", "path": "test/greet.test.js", "from": 5, "to": 7},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 1},
+    {"type": "file", "path": "package.json", "from": 4, "to": 8},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000001"},
+    {"type": "id", "id": "Q-001"},
+    {"type": "id", "id": "Q-002"}
+  ],
+  "check_runs": ["chk-003", "chk-004", "chk-005"],
+  "produced": [
+    {"kind": "security-report", "path": "docs/security/SEC-000001.md"}
+  ]
+}
