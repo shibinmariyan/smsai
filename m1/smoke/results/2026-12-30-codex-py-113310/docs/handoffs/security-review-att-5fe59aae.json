@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "attempt": "att-5fe59aae",
+  "inputs": [
+    {
+      "ref": "request:T-0001",
+      "sha256": "d6ebcbdbc990b6a9af423874dd6d9f76c77e4ccd5689ee38a95be26c8543b245"
+    },
+    {
+      "ref": "lld:LLD-000001",
+      "sha256": "858b97456be7d66c93da52d593caac15fdb83a8c1a32ee829120530366b37901"
+    },
+    {
+      "ref": "implementation:IMPL-000001",
+      "sha256": "6d1e707d49470204e6811fbb4cb7dd9abee4a6fc3bc438d53725a6e54f7defde"
+    }
+  ],
+  "changed_paths": [
+    "docs/security/SEC-000001.md",
+    "docs/handoffs/security-review-att-5fe59aae.json",
+    "docs/handoffs/security-review-att-5fe59aae.md"
+  ],
+  "outcome": "pass",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "file",
+      "path": "docs/impl/IMPL-000001.md",
+      "from": 1,
+      "to": 34
+    },
+    {
+      "type": "file",
+      "path": "docs/lld/LLD-000001.md",
+      "from": 1,
+      "to": 83
+    },
+    {
+      "type": "file",
+      "path": "src/sample_app/__init__.py",
+      "from": 1,
+      "to": 6
+    },
+    {
+      "type": "file",
+      "path": "tests/test_hello.py",
+      "from": 1,
+      "to": 10
+    }
+  ],
+  "check_runs": [
+    "chk-003",
+    "chk-004"
+  ],
+  "produced": [
+    {
+      "kind": "security-report",
+      "path": "docs/security/SEC-000001.md"
+    }
+  ]
+}

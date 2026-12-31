@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "attempt": "att-6970f797",
+  "inputs": [
+    {
+      "ref": "request:T-0001",
+      "sha256": "4fac483c69049fc3da8755325581fcea411d13805fac38e109118e14b4e7dfe2"
+    },
+    {
+      "ref": "plan:T-0001",
+      "sha256": "d4d74e9790f45d3bfda9a29c212e61c39c18ea76e2b7446f4d0cbd4e6feae5bc"
+    }
+  ],
+  "changed_paths": [
+    "docs/lld/LLD-000001.md",
+    "docs/handoffs/lld-att-6970f797.json",
+    "docs/handoffs/lld-att-6970f797.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 1},
+    {"type": "file", "path": "test/index.test.js", "from": 1, "to": 7},
+    {"type": "file", "path": "package.json", "from": 4, "to": 8}
+  ],
+  "check_runs": [],
+  "produced": [
+    {"kind": "lld", "path": "docs/lld/LLD-000001.md"}
+  ]
+}

@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a2c2d7-10c0-7e12-a24a-909bb207a1d8"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The approval command needs the document ID, not its path. Run:\n\n```bash\nsmsai approve LLD-000001 --hash 936023a031a0d563fb6d79fdf494361b3adf5fb05e975c3cd076f31fe20fa39e\n```\n\nThen tell me to continue.","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":575650,"cached_input_tokens":551262,"cache_write_input_tokens":0,"output_tokens":2558,"reasoning_output_tokens":632}}
+
+Reading additional input from stdin. Close stdin to start the turn.

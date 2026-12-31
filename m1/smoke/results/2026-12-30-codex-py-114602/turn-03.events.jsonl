@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a2c6c5-8b28-7d62-aa66-e9ba00144ca8"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The approval command needs the document ID, not its path:\n\n`smsai approve LLD-000001 --hash 4fdb410336c2eaa6f8be12f43244e6563df49a5bbb8997399e6090b14c9facad`","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":710503,"cached_input_tokens":685818,"cache_write_input_tokens":0,"output_tokens":3074,"reasoning_output_tokens":740}}
+
+Reading additional input from stdin. Close stdin to start the turn.

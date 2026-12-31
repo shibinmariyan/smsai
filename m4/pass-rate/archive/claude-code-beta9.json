@@ -1,0 +1,528 @@
+{
+  "host": "claude-code",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "haiku",
+      "sonnet"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-29T14:34:58.063Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.17; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-143458",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-143458"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-29T14:39:36.895Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-143936",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-143936"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 3,
+      "started": "2026-12-29T14:43:34.476Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-144334",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-144334"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 4,
+      "started": "2026-12-29T14:47:49.777Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-144749",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-144749"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 5,
+      "started": "2026-12-29T14:52:12.204Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.14; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-145212",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-145212"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 6,
+      "started": "2026-12-29T14:57:12.322Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.30; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-145712",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-145712"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 7,
+      "started": "2026-12-29T15:06:18.253Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-150618",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-150618"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 8,
+      "started": "2026-12-29T15:07:56.558Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.13; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-150756",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-150756"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 9,
+      "started": "2026-12-29T15:12:30.077Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-151230",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-151230"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 10,
+      "started": "2026-12-29T15:16:04.191Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-151604",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-151604"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 1,
+      "started": "2026-12-29T15:20:07.244Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.88; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152007",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152007"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 2,
+      "started": "2026-12-29T15:23:09.292Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.25; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152309",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152309"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 3,
+      "started": "2026-12-29T15:25:52.828Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $2.49; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152552",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152552"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 4,
+      "started": "2026-12-29T15:28:48.605Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.67; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152848",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-152848"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 5,
+      "started": "2026-12-29T15:32:03.305Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.64; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153203",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153203"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2026-12-29T15:35:30.963Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $2.03; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153531",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153531"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 7,
+      "started": "2026-12-29T15:39:04.920Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.70; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153905",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-153905"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 8,
+      "started": "2026-12-29T15:42:39.948Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.32; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154240",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154240"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 9,
+      "started": "2026-12-29T15:45:47.861Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.60; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154547",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154547"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 10,
+      "started": "2026-12-29T15:49:01.996Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.61; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154902",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-js-154902"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-29T15:52:09.135Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.14; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-155209",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-155209"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-29T15:57:10.081Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.24; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-155710",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-155710"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 3,
+      "started": "2026-12-29T16:06:03.010Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-160603",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-160603"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 4,
+      "started": "2026-12-29T16:10:06.692Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.13; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161006",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161006"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 5,
+      "started": "2026-12-29T16:14:32.105Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161432",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161432"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 6,
+      "started": "2026-12-29T16:18:25.752Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.14; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161825",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-161825"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 7,
+      "started": "2026-12-29T16:23:24.993Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.13; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162325",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162325"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 1,
+      "started": "2026-12-31T20:29:09.500Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.80; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-202910",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-202910"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 2,
+      "started": "2026-12-31T20:31:57.001Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $2.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203157",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203157"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 3,
+      "started": "2026-12-31T20:34:59.113Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.68; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203459",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203459"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 4,
+      "started": "2026-12-31T20:37:51.085Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.60; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203751",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-203751"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/haiku": {
+        "pass": 9,
+        "n": 10,
+        "wilson95": [
+          0.596,
+          0.982
+        ]
+      },
+      "js/sonnet": {
+        "pass": 10,
+        "n": 10,
+        "wilson95": [
+          0.722,
+          1
+        ]
+      },
+      "py/haiku": {
+        "pass": 7,
+        "n": 7,
+        "wilson95": [
+          0.646,
+          1
+        ]
+      },
+      "py/sonnet": {
+        "pass": 4,
+        "n": 4,
+        "wilson95": [
+          0.51,
+          1
+        ]
+      }
+    },
+    "total": {
+      "pass": 30,
+      "n": 31,
+      "wilson95": [
+        0.838,
+        0.994
+      ]
+    }
+  },
+  "void": [
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 8,
+      "started": "2026-12-29T16:27:54.485Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162754",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162754",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 9,
+      "started": "2026-12-29T16:28:02.244Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162802",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162802",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 10,
+      "started": "2026-12-29T16:28:11.291Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162811",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162811",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 1,
+      "started": "2026-12-29T16:28:17.890Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162817",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162817",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 2,
+      "started": "2026-12-29T16:28:22.909Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162822",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162822",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 3,
+      "started": "2026-12-29T16:28:29.685Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162829",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162829",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 4,
+      "started": "2026-12-29T16:28:37.852Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162838",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162838",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 5,
+      "started": "2026-12-29T16:28:46.826Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162846",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162846",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2026-12-29T16:28:53.749Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162853",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162853",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 7,
+      "started": "2026-12-29T16:29:00.458Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162900",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162900",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 8,
+      "started": "2026-12-29T16:29:06.731Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162906",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162906",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 9,
+      "started": "2026-12-29T16:29:11.948Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162912",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162912",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 10,
+      "started": "2026-12-29T16:29:17.873Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162917",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-29-py-162917",
+      "hostError": "Failed to authenticate: OAuth session expired and could not be refreshed",
+      "voidedAfter": "2026-12-29: login failure the harness did not recognise; every turn failed before any model call (cost $0.00). Counting rule: host provider failed, void."
+    }
+  ]
+}

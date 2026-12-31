@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"01a2a849-567c-7d43-9976-041bb4f5be11"}
+{"type":"turn.started"}
+{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 27th, 2026 12:13 PM."}
+{"type":"turn.failed","error":{"message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 27th, 2026 12:13 PM."}}
+
+Reading additional input from stdin. Close stdin to start the turn.

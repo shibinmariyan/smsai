@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "attempt": "att-2c4d0b64",
+  "inputs": [
+    {
+      "ref": "request:T-0001",
+      "sha256": "a58ca3ea3c287d53359f04cfe19d8662b45bca256aba001898cbf3587230e6a0"
+    },
+    {
+      "ref": "plan:T-0001",
+      "sha256": "94bd78525758aee4a68a6fdecd1f041b9f944ec827f98f5bf4fd40226ceae0ed"
+    }
+  ],
+  "changed_paths": [
+    "docs/lld/LLD-000001.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "file",
+      "path": ".smsai/plans/94bd78525758aee4a68a6fdecd1f041b9f944ec827f98f5bf4fd40226ceae0ed.md",
+      "from": 1,
+      "to": 14
+    },
+    {
+      "type": "file",
+      "path": "src/sample_app/__init__.py",
+      "from": 1,
+      "to": 2
+    },
+    {
+      "type": "file",
+      "path": "tests/test_hello.py",
+      "from": 1,
+      "to": 5
+    },
+    {
+      "type": "id",
+      "id": "LLD-000001"
+    },
+    {
+      "type": "id",
+      "id": "AC-1"
+    },
+    {
+      "type": "id",
+      "id": "AC-2"
+    },
+    {
+      "type": "id",
+      "id": "AC-3"
+    }
+  ],
+  "check_runs": [],
+  "produced": [
+    {
+      "kind": "lld",
+      "path": "docs/lld/LLD-000001.md"
+    }
+  ]
+}

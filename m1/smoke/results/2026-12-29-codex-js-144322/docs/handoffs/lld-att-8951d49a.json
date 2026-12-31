@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "attempt": "att-8951d49a",
+  "inputs": [
+    {
+      "ref": "request:T-0001",
+      "sha256": "a58ca3ea3c287d53359f04cfe19d8662b45bca256aba001898cbf3587230e6a0"
+    },
+    {
+      "ref": "plan:T-0001",
+      "sha256": "cb76252e4591c1270db51e4107f1a442d663f79c12866d76204f40a1e44ff533"
+    }
+  ],
+  "changed_paths": [
+    "docs/lld/LLD-000001.md",
+    "docs/handoffs/lld-att-8951d49a.json",
+    "docs/handoffs/lld-att-8951d49a.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": ".smsai/facts.json", "from": 1, "to": 67},
+    {"type": "file", "path": "package.json", "from": 1, "to": 9},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 1},
+    {"type": "file", "path": "test/index.test.js", "from": 1, "to": 7},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "T-0001.C1"},
+    {"type": "id", "id": "T-0001.C2"}
+  ],
+  "check_runs": [],
+  "produced": [
+    {"kind": "lld", "path": "docs/lld/LLD-000001.md"}
+  ]
+}
