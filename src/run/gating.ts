@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { verifyCheckEvidence } from "../gates/check.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
-import { gateDocument, isBlocked, loadDocuments, QUESTIONS_FILE, readQuestions, staleApprovals, type DocInfo } from "../documents/index.ts";
+import { gateDocument, isBlocked, loadDocuments, QUESTIONS_FILE, readQuestions, staleApprovals, supersedesOf, type DocInfo } from "../documents/index.ts";
 import { statusPorcelain } from "../git/git.ts";
 import type { RunState } from "../core/tracker.ts";
 import type { PinnedInput, RunLedger } from "./attempts.ts";
@@ -15,7 +15,7 @@ import { confirmedFacts } from "./branch.ts";
 import { projectLayout } from "./clearance.ts";
 import type { RunnerContext } from "./context.ts";
 import { checkFileLines } from "./handoff.ts";
-import { resolveInside, sha256 } from "./inputs.ts";
+import { hashPinnedFile, resolveInside, sha256 } from "./inputs.ts";
 import { notSmallReason } from "./trivial.ts";
 import type { Problem } from "./types.ts";
 
@@ -137,6 +137,28 @@ export function documentGaps(ctx: RunnerContext, pins: readonly PinnedInput[], d
     for (const r of g.reasons) if (r !== `${d.id} is not approved` || d.approved) out.push({ code: "document-stale", at: p.ref, message: r });
   }
   return out;
+}
+
+/**
+ * Why work done on these pinned inputs is out of date, if it is: a pinned design document that changed since (its body
+ * hash differs from the pin, even when the changed text is approved again), that is gone, that an approved document
+ * supersedes, or that is void or built on a superseded parent (documentGaps). Facts and the user's sources are left to
+ * hash pinning. Used to reopen a finished stage built on such a document.
+ */
+export function pinnedChanges(ctx: RunnerContext, pins: readonly PinnedInput[], docs: readonly DocInfo[]): Problem[] {
+  const out: Problem[] = [];
+  for (const p of pins) {
+    if (!isDocRef(p.ref) || !GATED_DOCUMENT_KINDS.includes(p.kind)) continue;
+    const d = docOf(ctx, docs, p.ref);
+    const now = hashPinnedFile(ctx.projectDir, p.ref);
+    const by = d ? docs.find((x) => x.approved && supersedesOf(x.meta).some((s) => s.id === d.id)) : undefined;
+    const why = now === null ? `${p.ref} is gone`
+      : now !== p.sha256 ? `${d?.id ?? "it"} changed after this stage used it`
+      : by ? `${d!.id} is superseded by ${by.id}`
+      : null;
+    if (why) out.push({ code: "document-changed", at: p.ref, message: why });
+  }
+  return out.length > 0 ? out : documentGaps(ctx, pins, docs);
 }
 
 /** Documents the run depends on (inputs of its attempts, documents its stages made) that are void or built on a superseded parent. */

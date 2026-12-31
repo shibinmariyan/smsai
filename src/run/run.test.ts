@@ -238,6 +238,50 @@ test("R31: an edit after approval voids it at the next stage start", () => {
   refused(stageStart(fx.ctx, run, "implementation"), "stage.refused.approval-missing");
 });
 
+test("a design changed after implementation reopens the finished stages built on it, which run again in order", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  const lld = lldDone(fx, run);
+  approveDoc(fx, lld);
+  implDone(fx, run);
+  fx.write(lld, doc("LLD-1") + "a criterion id\n"); // edited after approval: its approval is void
+  approveDoc(fx, lld); // the user approves the changed design
+  const r = stageStart(fx.ctx, run, "security-review");
+  refused(r, "stage.refused.order");
+  assert.match(r.message.text, /implementation \(needs fix\)/, "the implementation built on the old design runs again first");
+  assert.match(JSON.stringify(getStatus(fx.ctx)), /built on docs\/lld\/LLD-1\.md: (LLD-1|it) changed after this stage used it/, "with the reason");
+  const s = must(stageStart(fx.ctx, run, "implementation"));
+  assert.equal(s.inputs.find((i) => i.kind === "lld")?.sha256, hashPinnedFile(fx.dir, lld), "it is pinned to the design as approved now");
+  assert.equal(s.reserved[0]?.id, "IMPL-000001", "and keeps its document id");
+});
+
+test("an approved document that supersedes the design a finished stage used reopens that stage and the reviews after it", async () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  const old = "docs/lld/LLD-000001.md";
+  fx.write(old, serializeDocument({ id: "LLD-000001" }, "# LLD-000001\nbody\n"));
+  must(runStage(fx, run, "lld", { changed_paths: [old], produced: [{ kind: "lld", path: old }] }));
+  approveDoc(fx, old);
+  implDone(fx, run);
+  must(await runWithChecks(fx, run, "security-review", { outcome: "pass" }, SEC));
+  const neu = "docs/lld/LLD-000002.md";
+  const body = "# LLD-000002\nwith a criterion id\n";
+  fx.write(neu, serializeDocument({ id: "LLD-000002", supersedes: "LLD-000001", approved: { by: "user", at: "2026-12-15T10:00:00Z", hash: sha256(body) } }, body));
+  approveDoc(fx, neu); // as `smsai approve` does: the record in the front matter and in the approvals
+  const r = stageStart(fx.ctx, run, "qa");
+  refused(r, "stage.refused.order");
+  assert.match(r.message.text, /implementation \(needs fix\).*security-review \(needs fix\)/);
+  assert.match(JSON.stringify(getStatus(fx.ctx)), /LLD-000001 is superseded by LLD-000002/);
+});
+
+test("finished stages whose documents did not change are not reopened", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  approveDoc(fx, lldDone(fx, run));
+  implDone(fx, run);
+  must(stageStart(fx.ctx, run, "security-review"));
+});
+
 test("stage input missing at run time refuses the stage (A1 limit): skipped producer leaves a required input empty", () => {
   const fx = fixture();
   const { run } = startRun(fx, "standard");

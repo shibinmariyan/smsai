@@ -9,6 +9,7 @@ import { JsonFileError, parseJson, writeFileAtomic } from "../core/json-file.ts"
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { createRun, insertTaskRows, loadRunState, recordTransition, renderTracker, TrackerError, type RunState, type Transition, type WorkItem } from "../core/tracker.ts";
 import { checkTierGraph, MANDATORY_STAGES, TIER_NAMES, type StageContract } from "../config/index.ts";
+import { inputAlternatives } from "../config/team.ts";
 import { removeDbResults } from "../db/read.ts";
 import { readBaseline, runBaseline } from "../gates/baseline.ts";
 import { verifyCheckEvidence, type CheckRecord } from "../gates/check.ts";
@@ -29,7 +30,7 @@ import { ensureTaskBranch } from "./branch.ts";
 import { evaluateTrivial } from "./trivial.ts";
 import { removeRunFolder, reportRel, writeFinalReport } from "./report.ts";
 import { collectReportExtras } from "./report-extras.ts";
-import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, worktreeChanges } from "./gating.ts";
+import { assumptionGaps, blockerGaps, documentGaps, loadDocs, outgrownPlan, pinnedChanges, worktreeChanges } from "./gating.ts";
 import { lldTasks } from "./lld-tasks.ts";
 import { allocateId } from "../documents/ids.ts";
 import { docRelPath, type DocType } from "../documents/types.ts";
@@ -79,6 +80,39 @@ const contractOf = (ctx: RunnerContext, stage: string): StageContract => {
 function taskStageOf(ctx: RunnerContext, state: RunState, agent: string): string | undefined {
   const def = ctx.config.agents.agents.find((a) => a.id === agent);
   return def?.stages.find((st) => state.items.some((i) => i.kind !== "task" && i.name === st));
+}
+
+/**
+ * A finished stage built on a document that is now void or superseded runs again (plan section 2: approvals are tied
+ * to the hash the user saw). Reopened ("needs fix") with the reason: every finished stage whose accepted attempt pinned
+ * such a document, each finished stage that reads what a reopened stage makes, every finished review after the first
+ * reopened stage, and the finished task rows of a reopened stage. The ordinary order rule then runs them again first,
+ * on the documents as they are approved now. Without this, a design changed after implementation (a new LLD that
+ * supersedes the approved one) left the run with no way on: the implementation was "done" (1.0.0 gate, 2026-12-31).
+ */
+function reopenStaleStages(ctx: RunnerContext, rt: Runtime, runDir: string, state: RunState, ledger: RunLedger, run: string): { state: RunState; reopened: string[] } {
+  const docs = loadDocs(ctx);
+  const changed = new Set<string>();
+  const reopened: string[] = [];
+  let cur = state;
+  const reopen = (n: number, reason: string): void => { cur = recordTransition(rt.smsaiDir, rt.lock, runDir, { type: "reopen", n, reason: reason.slice(0, 280) }, rt.now); };
+  for (const it of [...state.items].sort((a, b) => a.n - b.n)) {
+    if (it.kind === "task" || it.status !== "done") continue;
+    const c = contractOf(ctx, it.name);
+    const used = [...ledger.attempts].reverse().find((a) => a.item === it.n && a.status === "used");
+    const stale = used ? pinnedChanges(ctx, used.inputs, docs) : [];
+    const why = stale.length > 0 ? `built on ${stale[0]!.at}: ${stale[0]!.message}`
+      : it.kind === "review" && reopened.length > 0 ? `a review of work that runs again (${reopened[0]})`
+      : c.inputs.some((inp) => inputAlternatives(inp).some((alt) => changed.has(alt))) ? `it reads what ${reopened.at(-1)} makes, which runs again`
+      : null;
+    if (!why) continue;
+    reopen(it.n, why);
+    reopened.push(it.name);
+    for (const k of c.produces) changed.add(k);
+    for (const t of cur.items.filter((i) => i.kind === "task" && i.status === "done" && taskStageOf(ctx, cur, i.agent) === it.name)) reopen(t.n, `${it.name} runs again: ${why}`);
+  }
+  if (reopened.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "stage.reopen", run, stage: reopened[0]!, agent: "runner", detail: { stages: reopened.join(","), reason: "a document a finished stage was built on is void or superseded" } }, rt.now);
+  return { state: cur, reopened };
 }
 
 /** Run one tracker transition; the tracker's refusals become catalog refusals. */
@@ -323,10 +357,11 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
   return withRunner(ctx, (rt) => {
     const loaded = loadRun(rt, run);
     if ("ok" in loaded) return loaded;
-    const { runDir, state, ledger, task } = loaded;
+    const { runDir, ledger, task } = loaded;
+    if (ledger.stopped) return refuse(msg("run.refused.stopped", { run, first: ledger.stopped.reasons[0] ?? "a change needs stages the plan lacks" }));
+    const { state } = reopenStaleStages(ctx, rt, runDir, loaded.state, ledger, run);
     const item = state.items.find((i) => i.name === stage);
     if (!item) return refuse(msg("stage.refused.unknown", { stage, run }));
-    if (ledger.stopped) return refuse(msg("run.refused.stopped", { run, first: ledger.stopped.reasons[0] ?? "a change needs stages the plan lacks" }));
     if (item.status === "done" || item.status === "skipped") return refuse(msg("stage.refused.status", { stage, status: item.status }));
     const before = state.items.filter((i) => i.n < item.n && i.status !== "done" && i.status !== "skipped");
     if (before.length > 0) {

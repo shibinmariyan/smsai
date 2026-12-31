@@ -39,7 +39,7 @@ Every claim about the code or a library cites its source (`path:line`) or is mar
 
 ## Criteria
 
-- BR-AREA-001.AC1: <criterion; for small and bug tiers, from the ticket and the user's answers>
+- BR-AREA-001.AC1: <criterion; for small and bug tiers (no BRD), from the ticket and the user's answers, numbered `<task id>.AC1`, `<task id>.AC2`, ... such as `T-0001.AC1`, and listed in `covers`>
 
 ## Root cause
 

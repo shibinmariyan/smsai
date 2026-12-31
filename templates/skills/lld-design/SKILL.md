@@ -37,7 +37,7 @@ An LLD gives a developer everything needed to implement one task from the approv
 8. Edit an approved LLD only after a design-change request, and only with the user's approval again.
 
 ## Postconditions
-- Each criterion the LLD covers appears under Planned tests.
+- Each criterion the LLD covers appears under Planned tests. For small and bug tiers there is no BRD: number the criteria from the request and the user's answers `<task id>.AC1`, `<task id>.AC2`, ... (for example `T-0001.AC1`), list them in `covers` and under Criteria, and cite them in the tests section. Never leave a criterion without an id or open a question to get one.
 - Every file and symbol is verified or marked new.
 
 ## Forbidden actions

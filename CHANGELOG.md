@@ -14,6 +14,17 @@ Fixes from the 1.0.0 gate runs on beta.9 (Claude Code and Codex, 2026-12-29 to 2
   folders (1 of 31 counted Claude Code runs). `smsai stage start` now makes the stage agent's document folders and
   the handoff folder before the agent starts, and every role card says to write files straight to their paths and
   never run `mkdir`. Only empty folders are made, so the tree and every check are unchanged.
+- **Fix: a design changed after implementation left the run with no way on.** When an approved LLD was edited or
+  replaced by a new one, the implementation built on the old text stayed "done" and `smsai stage start implementation`
+  refused, so the run stalled (1.0.0 gate on 425d3d8, a Claude Code js/haiku run). `smsai stage start` now reopens
+  ("needs fix", with the reason) every finished stage whose pinned design document changed after it used it, is gone,
+  or is superseded by an approved document, plus the stages that read what those make and the reviews after them; they
+  run again in order on the document as approved now. The Lead's card gives the route: never edit an approved
+  document, write one that supersedes it and have it approved.
+- **Criterion ids on small and bug tiers are stated.** With no BRD, an Architect did not know which id to give the
+  request's criteria and opened a question for one, and QA held its clearance for it. The LLD template, the Architect,
+  the LLD skill and QA now say: number them `<task id>.AC1`, `<task id>.AC2`, ... (such as `T-0001.AC1`), list them in
+  `covers`, and cite them in tests.
 - The GitHub workflows use `actions/checkout@v5`, `actions/setup-node@v5` and `actions/setup-python@v6`, which run
   on Node 24 (GitHub deprecated the Node 20 versions).
 
