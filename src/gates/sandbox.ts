@@ -3,7 +3,7 @@
 // `excludedCommands`; Codex and Copilot through `smsai mcp`), so `smsai check -- npm test` would run test code an agent
 // may have edited with the user's file and network access. Here the runner wraps each check itself:
 //  - Linux: bubblewrap (`bwrap`), which every host sandbox on Linux already needs;
-//  - macOS: `sandbox-exec` with a generated profile. NOT YET VERIFIED on a Mac (release item: the macOS runs);
+//  - macOS: `sandbox-exec` with a generated profile, verified by a real check in CI on macos-latest (2026-12-29);
 //  - anything else, or a probe that fails: the check runs as before and its record says "not sandboxed" and why.
 // Inside: the whole file system read-only; the project writable except the protected paths; the check's own HOME
 // writable; P1 files in the project hidden; the real home hidden except the tool folders on PATH; network off unless the

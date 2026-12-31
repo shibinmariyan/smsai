@@ -18,9 +18,14 @@ const waitDead = async (pid: number, ms = 5000): Promise<boolean> => {
   }
   return !processIsAlive(pid);
 };
+/** The pid once the file holds one: `writeFileSync` creates the file before it writes, so under load an existing file
+ * can still be empty (read as pid 0, which names this process's own group and is always "alive"). */
 const pidOf = async (file: string): Promise<number> => {
-  for (let i = 0; i < 100 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 50));
-  return Number(readFileSync(file, "utf8").trim());
+  const read = (): number => (existsSync(file) ? Number(readFileSync(file, "utf8").trim()) : 0);
+  for (let i = 0; i < 100 && !(read() > 0); i++) await new Promise((r) => setTimeout(r, 50));
+  const pid = read();
+  assert.ok(Number.isInteger(pid) && pid > 0, `no pid in ${file}`);
+  return pid;
 };
 /** A command that starts a grandchild, records its pid, then does `then`. */
 const withChild = (pidFile: string, then: string): string[] => [process.execPath, "-e", `

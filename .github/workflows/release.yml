@@ -17,12 +17,12 @@ jobs:
       matrix:
         node: ["22.18", "26"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - uses: actions/setup-python@v5   # pytest for the Python sample's end-to-end test (skipped without it)
+      - uses: actions/setup-python@v6   # pytest for the Python sample's end-to-end test (skipped without it)
         with:
           python-version: "3.12"
       - run: python -m pip install pytest
@@ -51,8 +51,8 @@ jobs:
       contents: write   # attach the tarball to the release
       id-token: write   # npm trusted publishing and provenance
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "26"
           registry-url: "https://registry.npmjs.org/"

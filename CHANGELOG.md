@@ -5,6 +5,18 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 `npm i -g @smsai/cli`. Until 1.0.0 that is the newest beta; from 1.0.0 on, betas install with
 `npm i -g @smsai/cli@beta`.
 
+## Unreleased
+
+Fixes from the 1.0.0 gate runs on beta.9 (Claude Code and Codex, 2026-12-29 to 2026-12-31).
+
+- **Fix: an agent could stop on a refused `mkdir`.** The Architect ran `mkdir -p docs/lld docs/handoffs` before
+  writing its design; the host's rules refuse `mkdir` for that role, and the run stopped to ask the user to make the
+  folders (1 of 31 counted Claude Code runs). `smsai stage start` now makes the stage agent's document folders and
+  the handoff folder before the agent starts, and every role card says to write files straight to their paths and
+  never run `mkdir`. Only empty folders are made, so the tree and every check are unchanged.
+- The GitHub workflows use `actions/checkout@v5`, `actions/setup-node@v5` and `actions/setup-python@v6`, which run
+  on Node 24 (GitHub deprecated the Node 20 versions).
+
 ## 1.0.0-beta.9 (2026-12-29)
 
 Fixes from the 1.0.0 gate runs on beta.8 (Claude Code and Codex, 2026-12-23).

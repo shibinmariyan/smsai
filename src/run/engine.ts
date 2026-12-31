@@ -286,6 +286,32 @@ export interface StageStartOptions {
  */
 export const RESERVED_ID_KINDS: Readonly<Record<string, DocType>> = { "impl-status": "IMPL", "security-report": "SEC", "qa-report": "QA" };
 
+/**
+ * The document folders a stage's agent writes into, created before the agent starts: the handoff folder and the
+ * fixed folder of each writable path under the documents folder (`docs/lld/**` gives `docs/lld`,
+ * `docs/security/SEC-*.md` gives `docs/security`). Without them an agent reached for `mkdir`, which its shell rules
+ * refuse, and stopped to ask the user (1.0.0 gate on beta.9: 1 of 31 counted Claude Code runs). Only folders: git does not
+ * track an empty folder, so the tree and every check are unchanged. Paths outside the documents folder (a
+ * developer's `**`) are left alone. Best effort: a folder that cannot be made leaves the agent where it was before.
+ */
+export function ensureStageFolders(projectDir: string, docs: string, writable: readonly string[]): string[] {
+  const root = docs.replace(/\/*$/, "/");
+  const dirs = new Set<string>([`${root}handoffs`]);
+  for (const g of writable) {
+    const glob = g.search(/[*?[{]/);
+    const fixed = (glob < 0 ? g : g.slice(0, glob)).replace(/\/[^/]*$/, "");
+    if (fixed.startsWith(root) && fixed.length > root.length && !fixed.split("/").includes("..")) dirs.add(fixed);
+  }
+  const made: string[] = [];
+  for (const d of dirs) {
+    try {
+      const abs = join(projectDir, d);
+      if (!existsSync(abs)) { mkdirSync(abs, { recursive: true }); made.push(d); }
+    } catch { /* best effort */ }
+  }
+  return made;
+}
+
 export interface ReservedDoc {
   kind: string;
   id: string;
@@ -380,6 +406,7 @@ export function stageStart(ctx: RunnerContext, run: string, stage: string, opts:
     const attempt: Attempt = { id: `att-${randomBytes(4).toString("hex")}`, item: item.n, stage, agent, issued: rt.now.toISOString(), status: "open", inputs: pins, ...(taskRow ? { task_row: taskRow.n } : {}), ...(reserved.length > 0 ? { ids } : {}) };
     ledger.attempts.push(attempt);
     saveLedger(runDir, ledger);
+    ensureStageFolders(ctx.projectDir, projectLayout(ctx.projectDir).docs, def.writable_paths);
     const t = transition(rt, runDir, { type: "start", n: item.n, agent });
     if ("error" in t) return refuse(msg("stage.refused.status", { stage, status: t.error }));
     if (taskRow) transition(rt, runDir, { type: "start", n: taskRow.n, agent });

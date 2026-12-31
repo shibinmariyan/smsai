@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadTeamConfig, type TeamConfig } from "../config/index.ts";
 import { verifyLog } from "../core/audit-log.ts";
@@ -13,6 +13,7 @@ import {
 } from "./index.ts";
 import { hashPinnedFile, sha256 } from "./inputs.ts";
 import { runDirOf } from "./context.ts";
+import { ensureStageFolders } from "./engine.ts";
 
 const PLAN = "a".repeat(64);
 const NONE: PlanProfile = { areas: [], database: false, schema_changes: false, facts_stale: false };
@@ -403,6 +404,23 @@ test("stage start reserves the id of a one-document stage and prints it; a retry
   assert.deepEqual(again.reserved, s.reserved, "a retry of the same row keeps the reserved id");
   const ledger = JSON.parse(readFileSync(join(runDirOf(fx.ctx, run), "attempts.json"), "utf8"));
   assert.equal(ledger.attempts.at(-1).ids["impl-status"], "IMPL-000001");
+});
+
+test("stage start makes the agent's document folders and the handoff folder, so no agent needs mkdir; the tree stays clean", () => {
+  const fx = fixture();
+  const { run } = startRun(fx);
+  for (const d of ["docs/lld", "docs/handoffs"]) assert.equal(existsSync(join(fx.dir, d)), false, `${d} is not there before`);
+  must(stageStart(fx.ctx, run, "lld"));
+  for (const d of ["docs/lld", "docs/tdd", "docs/handoffs"]) assert.equal(existsSync(join(fx.dir, d)), true, `${d} made at stage start`);
+  assert.deepEqual(readdirSync(join(fx.dir, "docs/lld")), [], "folders only: no file is written, so git sees no change");
+});
+
+test("ensureStageFolders: fixed folders under the documents folder only, a file glob's folder included", () => {
+  const dir = tempDir("smsai-folders-");
+  const made = ensureStageFolders(dir, "docs/", ["docs/security/SEC-*.md", "docs/lld/**", "**", "src/**", "infra/**", "docs/../x/**", "Dockerfile*"]);
+  assert.deepEqual(made.sort(), ["docs/handoffs", "docs/lld", "docs/security"]);
+  assert.deepEqual(ensureStageFolders(dir, "docs", ["docs/lld/**"]), [], "a second call makes nothing; a docs value without its slash works");
+  for (const d of ["src", "infra", "x"]) assert.equal(existsSync(join(dir, d)), false, `${d}: paths outside the documents folder are left alone`);
 });
 
 test("a produced document of the wrong kind is refused with the kind the stage produces", () => {
