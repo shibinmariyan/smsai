@@ -1,0 +1,1 @@
+Reviewed every staged file; no security findings. Evidence: chk-003 secret scan, chk-004 lint and chk-005 tests all passed. Report SEC-000001 records file hashes and cleared tree. No open items; QA can proceed.

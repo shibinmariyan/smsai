@@ -1,0 +1,28 @@
+{
+  "argv": [
+    "pytest"
+  ],
+  "exitCode": 0,
+  "finishedAt": "2027-01-01T00:19:40.626Z",
+  "id": "chk-005",
+  "omittedBytes": 0,
+  "origin": {
+    "agent": "qa",
+    "attempt": "att-77cb4289",
+    "stage": "qa",
+    "stageKind": "review"
+  },
+  "outputPath": "/tmp/smsai-smoke-py-1798762637792-2b6bb2/repo/.smsai/runs/run-T-0001/checks/chk-005.log",
+  "sandbox": {
+    "level": "sandboxed",
+    "network": false,
+    "tool": "bwrap"
+  },
+  "signal": null,
+  "spawnError": null,
+  "startedAt": "2027-01-01T00:19:40.244Z",
+  "timedOut": false,
+  "totalBytes": 582,
+  "treeHash": "163e803427bfd82141e1614daac38481984c86d850b29e62ae9187d0aeda53b8",
+  "truncated": false
+}

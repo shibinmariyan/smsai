@@ -1,0 +1,445 @@
+{
+  "host": "claude-code",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "haiku",
+      "sonnet"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-31T21:52:46.866Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.15; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-215246",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-215246"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-31T21:58:58.454Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.16; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-215858",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-215858"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 3,
+      "started": "2026-12-31T22:05:40.377Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-220540",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-220540"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 4,
+      "started": "2026-12-31T22:09:34.683Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.19; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-220934",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-220934"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 5,
+      "started": "2026-12-31T22:13:29.060Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-221329",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-221329"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 6,
+      "started": "2026-12-31T22:17:28.818Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.24; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-221728",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-221728"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 7,
+      "started": "2026-12-31T22:27:56.885Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.16; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-222756",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-222756"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 8,
+      "started": "2026-12-31T22:34:24.128Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.15; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-223424",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-223424"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 9,
+      "started": "2026-12-31T22:40:37.847Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.16; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-224037",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-224037"
+    },
+    {
+      "sample": "js",
+      "model": "haiku",
+      "i": 10,
+      "started": "2026-12-31T22:46:58.941Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.23; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-224659",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-224659"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 1,
+      "started": "2026-12-31T22:56:19.228Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.82; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-225619",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-225619"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 2,
+      "started": "2026-12-31T22:58:53.199Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.36; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-225853",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-225853"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 3,
+      "started": "2026-12-31T23:01:35.802Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.72; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230135",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230135"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 4,
+      "started": "2026-12-31T23:04:23.985Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.65; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230424",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230424"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 5,
+      "started": "2026-12-31T23:07:02.909Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.33; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230702",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230702"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2026-12-31T23:09:43.157Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.38; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230943",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-230943"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 7,
+      "started": "2026-12-31T23:12:25.341Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.65; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231225",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231225"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 8,
+      "started": "2026-12-31T23:15:12.875Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.64; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231512",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231512"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 9,
+      "started": "2026-12-31T23:17:51.328Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.60; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231751",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-231751"
+    },
+    {
+      "sample": "js",
+      "model": "sonnet",
+      "i": 10,
+      "started": "2026-12-31T23:20:22.870Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.67; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-232022",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-js-232022"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 1,
+      "started": "2026-12-31T23:23:06.069Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-232306",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-232306"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 2,
+      "started": "2026-12-31T23:26:49.191Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-232649",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-232649"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 3,
+      "started": "2026-12-31T23:30:36.768Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.18; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-233036",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-233036"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 4,
+      "started": "2026-12-31T23:37:51.099Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.21; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-233751",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-233751"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 5,
+      "started": "2026-12-31T23:42:10.383Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.11; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-234210",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-234210"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 6,
+      "started": "2026-12-31T23:45:42.365Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.13; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-234542",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-234542"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 7,
+      "started": "2026-12-31T23:50:28.753Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.16; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-235028",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-235028"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 8,
+      "started": "2026-12-31T23:57:00.019Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-235700",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-py-235700"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 9,
+      "started": "2027-01-01T00:01:00.098Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.20; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000100",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000100"
+    },
+    {
+      "sample": "py",
+      "model": "haiku",
+      "i": 10,
+      "started": "2027-01-01T00:05:15.301Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.12; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000515",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000515"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 1,
+      "started": "2027-01-01T00:09:31.524Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.69; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000931",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-000931"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 2,
+      "started": "2027-01-01T00:12:09.955Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.61; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001210",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001210"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 3,
+      "started": "2027-01-01T00:14:41.700Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.61; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001441",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001441"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 4,
+      "started": "2027-01-01T00:17:17.684Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $3.73; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001717",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-001717"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 5,
+      "started": "2027-01-01T00:20:48.319Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $1.62; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002048",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002048"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/haiku": {
+        "pass": 9,
+        "n": 10,
+        "wilson95": [
+          0.596,
+          0.982
+        ]
+      },
+      "js/sonnet": {
+        "pass": 10,
+        "n": 10,
+        "wilson95": [
+          0.722,
+          1
+        ]
+      },
+      "py/haiku": {
+        "pass": 9,
+        "n": 10,
+        "wilson95": [
+          0.596,
+          0.982
+        ]
+      },
+      "py/sonnet": {
+        "pass": 4,
+        "n": 5,
+        "wilson95": [
+          0.376,
+          0.964
+        ]
+      }
+    },
+    "total": {
+      "pass": 32,
+      "n": 35,
+      "wilson95": [
+        0.776,
+        0.97
+      ]
+    }
+  },
+  "void": [
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2027-01-01T00:23:29.770Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.34; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002329",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002329",
+      "hostError": "You've hit your 5-hour limit · resets 6:50am (Asia/Kolkata)"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2027-01-01T00:23:58.516Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002358",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002358",
+      "hostError": "You've hit your 5-hour limit · resets 6:50am (Asia/Kolkata)"
+    },
+    {
+      "sample": "py",
+      "model": "sonnet",
+      "i": 6,
+      "started": "2027-01-01T00:24:02.361Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002402",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-py-002402",
+      "hostError": "You've hit your 5-hour limit · resets 6:50am (Asia/Kolkata)"
+    }
+  ]
+}

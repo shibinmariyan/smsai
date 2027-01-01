@@ -1,0 +1,239 @@
+{
+  "host": "codex",
+  "planned": {
+    "runs": 10,
+    "models": [
+      "gpt-reserve",
+      "gpt-6.1-sol"
+    ],
+    "samples": [
+      "js",
+      "py"
+    ]
+  },
+  "runs": [
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 1,
+      "started": "2026-12-31T21:52:05.734Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-215205",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-215205"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 2,
+      "started": "2026-12-31T22:01:10.380Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-220110",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-220110"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 3,
+      "started": "2026-12-31T22:11:34.601Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-221134",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-221134"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 4,
+      "started": "2026-12-31T22:20:49.642Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-222049",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-222049"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 5,
+      "started": "2026-12-31T22:30:25.624Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-223025",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-223025"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 6,
+      "started": "2026-12-31T22:40:09.369Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-224009",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-224009"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 7,
+      "started": "2026-12-31T22:49:05.157Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-224905",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-224905"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 8,
+      "started": "2026-12-31T22:57:12.951Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-225713",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-225713"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 9,
+      "started": "2026-12-31T23:06:03.693Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-230603",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-230603"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-reserve",
+      "i": 10,
+      "started": "2026-12-31T23:19:25.465Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-231925",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-231925"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 1,
+      "started": "2026-12-31T23:28:40.742Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-232840",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-232840"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 2,
+      "started": "2026-12-31T23:33:18.889Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-233319",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-233319"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 3,
+      "started": "2026-12-31T23:38:25.684Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-233825",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-233825"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 4,
+      "started": "2026-12-31T23:43:21.231Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-234321",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-234321"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 5,
+      "started": "2026-12-31T23:48:42.523Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-234842",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-234842"
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 6,
+      "started": "2026-12-31T23:53:37.744Z",
+      "pass": true,
+      "exit": 0,
+      "result": "result: PASS; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-235337",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-235337"
+    }
+  ],
+  "summary": {
+    "cells": {
+      "js/gpt-reserve": {
+        "pass": 10,
+        "n": 10,
+        "wilson95": [
+          0.722,
+          1
+        ]
+      },
+      "js/gpt-6.1-sol": {
+        "pass": 6,
+        "n": 6,
+        "wilson95": [
+          0.61,
+          1
+        ]
+      }
+    },
+    "total": {
+      "pass": 16,
+      "n": 16,
+      "wilson95": [
+        0.806,
+        1
+      ]
+    }
+  },
+  "void": [
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 7,
+      "started": "2026-12-31T23:59:13.366Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-235913",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2026-12-31-codex-js-235913",
+      "hostError": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:14 AM."
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 7,
+      "started": "2027-01-01T00:04:05.454Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-codex-js-000405",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-codex-js-000405",
+      "hostError": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:14 AM."
+    },
+    {
+      "sample": "js",
+      "model": "gpt-6.1-sol",
+      "i": 7,
+      "started": "2027-01-01T00:04:15.297Z",
+      "pass": false,
+      "exit": 0,
+      "result": "result: FAIL; cost $0.00; evidence /var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-codex-js-000415",
+      "evidence": "/var/www/html/personal/agentic_developments/principle_ai_engineer/smsai-v2/m1/smoke/results/2027-01-01-codex-js-000415",
+      "hostError": "You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 7:14 AM."
+    }
+  ]
+}

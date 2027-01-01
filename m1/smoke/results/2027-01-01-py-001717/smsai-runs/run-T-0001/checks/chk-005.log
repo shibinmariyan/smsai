@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/smsai-smoke-py-1798762637792-2b6bb2/repo
+configfile: pyproject.toml
+testpaths: tests
+collected 6 items
+
+tests/test_greet.py ..                                                   [ 33%]
+tests/test_greet_acceptance.py ...                                       [ 83%]
+tests/test_hello.py .                                                    [100%]
+
+============================== 6 passed in 0.02s ===============================

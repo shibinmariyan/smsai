@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a2ce4a-f450-7e02-8116-3ac0f9a45405"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"The approval command used the file path, but this runner requires the document ID. The LLD remains unapproved; no stage has advanced. Use the corrected command below.","phase":"commentary"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Run:\n\n```text\nsmsai approve LLD-000001 --hash dab813900691978926dfbd1f4ef84defba02861548770908c06f9fc37454cb20\n```","phase":"final_answer"}}
+{"type":"turn.completed","usage":{"input_tokens":611292,"cached_input_tokens":586413,"cache_write_input_tokens":0,"output_tokens":3287,"reasoning_output_tokens":767}}
+
+Reading additional input from stdin. Close stdin to start the turn.
