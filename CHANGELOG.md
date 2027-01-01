@@ -9,6 +9,22 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 
 Fixes from the 1.0.0 gate runs on beta.9 (Claude Code and Codex, 2026-12-29 to 2026-12-31).
 
+- **Fix: a superseded design kept the run going round in circles.** When a new LLD superseded an approved one, every
+  later stage still pinned both documents, so each new implementation attempt counted as "built on a superseded
+  document" and was reopened again; the Lead gave up (3 of 10 Claude Code js/haiku runs, 1.0.0 gate on deb7825). A
+  stage now pins only the document that replaced the old one. The Lead card says a design change goes through the
+  stage that made the document: a review fails with the finding's owner set to the author, the runner reopens that
+  stage, and the author writes the superseding document in that attempt, never outside one. The QA card says a
+  design finding names the Architect as owner.
+- **Criteria must be testable.** The Architect card, the LLD template and the lld-design skill say every criterion is
+  a behaviour a test can check, with a planned test that cites it; lint, type check and "the suite passes" are never
+  criteria. A criterion like "lint passes" had no test, failed the traceability gate and forced a new design.
+- **The accept line is exact.** After the commit the runner's message and the Lead card give
+  `smsai accept <task id>`; a Lead had asked the user for a bare `smsai accept` and said it was not sure of the syntax.
+- **The plan lists every stage of the tier.** The Lead card says the small tier runs lld, implementation,
+  security-review and qa, and that only the user skips a stage; a Lead had planned the small tier without the LLD
+  and then asked the user to skip it.
+
 - **Fix: the Lead could hand the commit to the user.** After the QA clearance the runner said "Run smsai commit when
   the user wants the commit", and a Lead read it as waiting for the user: it asked the user to run `smsai commit`, so
   the task ended with no commit (2 of 20 Claude Code haiku runs, 1.0.0 gate on 3666f57). The message now says the

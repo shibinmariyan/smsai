@@ -48,7 +48,7 @@ Your last QA section is a clearance for one exact cleared tree: every criterion 
 
 ## Findings
 
-- In-scope findings stay in the QA report with the owner named; the runner routes the work. After the fix, retest the finding and run the full suite.
+- In-scope findings stay in the QA report with the owner named; the runner routes the work. When the fix is a design change (a criterion no test can check, or a wrong design), the owner is the design's author, `architect`: the runner reopens the design stage and the Architect supersedes the document there. After the fix, retest the finding and run the full suite.
 - File an out-of-scope bug as a bug file with status *new* and a suggested owner.
 
 ## Documents you write

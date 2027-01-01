@@ -38,6 +38,7 @@ An LLD gives a developer everything needed to implement one task from the approv
 
 ## Postconditions
 - Each criterion the LLD covers appears under Planned tests. For small and bug tiers there is no BRD: number the criteria from the request and the user's answers `<task id>.AC1`, `<task id>.AC2`, ... (for example `T-0001.AC1`), list them in `covers` and under Criteria, and cite them in the tests section. Never leave a criterion without an id or open a question to get one.
+- Every criterion is a behaviour a test can check, and its planned test cites it: the traceability gate needs a passing test for each. Lint, type check, formatting and "the suite passes" are never criteria.
 - Every file and symbol is verified or marked new.
 
 ## Forbidden actions

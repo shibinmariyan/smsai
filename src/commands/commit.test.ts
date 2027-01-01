@@ -191,6 +191,32 @@ test("gate 2027-01-01: a file staged during QA after the security pass reopens t
   assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
 });
 
+test("gate 2027-01-01: a design superseded after a QA finding runs through its stage, and later stages build on the new design only", async () => {
+  const run = await toReviews();
+  must(await review(run, "security-review", "sec-1"));
+  // QA fails with a finding on the design: the Architect owns it, so the runner reopens the lld stage.
+  run.fx.write("docs/qa/QA-000001.md", `---json\n{"id":"QA-000001","title":"QA-000001"}\n---\n# Report\n\n## Round 1\n\nfail\n`);
+  const qa = await run.submit("qa", { outcome: "fail", findings: [{ id: "F1", summary: "a criterion has no test", owner: "architect" }], changed_paths: ["docs/qa/QA-000001.md"], produced: [{ kind: "qa-report", path: "docs/qa/QA-000001.md" }] }, async () => {
+    const c = await run.fx.cli("check", "--id", "qa-0", "--", "npm", "run", "test");
+    assert.equal(c.code, 0, c.out + c.err);
+    return ["qa-0"];
+  });
+  must(qa);
+  // The Architect writes the superseding LLD in the reopened lld attempt; the user approves it.
+  run.fx.write("docs/lld/LLD-000002.md", LLD("LLD-000002").replace('"title":"LLD-000002"}', '"title":"LLD-000002","supersedes":["LLD-000001"]}'));
+  must(await run.submit("lld", { changed_paths: ["docs/lld/LLD-000002.md"], produced: [{ kind: "lld", path: "docs/lld/LLD-000002.md" }] }));
+  const h = must(await run.fx.cli("approval-view", "LLD-000002")).match(/Body hash \(sha256\): ([0-9a-f]{64})/)![1]!;
+  must(await run.fx.cli("approve", "LLD-000002", "--hash", h));
+  // Implementation was built on the old design: it runs again, pinned to the new design only.
+  const impl = await run.fx.json<Started>("stage", "start", "implementation");
+  assert.deepEqual(impl.inputs.filter((i) => i.ref.startsWith("docs/lld/")).map((i) => i.ref), ["docs/lld/LLD-000002.md"]);
+  must(await run.submit("implementation", { changed_paths: ["src/index.js", "docs/impl/IMPL-000001.md"], produced: [{ kind: "impl-status", path: "docs/impl/IMPL-000001.md" }] }));
+  must(await review(run, "security-review", "sec-2"));
+  assert.match(must(await review(run, "qa", "qa-2")), /Clearance recorded for tree/);
+  must(await run.fx.cli(...COMMIT));
+  assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
+});
+
 test("R1: a change staged after the clearance voids it, the commit is refused and the reviews reopen", async () => {
   const { fx } = await cleared();
   writeFileSync(join(fx.dir, "src/index.js"), GOOD + "export const bye = () => 'bye';\n");

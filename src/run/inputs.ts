@@ -9,6 +9,7 @@ import type { StageContract } from "../config/index.ts";
 import { inputAlternatives, isOptionalInput } from "../config/team.ts";
 import { pathGlobToRegExp } from "../core/glob.ts";
 import { parseDocument } from "../docs/frontmatter.ts";
+import { supersedesOf } from "../documents/indexes.ts";
 import { FACTS_PATH } from "../init/facts.ts";
 import { SECRET_BASENAMES, TEMPLATE_PATH } from "../policy/core-protections.ts";
 import type { PinnedInput, RunLedger } from "./attempts.ts";
@@ -74,6 +75,30 @@ function filePin(ctx: RunnerContext, name: string, kind: string, rel: string): P
   return h ? [{ name, kind, ref: rel, sha256: h }] : [];
 }
 
+/**
+ * Drop the documents another one of the same set supersedes whole: a stage builds on the design that replaced the old
+ * one, never on both (gate 2027-01-01: pinning the superseded LLD too made every new implementation attempt "built on a
+ * superseded document", so the runner reopened it again and again). A part-superseded document stays.
+ */
+function withoutSuperseded(projectDir: string, paths: readonly string[]): string[] {
+  const meta = new Map<string, Record<string, unknown>>();
+  for (const p of paths) {
+    const real = resolveInside(projectDir, p);
+    if (!real) continue;
+    try {
+      meta.set(p, parseDocument(readFileSync(real, "utf8"), p).meta);
+    } catch {
+      /* not a document with front matter: nothing it supersedes, nothing known about it */
+    }
+  }
+  const replaced = new Set<string>();
+  for (const m of meta.values()) for (const s of supersedesOf(m)) if (!s.partial) replaced.add(s.id);
+  return paths.filter((p) => {
+    const id = meta.get(p)?.id;
+    return !(typeof id === "string" && replaced.has(id));
+  });
+}
+
 function resolveAlternative(ctx: RunnerContext, ledger: RunLedger, task: Task, name: string, alt: string): PinnedInput[] {
   const requestPin = (kind: string): PinnedInput[] => [{ name, kind, ref: `request:${task.id}`, sha256: sha256(task.request) }];
   switch (alt) {
@@ -87,7 +112,7 @@ function resolveAlternative(ctx: RunnerContext, ledger: RunLedger, task: Task, n
       const found = ctx.documents
         ? ctx.documents.find(alt).map((d) => d.path)
         : [...new Set(ledger.produced.filter((d) => d.kind === alt).map((d) => d.path))];
-      const pins = found.flatMap((p) => filePin(ctx, name, alt, p));
+      const pins = withoutSuperseded(ctx.projectDir, found).flatMap((p) => filePin(ctx, name, alt, p));
       // Choice: in the bug tier the request is the bug report when no bug document exists.
       if (alt === "bug-report" && pins.length === 0 && ledger.tier === "bug") return requestPin("bug-report");
       return pins;
