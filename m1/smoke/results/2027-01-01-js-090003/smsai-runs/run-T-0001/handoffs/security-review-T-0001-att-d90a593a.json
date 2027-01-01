@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-d90a593a",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "736d6845b73ef28b3119171d23a833c45366e187a5d9ff4b9bedf0c18647461d"},
+    {"ref": "docs/impl/IMPL-000002.md", "sha256": "9e9cf04d7227a72d425f9f28b66f4c1eb2a625ebc0d76ac1c694485758e64bb8"}
+  ],
+  "changed_paths": ["docs/security/SEC-000001.md"],
+  "outcome": "pass",
+  "findings": [
+    {"id": "F-1", "summary": "Info: name is not validated (LLD Decisions); no sink in this change; carried from round 1, no fix required", "owner": "dev-1", "path": "src/index.js", "line": 2}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 2, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 14, "to": 24},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000002"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "id", "id": "T-0001.AC3"}
+  ],
+  "check_runs": ["chk-011", "chk-012", "chk-013"],
+  "produced": [{"kind": "security-report", "path": "docs/security/SEC-000001.md"}]
+}

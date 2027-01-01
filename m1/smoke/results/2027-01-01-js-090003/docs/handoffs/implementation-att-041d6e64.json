@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "attempt": "att-041d6e64",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000002.md",
+      "sha256": "e51fed6f62b9bbb5a43e411b42d3f97d06e35ffda6fb0ff5117caeb063fc980c"
+    }
+  ],
+  "changed_paths": [
+    "test/index.test.js",
+    "docs/impl/IMPL-000003.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "id",
+      "id": "LLD-000002"
+    },
+    {
+      "type": "id",
+      "id": "T-0001.AC4"
+    },
+    {
+      "type": "file",
+      "path": "src/index.js",
+      "from": 1,
+      "to": 2
+    },
+    {
+      "type": "file",
+      "path": "test/index.test.js",
+      "from": 28,
+      "to": 33
+    }
+  ],
+  "check_runs": [
+    "chk-014",
+    "chk-015"
+  ],
+  "produced": [
+    {
+      "kind": "impl-status",
+      "path": "docs/impl/IMPL-000003.md"
+    }
+  ]
+}

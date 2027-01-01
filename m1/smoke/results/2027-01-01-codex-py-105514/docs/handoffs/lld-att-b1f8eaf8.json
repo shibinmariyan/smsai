@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-b1f8eaf8",
+  "inputs": [
+    {"ref": "request:T-0001", "sha256": "a58ca3ea3c287d53359f04cfe19d8662b45bca256aba001898cbf3587230e6a0"},
+    {"ref": "plan:T-0001", "sha256": "a96bad14cdd515a345164ef2d6f5a4fe0e922d2d72150026460d3f48e3490e2d"}
+  ],
+  "changed_paths": [
+    "docs/lld/LLD-000001.md",
+    "docs/handoffs/lld-att-b1f8eaf8.json",
+    "docs/handoffs/lld-att-b1f8eaf8.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 1, "to": 2},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 5},
+    {"type": "file", "path": "pyproject.toml", "from": 5, "to": 7},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"}
+  ],
+  "check_runs": [],
+  "produced": [{"kind": "lld", "path": "docs/lld/LLD-000001.md"}]
+}

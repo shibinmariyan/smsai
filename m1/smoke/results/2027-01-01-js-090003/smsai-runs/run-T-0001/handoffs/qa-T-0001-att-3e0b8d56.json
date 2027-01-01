@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "attempt": "att-3e0b8d56",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "736d6845b73ef28b3119171d23a833c45366e187a5d9ff4b9bedf0c18647461d"},
+    {"ref": "plan:T-0001", "sha256": "27f03eaaf84c99310a3265a86f399716ed8bd6d8c4431b46cdb18e7cc08d5b7b"}
+  ],
+  "changed_paths": ["docs/qa/QA-000001.md"],
+  "outcome": "fail",
+  "findings": [
+    {"id": "F-1", "summary": "No test cites T-0001.AC1 (export of greet); add a citing test or citation that proves the export", "owner": "dev-1", "path": "test/index.test.js", "line": 3},
+    {"id": "F-2", "summary": "T-0001.AC3 has no citing test; the greet test cites T-0001.AC2 only", "owner": "dev-1", "path": "test/index.test.js", "line": 9},
+    {"id": "F-3", "summary": "T-0001.AC4 has lint evidence only and no citing test; the LLD planned test for AC4 is the lint run, so the Lead decides with the Architect whether it changes", "owner": "dev-1", "path": "docs/lld/LLD-000001.md", "line": 108}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000001"},
+    {"type": "id", "id": "SEC-000001"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "id", "id": "T-0001.AC3"},
+    {"type": "id", "id": "T-0001.AC4"},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 12},
+    {"type": "file", "path": "package.json", "from": 5, "to": 8},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 103, "to": 108}
+  ],
+  "check_runs": ["chk-007", "chk-008"],
+  "produced": [{"kind": "qa-report", "path": "docs/qa/QA-000001.md"}]
+}

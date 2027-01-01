@@ -1,0 +1,16 @@
+
+> sample-js-app@1.0.0 test
+> node --test test/*.test.js
+
+✔ hello (0.423124ms)
+✔ greet (0.070843ms)
+✔ greet is a one-parameter function and hello is still a function (0.076633ms)
+✔ greet returns hello plus the name for another input (0.043529ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43.410293

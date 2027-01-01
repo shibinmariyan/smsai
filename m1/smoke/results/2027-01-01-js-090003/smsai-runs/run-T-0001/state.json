@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2027-01-01T09:01:18.879Z",
+      "handoff": "handoffs/lld-T-0001-att-68e6aa80.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2027-01-01T09:00:30.051Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "started": "2027-01-01T09:01:39.316Z",
+      "status": "in progress"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001 add greet(name) (owner Developer 1)",
+      "started": "2027-01-01T09:01:39.316Z",
+      "status": "in progress"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "reason": "a review of work that runs again (implementation)",
+      "started": "2027-01-01T09:02:27.153Z",
+      "status": "needs fix"
+    },
+    {
+      "agent": "qa",
+      "cycle": 1,
+      "handoff": "handoffs/qa-T-0001-att-3e0b8d56.json",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "started": "2027-01-01T09:04:03.774Z",
+      "status": "needs fix",
+      "verdict": "fail"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

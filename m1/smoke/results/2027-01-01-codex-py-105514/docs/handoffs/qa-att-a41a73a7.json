@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "attempt": "qa-att-a41a73a7",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "bc350a8110c41e266b7dca06113a759ef8f09e9d1db775fcbd0d6d1000f4ca3c"},
+    {"ref": "plan:T-0001", "sha256": "a96bad14cdd515a345164ef2d6f5a4fe0e922d2d72150026460d3f48e3490e2d"}
+  ],
+  "changed_paths": [
+    "docs/qa/QA-000001.md",
+    "docs/handoffs/qa-att-a41a73a7.json",
+    "docs/handoffs/qa-att-a41a73a7.md"
+  ],
+  "outcome": "pass",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "QA-000001"},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "file", "path": "src/sample_app/__init__.py", "from": 1, "to": 6},
+    {"type": "file", "path": "tests/test_hello.py", "from": 1, "to": 10},
+    {"type": "file", "path": "pyproject.toml", "from": 6, "to": 8},
+    {"type": "file", "path": "docs/security/SEC-000001.md", "from": 23, "to": 26}
+  ],
+  "check_runs": ["chk-005"],
+  "produced": [{"kind": "qa", "path": "docs/qa/QA-000001.md"}]
+}

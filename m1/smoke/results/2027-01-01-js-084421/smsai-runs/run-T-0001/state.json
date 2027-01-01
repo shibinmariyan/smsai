@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "finished": "2027-01-01T08:49:51.637Z",
+      "handoff": "handoffs/lld-T-0001-att-66a86c4e.json",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "started": "2027-01-01T08:44:55.453Z",
+      "status": "done"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "reason": "built on docs/lld/LLD-000001.md: LLD-000001 is superseded by LLD-000002",
+      "started": "2027-01-01T08:45:50.994Z",
+      "status": "needs fix"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "task",
+      "n": 3,
+      "name": "T-0001 add greet(name) with a unit test",
+      "reason": "implementation runs again: built on docs/lld/LLD-000001.md: LLD-000001 is superseded by LLD-000002",
+      "started": "2027-01-01T08:45:50.994Z",
+      "status": "needs fix"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 4,
+      "name": "security-review",
+      "reason": "invalidated by the fix after qa failed",
+      "started": "2027-01-01T08:46:53.456Z",
+      "status": "needs fix"
+    },
+    {
+      "agent": "qa",
+      "cycle": 1,
+      "handoff": "handoffs/qa-T-0001-att-68aa8d0c.json",
+      "kind": "review",
+      "n": 5,
+      "name": "qa",
+      "started": "2027-01-01T08:47:43.191Z",
+      "status": "needs fix",
+      "verdict": "fail"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

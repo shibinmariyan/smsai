@@ -1,0 +1,35 @@
+{
+  "items": [
+    {
+      "agent": "architect",
+      "kind": "stage",
+      "n": 1,
+      "name": "lld",
+      "status": "planned"
+    },
+    {
+      "agent": "dev-1",
+      "kind": "stage",
+      "n": 2,
+      "name": "implementation",
+      "status": "planned"
+    },
+    {
+      "agent": "security",
+      "kind": "review",
+      "n": 3,
+      "name": "security-review",
+      "status": "planned"
+    },
+    {
+      "agent": "qa",
+      "kind": "review",
+      "n": 4,
+      "name": "qa",
+      "status": "planned"
+    }
+  ],
+  "run": "run-T-0001",
+  "schema": 1,
+  "task": "T-0001"
+}

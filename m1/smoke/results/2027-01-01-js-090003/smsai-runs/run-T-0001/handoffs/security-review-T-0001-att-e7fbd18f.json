@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "attempt": "att-e7fbd18f",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "736d6845b73ef28b3119171d23a833c45366e187a5d9ff4b9bedf0c18647461d"}
+  ],
+  "changed_paths": ["docs/security/SEC-000001.md"],
+  "outcome": "pass",
+  "findings": [
+    {"id": "F-1", "summary": "greet does not validate name; no sink in this change; a caller that renders the result must encode it (Info, no fix required)", "owner": "dev-1", "path": "src/index.js", "line": 2}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 12},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000001"},
+    {"type": "id", "id": "T-0001.AC2"}
+  ],
+  "check_runs": ["chk-004", "chk-005", "chk-006"],
+  "produced": [{"kind": "security-report", "path": "docs/security/SEC-000001.md"}]
+}

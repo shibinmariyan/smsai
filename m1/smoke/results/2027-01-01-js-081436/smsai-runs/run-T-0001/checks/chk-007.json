@@ -1,0 +1,30 @@
+{
+  "argv": [
+    "npm",
+    "run",
+    "test"
+  ],
+  "exitCode": 0,
+  "finishedAt": "2027-01-01T08:18:04.747Z",
+  "id": "chk-007",
+  "omittedBytes": 0,
+  "origin": {
+    "agent": "qa",
+    "attempt": "att-db3e3ac5",
+    "stage": "qa",
+    "stageKind": "review"
+  },
+  "outputPath": "/tmp/smsai-smoke-js-1798791276430-d349b5/repo/.smsai/runs/run-T-0001/checks/chk-007.log",
+  "sandbox": {
+    "level": "sandboxed",
+    "network": false,
+    "tool": "bwrap"
+  },
+  "signal": null,
+  "spawnError": null,
+  "startedAt": "2027-01-01T08:18:04.544Z",
+  "timedOut": false,
+  "totalBytes": 217,
+  "treeHash": "110df7db2b9f7f370d28576b528c72efa1ff16633d1c89e7b44bb8ef1b49aba0",
+  "truncated": false
+}

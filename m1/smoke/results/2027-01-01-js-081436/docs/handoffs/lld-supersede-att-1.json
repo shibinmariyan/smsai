@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "attempt": "att-1",
+  "inputs": [],
+  "changed_paths": [
+    "docs/lld/LLD-000002.md"
+  ],
+  "outcome": "done",
+  "findings": [],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "id", "id": "T-0001.AC3"},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 1},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 3},
+    {"type": "file", "path": "test/index.test.js", "from": 5, "to": 7},
+    {"type": "file", "path": "test/index.test.js", "from": 9, "to": 12}
+  ],
+  "check_runs": [],
+  "produced": [
+    {"kind": "lld", "path": "docs/lld/LLD-000002.md"}
+  ]
+}

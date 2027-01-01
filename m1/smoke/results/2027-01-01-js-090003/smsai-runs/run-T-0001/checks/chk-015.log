@@ -1,0 +1,17 @@
+
+> sample-js-app@1.0.0 test
+> node --test test/*.test.js
+
+✔ hello (0.457111ms)
+✔ greet (0.069571ms)
+✔ greet is a one-parameter function and hello is still a function (0.048602ms)
+✔ greet returns hello plus the name for another input (0.037043ms)
+✔ src/index.js passes the lint check (27.829877ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 81.2815

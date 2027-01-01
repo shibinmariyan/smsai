@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "attempt": "att-68aa8d0c",
+  "inputs": [
+    {
+      "ref": "docs/impl/IMPL-000001.md",
+      "sha256": "a81c90d1ff1001552605eacfb0ea3848f4357a53339a68ef56b9c397130dadde"
+    },
+    {
+      "ref": "plan:T-0001",
+      "sha256": "de3be0a0aff7497463a0e8b06028ab54ea42844a1274a41ce8f160bd4cb5fcff"
+    }
+  ],
+  "changed_paths": [
+    "docs/qa/QA-000001.md"
+  ],
+  "outcome": "fail",
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "AC3 has no passing test that cites it; the small-tier gate needs one, but the LLD plans no separate test for AC3. Architect to amend the LLD planned test (user approves) or the user accepts it as a stated exception.",
+      "owner": "architect",
+      "path": "docs/lld/LLD-000001.md",
+      "line": 76
+    }
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "id", "id": "T-0001.AC3"},
+    {"type": "id", "id": "SEC-000001"},
+    {"type": "file", "path": "test/index.test.js", "from": 9, "to": 14},
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 2},
+    {"type": "file", "path": "docs/lld/LLD-000001.md", "from": 76, "to": 76},
+    {"type": "file", "path": "docs/security/SEC-000001.md", "from": 15, "to": 54}
+  ],
+  "check_runs": ["chk-007", "chk-008"],
+  "produced": [
+    {"kind": "qa-report", "path": "docs/qa/QA-000001.md"}
+  ]
+}

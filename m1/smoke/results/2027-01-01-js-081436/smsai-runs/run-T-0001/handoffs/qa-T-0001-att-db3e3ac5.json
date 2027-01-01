@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "attempt": "att-db3e3ac5",
+  "inputs": [
+    {"ref": "docs/impl/IMPL-000001.md", "sha256": "06987d7071d389206b75fcc3904b26f4e888fcee54f275aa7ba248a2bf114c56"},
+    {"ref": "plan:T-0001", "sha256": "9b5cd17c6e202d51aab62b7fdaa0e560e4bd2c6bd5c15ea36b4130aea11c1a4f"}
+  ],
+  "changed_paths": [
+    "docs/qa/QA-000001.md",
+    "docs/handoffs/qa-att-db3e3ac5.json",
+    "docs/handoffs/qa-att-db3e3ac5.md"
+  ],
+  "outcome": "fail",
+  "findings": [
+    {"id": "QA-R1-F1", "summary": "T-0001.AC3 has no passing test that cites it; the only covering test (test('hello'), test/index.test.js:5-7) must stay unchanged per LLD-000001, so the citation conflicts with the LLD. Architect or user to decide.", "owner": "dev-1", "path": "test/index.test.js", "line": 5}
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {"type": "file", "path": "src/index.js", "from": 1, "to": 3},
+    {"type": "file", "path": "test/index.test.js", "from": 3, "to": 12},
+    {"type": "id", "id": "LLD-000001"},
+    {"type": "id", "id": "IMPL-000001"},
+    {"type": "id", "id": "SEC-000001"},
+    {"type": "id", "id": "T-0001.AC1"},
+    {"type": "id", "id": "T-0001.AC2"},
+    {"type": "id", "id": "T-0001.AC3"}
+  ],
+  "check_runs": ["chk-006", "chk-007"],
+  "produced": [{"kind": "qa-report", "path": "docs/qa/QA-000001.md"}]
+}

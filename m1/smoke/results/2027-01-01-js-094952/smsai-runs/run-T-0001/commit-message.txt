@@ -1,0 +1,5 @@
+Add greet function with unit test
+
+Task: T-0001
+Run: run-T-0001
+Cleared tree: 7f719b630ec34eef30ae164d4ae0f35759e9d4e5dae1c11284823dabf154af81

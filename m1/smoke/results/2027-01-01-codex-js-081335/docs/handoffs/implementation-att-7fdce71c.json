@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "attempt": "att-7fdce71c",
+  "inputs": [
+    {
+      "ref": "docs/lld/LLD-000001.md",
+      "sha256": "3a1d56d7451f3c35abe780a062a979b6a7bb4cff4151b0a1fd0e4c720bccdd890"
+    }
+  ],
+  "changed_paths": [
+    "test/index.test.js",
+    "docs/impl/IMPL-000002.md"
+  ],
+  "outcome": "done",
+  "findings": [
+    {
+      "id": "F-1",
+      "summary": "Added the missing direct AC2 traceability citation.",
+      "owner": "dev-1",
+      "path": "test/index.test.js",
+      "line": 10
+    }
+  ],
+  "blockers": [],
+  "injection_flags": [],
+  "citations": [
+    {
+      "type": "id",
+      "id": "LLD-000001"
+    },
+    {
+      "type": "file",
+      "path": "test/index.test.js",
+      "from": 9,
+      "to": 12
+    },
+    {
+      "type": "file",
+      "path": "docs/impl/IMPL-000002.md",
+      "from": 14,
+      "to": 31
+    }
+  ],
+  "check_runs": [
+    "chk-012",
+    "chk-013"
+  ],
+  "produced": [
+    {
+      "kind": "impl",
+      "path": "docs/impl/IMPL-000002.md"
+    }
+  ]
+}
