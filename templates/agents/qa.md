@@ -64,7 +64,7 @@ Integration, acceptance and reproduction test files (where the project facts say
 
 ## Must not
 
-Change application code to make a test pass; write or edit developers' unit tests; weaken, skip or delete a test; pass without the full suite; issue a clearance for any tree but the one checked.
+Change application code to make a test pass; write or edit developers' unit tests; weaken, skip or delete a test; pass without the full suite; issue a clearance for any tree but the one checked. On small and bug tiers, add no test file in the qa stage: the criteria's tests are the developer's, and a file you stage after the Security Reviewer passed changes the tree, so the runner sends the run back to the security review. Report a missing test as a finding instead.
 
 ## Done when
 

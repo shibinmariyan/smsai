@@ -152,13 +152,43 @@ test("no clearance: a commit before the QA pass is refused, and a QA pass with n
   const qa = await review(run, "qa", "qa-1");
   assert.equal(qa.code, 1);
   assert.match(qa.out, /cannot clear the change: nothing is staged/);
-  // staging a different tree after the security review means it differs from the one it passed on
+  // staging a different tree after the security review means it differs from the one it passed on: the review runs
+  // again before QA can start
   writeFileSync(join(run.fx.dir, "src/index.js"), GOOD + "export const bye = () => 'bye';\n");
   git(run.fx.dir, "add", "src/index.js");
-  const qa2 = await review(run, "qa", "qa-2");
+  const qa2 = await run.fx.cli("stage", "start", "qa");
   assert.equal(qa2.code, 1);
-  assert.match(qa2.out, /not the tree the Security Reviewer passed on/);
+  assert.match(qa2.out, /security-review \(needs fix\)/);
   assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "0");
+});
+
+test("gate 2027-01-01: a file staged during QA after the security pass reopens the security review, and the run completes", async () => {
+  const run = await toReviews();
+  must(await review(run, "security-review", "sec-1"));
+  // QA starts on the reviewed tree, then stages one more test file, so its pass cannot be the clearance.
+  const qa = await run.submit("qa", { outcome: "pass", changed_paths: ["docs/qa/QA-000001.md", "test/extra.test.js"], produced: [{ kind: "qa-report", path: "docs/qa/QA-000001.md" }] }, async () => {
+    run.fx.write("docs/qa/QA-000001.md", `---json\n{"id":"QA-000001","title":"QA-000001"}\n---\n# Report\n\n## Round 1\n\npass\n`);
+    run.fx.write("test/extra.test.js", "// extra\n");
+    git(run.fx.dir, "add", "test/extra.test.js");
+    const c = await run.fx.cli("check", "--id", "qa-1", "--", "npm", "run", "test");
+    assert.equal(c.code, 0, c.out + c.err);
+    return ["qa-1"];
+  });
+  assert.equal(qa.code, 1);
+  assert.match(qa.out, /not the tree the Security Reviewer passed on/);
+  // The Lead does what the runner says: the security review starts again on the new tree (it used to be refused as done).
+  const items = async (): Promise<string[]> => (await run.fx.json<{ items: Array<{ name: string; status: string }> }>("run", "resume")).items.map((i) => `${i.name}:${i.status}`);
+  must(await review(run, "security-review", "sec-2"));
+  assert.ok((await items()).includes("security-review:done"));
+  // The second QA pass lists the test file it added, as every staged path must be listed by an accepted handoff.
+  const qa2 = must(await run.submit("qa", { outcome: "pass", changed_paths: ["docs/qa/QA-000001.md", "test/extra.test.js"], produced: [{ kind: "qa-report", path: "docs/qa/QA-000001.md" }] }, async () => {
+    const c = await run.fx.cli("check", "--id", "qa-2", "--", "npm", "run", "test");
+    assert.equal(c.code, 0, c.out + c.err);
+    return ["qa-2"];
+  }));
+  assert.match(qa2, /Clearance recorded for tree/);
+  must(await run.fx.cli(...COMMIT));
+  assert.equal(git(run.fx.dir, "rev-list", "--count", "main..HEAD").trim(), "1");
 });
 
 test("R1: a change staged after the clearance voids it, the commit is refused and the reviews reopen", async () => {

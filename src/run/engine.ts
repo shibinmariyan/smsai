@@ -96,12 +96,22 @@ function reopenStaleStages(ctx: RunnerContext, rt: Runtime, runDir: string, stat
   const reopened: string[] = [];
   let cur = state;
   const reopen = (n: number, reason: string): void => { cur = recordTransition(rt.smsaiDir, rt.lock, runDir, { type: "reopen", n, reason: reason.slice(0, 280) }, rt.now); };
+  // The staged tree changed after the Security Reviewer passed (a later stage staged more): the pass no longer covers
+  // what would be committed, so the review runs again (gate 2027-01-01, py/sonnet #4: QA added a test after the pass and
+  // the run had no way back). Only before the commit: the commit drops the recorded tree.
+  const treeMoved = ((): string | null => {
+    const passed = ledger.security_tree;
+    if (!passed) return null;
+    const t = currentTree(ctx.projectDir, clearanceExclusions(projectLayout(ctx.projectDir).docs));
+    return t.ok && t.hash !== passed.tree_hash ? `the staged tree changed after the security review passed (was ${passed.tree_hash.slice(0, 12)}, now ${t.hash.slice(0, 12)})` : null;
+  })();
   for (const it of [...state.items].sort((a, b) => a.n - b.n)) {
     if (it.kind === "task" || it.status !== "done") continue;
     const c = contractOf(ctx, it.name);
     const used = [...ledger.attempts].reverse().find((a) => a.item === it.n && a.status === "used");
     const stale = used ? pinnedChanges(ctx, used.inputs, docs) : [];
     const why = stale.length > 0 ? `built on ${stale[0]!.at}: ${stale[0]!.message}`
+      : it.name === "security-review" && treeMoved ? treeMoved
       : it.kind === "review" && reopened.length > 0 ? `a review of work that runs again (${reopened[0]})`
       : c.inputs.some((inp) => inputAlternatives(inp).some((alt) => changed.has(alt))) ? `it reads what ${reopened.at(-1)} makes, which runs again`
       : null;
@@ -111,7 +121,7 @@ function reopenStaleStages(ctx: RunnerContext, rt: Runtime, runDir: string, stat
     for (const k of c.produces) changed.add(k);
     for (const t of cur.items.filter((i) => i.kind === "task" && i.status === "done" && taskStageOf(ctx, cur, i.agent) === it.name)) reopen(t.n, `${it.name} runs again: ${why}`);
   }
-  if (reopened.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "stage.reopen", run, stage: reopened[0]!, agent: "runner", detail: { stages: reopened.join(","), reason: "a document a finished stage was built on is void or superseded" } }, rt.now);
+  if (reopened.length > 0) appendEvent(rt.smsaiDir, rt.lock, { event: "stage.reopen", run, stage: reopened[0]!, agent: "runner", detail: { stages: reopened.join(","), reason: treeMoved && reopened.includes("security-review") ? treeMoved : "a document a finished stage was built on is void or superseded" } }, rt.now);
   return { state: cur, reopened };
 }
 

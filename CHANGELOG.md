@@ -9,6 +9,18 @@ The npm package is `@smsai/cli` and the command it installs is `smsai`. Install 
 
 Fixes from the 1.0.0 gate runs on beta.9 (Claude Code and Codex, 2026-12-29 to 2026-12-31).
 
+- **Fix: the Lead could hand the commit to the user.** After the QA clearance the runner said "Run smsai commit when
+  the user wants the commit", and a Lead read it as waiting for the user: it asked the user to run `smsai commit`, so
+  the task ended with no commit (2 of 20 Claude Code haiku runs, 1.0.0 gate on 3666f57). The message now says the
+  commit is the Lead's step, local only, and that the user's decision is accepting the task after it; the Lead card
+  says the same.
+- **Fix: a file staged after the security pass left the run with no way on.** When QA staged a new test file after
+  the Security Reviewer passed, the runner refused the QA clearance and told the Lead to run the security review
+  again, but refused `smsai stage start security-review` because that stage was done (1.0.0 gate on 3666f57, a
+  Claude Code py/sonnet run). `smsai stage start` now reopens the security review ("needs fix", with the old and new
+  tree) when the staged tree differs from the one it passed on, and the QA stage after it runs again. The QA card
+  says not to add test files in the qa stage on small and bug tiers.
+
 - **Fix: an agent could stop on a refused `mkdir`.** The Architect ran `mkdir -p docs/lld docs/handoffs` before
   writing its design; the host's rules refuse `mkdir` for that role, and the run stopped to ask the user to make the
   folders (1 of 31 counted Claude Code runs). `smsai stage start` now makes the stage agent's document folders and
